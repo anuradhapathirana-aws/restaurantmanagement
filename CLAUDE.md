@@ -55,6 +55,12 @@ vendor/bin/pint                   # code style
 - Drive C: was almost full during setup. Check free space before installing Node/Tauri tooling.
 - Laragon's Apache is the old VS16 build. PHP 8.5 needs a VS17 Apache build.
 
+## AI tooling (Laravel Boost)
+- Laravel Boost (dev dependency) provides the `laravel-boost` MCP server. It is registered in the root `.mcp.json` (for sessions started at the repo root) and in `backend/.mcp.json` (for sessions started in `backend/`).
+  - Before writing migrations or models, check the real tables with `database-schema` and `database-query`.
+  - Check version-specific Laravel, Filament, Sanctum and Reverb APIs with `search-docs`.
+- Boost's guidelines are in `backend/CLAUDE.md` and its skills are in `backend/.claude/skills/`. Do not hand-edit the generated `<laravel-boost-guidelines>` block. Run `php artisan boost:update` instead. Where Boost's generic advice conflicts with this file, this file wins (for example, deploy to client servers, never to Laravel Cloud).
+
 ## Workflow
 - Write a plan for each module before building it.
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
