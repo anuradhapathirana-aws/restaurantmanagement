@@ -65,4 +65,5 @@ vendor/bin/pint                   # code style
 - Write a plan for each module before building it.
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
 - Run `/code-review` before merging and `/security-review` on auth, payment, sync and webhook code.
-- The full architecture plan is in `docs/` (to be added) and in Claude's plan file from the first session.
+- The full architecture plan is in `docs/architecture-plan.md`.
+- The clickable UI prototype shown to the client is `docs/prototype/demo-bistro-pos.html` (single file, open it in a browser).
