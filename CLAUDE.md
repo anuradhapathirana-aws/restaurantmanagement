@@ -4,12 +4,12 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Takeaway, Deliv
 
 ## Deployment model (do not change)
 - **Not SaaS.** Each client gets their **own server, own installation and own database**. There is no multi-tenancy and no `tenant_id`.
-- The client's on-premise LAN server (`APP_MODE=edge`) is the main system.
+- The client's on-premise LAN server (`APP_MODE=edge`, Linux preferred in production) is the main system.
 - An optional cloud node that the client owns (`APP_MODE=cloud`) can be added for remote reports and Uber/PickMe webhooks.
 - One codebase for all clients. Per-client differences come from `config/pos.php` module flags, settings, or plugin modules. **Never fork the code per client.**
 
 ## Stack
-- `backend/`: Laravel 12, currently on PHP 8.2. Upgrade to PHP 8.5 and Laravel 13 before the first real client install, because PHP 8.2 security support ends in Dec 2026.
+- `backend/`: Laravel 13 on PHP 8.5 (`config.platform.php` is pinned to 8.5.0 in `composer.json`). Pest 4 / PHPUnit 12. Move to PHP 8.6 only after Laravel 13 and Filament officially support it.
   - MySQL 8 (Laragon), database `restaurant_pos`
   - Sanctum: device tokens + cashier PIN
   - Reverb WebSockets on port 8080
@@ -40,30 +40,78 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Takeaway, Deliv
 - **Table merge:** move open orders into the target table's order, with an audit trail. **Table split:** move selected lines or quantities to a new order or table. Bill split is a separate feature.
 - **Bill numbers:** per-terminal prefix + sequence, so they stay unique offline.
 
+## Performance rules (busy-hour speed)
+Full detail and budgets: `docs/architecture-plan.md` §3.6.
+- **Local-first POS.** Menu, prices and tables are cached on the device. Adding items, quantities and modifiers never waits for the server; only Send, Bill, Pay and Void call it. Never build POS screens server-rendered (Blade/Livewire/Filament).
+- **Queue every side effect.** Printing, sync and webhooks run as queued jobs. Never print or make HTTP calls inside a `DB::transaction`.
+- **Queries:** `Model::preventLazyLoading()` outside production, eager-load in Resources, index every FK and hot filter, keep `lockForUpdate` short.
+- **Idempotency:** POS writes (Send, Pay, Void, Merge) require an `Idempotency-Key` header; a repeat returns the stored first result.
+- **Production:** Octane (FrankenPHP) + OPcache + Redis on a Linux server. Laragon is for development only.
+- **Budgets:** tap < 50 ms, LAN API p95 < 100 ms, Send → KOT < 2 s. Run the k6 20-terminal load test before each release.
+
+## Frontend conventions (`pos-app/`, planned)
+- **Layout** (one app for POS, waiter tablet and KDS/Bar):
+  ```
+  pos-app/src/
+    app/            routes, providers, layout shells (pos, waiter, kds)
+    features/<name> one folder per domain, mirroring backend modules: orders, tables, menu, kitchen, billing, rooms
+                    each holds components/, hooks/, api.ts (TanStack Query hooks), types.ts
+    components/ui/  shadcn components (generated; style via tokens, don't fork per screen)
+    lib/            api client (Sanctum token + Idempotency-Key), db.ts (Dexie), echo.ts (Reverb), money.ts
+    stores/         Zustand stores for local-only state (cart, current terminal, UI)
+    styles/         Tailwind @theme tokens taken from the prototype (compact density, light/dark)
+  ```
+- **State:** server data through TanStack Query, local working state (cart, open order) in Zustand, offline cache in IndexedDB (Dexie). Never keep the same data in two of these.
+- **UI:** follow the prototype's compact rules (13px base, 40/36/32px tap targets, 1366×768 first) and the UX rules in `docs/architecture-plan.md` §3.5.
+- **Money:** show and add up money from the API's decimal strings (`lib/money.ts`). Never do float arithmetic for totals sent to the server; the server recalculates.
+- **Security:**
+  - The server enforces all permissions, PINs and discount limits. The UI only hides buttons.
+  - Never store PINs or card data. Keep the device token out of `localStorage` where the shell allows (Tauri secure store).
+  - Never put secrets in `VITE_*` variables. No `dangerouslySetInnerHTML` on user or menu text.
+
 ## Commands (run from `backend/`)
 ```powershell
 php artisan serve                 # API + admin at http://localhost:8000 (/admin)
 php artisan reverb:start          # WebSockets on :8080
 php artisan queue:work            # print jobs etc.
 php artisan migrate:fresh --seed  # rebuild DB; local admin: admin@pos.local / password (PIN 1234)
-php artisan test                  # run tests
+php artisan test                  # run tests (Pest, incl. tests/Arch)
 vendor/bin/pint                   # code style
+vendor/bin/phpstan analyse        # static analysis (Larastan)
+composer audit                    # known vulnerabilities in PHP packages
 ```
 
 ## Environment notes (Windows / Laragon)
 - Composer sometimes fails with "Could not delete … vendor/composer/…" because antivirus or the search indexer locks files. Re-run `composer install` and it usually finishes on the next attempt.
-- Drive C: was almost full during setup. Check free space before installing Node/Tauri tooling.
-- Laragon's Apache is the old VS16 build. PHP 8.5 needs a VS17 Apache build.
+- Drive C: was almost full during early setup (it had plenty of space by Nov 2026). Check free space before installing large tooling such as Tauri or CodeQL.
+- PHP 8.5 lives at `C:\laragon\bin\php\php-8.5-nts-Win32-vs17-x64-latest`; use Apache `httpd-2.4.71…VS18` with it. Its `php.ini` must enable `zip` (Filament exports need it) and `sockets`.
+- After switching PHP in Laragon, close **all** VS Code windows and reopen. Terminals keep the old PATH until then, and running `artisan` on the wrong PHP fails with "Composer detected issues in your platform".
 
 ## AI tooling (Laravel Boost)
 - Laravel Boost (dev dependency) provides the `laravel-boost` MCP server. It is registered in the root `.mcp.json` (for sessions started at the repo root) and in `backend/.mcp.json` (for sessions started in `backend/`).
   - Before writing migrations or models, check the real tables with `database-schema` and `database-query`.
   - Check version-specific Laravel, Filament, Sanctum and Reverb APIs with `search-docs`.
 - Boost's guidelines are in `backend/CLAUDE.md` and its skills are in `backend/.claude/skills/`. Do not hand-edit the generated `<laravel-boost-guidelines>` block. Run `php artisan boost:update` instead. Where Boost's generic advice conflicts with this file, this file wins (for example, deploy to client servers, never to Laravel Cloud).
+- **Where skills live:** Claude Code loads skills in a nested `.claude/skills/` only when working on files under that folder. So Laravel skills stay in `backend/.claude/skills/` (Boost-managed), and skills for frontend, prototype or whole-repo work go in the root `.claude/skills/`. Install new ones from the repo root: `npx skills add <repo> --skill <name> --agent claude-code`.
+- Frontend skills are tracked in the root `skills-lock.json`. Before adding any third-party skill, read its `SKILL.md` and scripts. Prefer official publishers; skip animation-focused skills.
+- **QA agent:** `.claude/agents/qa-security-reviewer.md` checks dependency vulnerabilities, static analysis, tests, OWASP security (backend and frontend) and these conventions. It reports only and never edits.
+
+### Which skill or tool to use (check at the start of every task)
+| Task | Use |
+|---|---|
+| Planning any new module | Read `docs/architecture-plan.md`, then write the plan first (Workflow below) |
+| Laravel code: models, migrations, Actions, controllers, jobs, policies | `laravel-best-practices` skill + Boost `search-docs`; check tables with `database-schema` |
+| Backend tests (Pest) | `testing-best-practices` skill |
+| Filament admin or Blade Tailwind | `tailwindcss-development` skill + Boost `search-docs` (Filament 5) |
+| POS / KDS screen design or prototype changes | `frontend-design` skill (keep compact density and §3.5 UX rules) |
+| `pos-app/` React code | `vercel-react-best-practices` skill + Frontend conventions above |
+| shadcn components, theming, Tailwind in `pos-app/` | `shadcn` skill |
+| Before merge or release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
 
 ## Workflow
 - Write a plan for each module before building it.
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
 - Run `/code-review` before merging and `/security-review` on auth, payment, sync and webhook code.
-- The full architecture plan is in `docs/architecture-plan.md`.
+- Run the `qa-security-reviewer` agent before merging and before every client release.
+- The full architecture plan is in `docs/architecture-plan.md`. Read it before planning a new module.
 - The clickable UI prototype shown to the client is `docs/prototype/demo-bistro-pos.html` (single file, open it in a browser).

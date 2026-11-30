@@ -214,4 +214,16 @@ return [
 
     'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Session Serialization
+    |--------------------------------------------------------------------------
+    |
+    | Laravel 13 default. JSON avoids unserializing PHP objects from session
+    | data. Switching from "php" logs out existing sessions once.
+    |
+    */
+
+    'serialization' => 'json',
+
 ];

@@ -1,0 +1,64 @@
+<?php
+
+/**
+ * Architecture rules from CLAUDE.md, checked on every test run.
+ * Module rules cover each folder under app/Modules/<Name>/ that exists.
+ */
+
+/**
+ * Namespaces like App\Modules\Orders\Models for every module that has the given sub-folder.
+ *
+ * @return array<int, string>
+ */
+function moduleNamespaces(string $subFolder): array
+{
+    $dirs = glob(__DIR__.'/../../app/Modules/*/'.$subFolder, GLOB_ONLYDIR) ?: [];
+
+    return array_map(
+        fn (string $dir): string => 'App\\Modules\\'.basename(dirname($dir, substr_count($subFolder, '/') + 1)).'\\'.str_replace('/', '\\', $subFolder),
+        $dirs,
+    );
+}
+
+arch('application code passes the security preset')
+    ->preset()->security();
+
+arch('no debugging helpers are left in')
+    ->expect(['dd', 'dump', 'ray', 'var_dump', 'die'])
+    ->not->toBeUsed();
+
+arch('app code is strict about env(): only config files read it')
+    ->expect('App')
+    ->not->toUse('env');
+
+arch('core base model keeps ULIDs and soft deletes')
+    ->expect('App\Core\Models\BaseModel')
+    ->toBeAbstract()
+    ->toUseTraits([
+        'Illuminate\Database\Eloquent\Concerns\HasUlids',
+        'Illuminate\Database\Eloquent\SoftDeletes',
+    ]);
+
+$models = moduleNamespaces('Models');
+if ($models !== []) {
+    arch('domain models extend BaseModel')
+        ->expect($models)
+        ->classes()
+        ->toExtend('App\Core\Models\BaseModel');
+}
+
+$controllers = moduleNamespaces('Http/Controllers');
+if ($controllers !== []) {
+    arch('module controllers stay thin: no DB facade, logic lives in Actions')
+        ->expect($controllers)
+        ->not->toUse('Illuminate\Support\Facades\DB');
+}
+
+$actions = moduleNamespaces('Actions');
+if ($actions !== []) {
+    arch('actions are final single-purpose classes')
+        ->expect($actions)
+        ->classes()
+        ->toBeFinal()
+        ->toHaveMethod('handle');
+}
