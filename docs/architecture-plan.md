@@ -2,7 +2,7 @@
 
 ## Context
 You are building a restaurant and hotel POS from scratch (the repo has only a README). It needs:
-- Order types: Dine-in (with table selection), Takeaway, Delivery, PickMe, Uber Eats.
+- Order types: Dine-in (with table selection), Buffet, Takeaway, Pickup, Delivery, PickMe, Uber Eats, Room service.
 - Room booking, limited to rooms that are free.
 - KOT/BOT tickets routed to kitchen and bar printers or screens over the LAN.
 - Table merge and split.
@@ -10,6 +10,8 @@ You are building a restaurant and hotel POS from scratch (the repo has only a RE
 - **Full LAN operation when the internet is down.**
 
 Team: PHP/Laravel and JS/TS. Devices: Windows touch POS, Android tablets, kitchen screen (KDS), and a bar screen or bar printer.
+
+**The approved UI prototype is the build target.** [`docs/prototype/demo-bistro-pos.html`](prototype/demo-bistro-pos.html) shows every screen, and [`docs/prototype-spec.md`](prototype-spec.md) writes down every screen, rule, number and message from it, split into features F0–F13. The real POS must look and behave exactly like the prototype (§3.7).
 
 **Decision: this is not SaaS.** Each client gets their **own server and their own installation and database**. No client data is ever shared or stored with other clients.
 
@@ -50,6 +52,7 @@ Team: PHP/Laravel and JS/TS. Devices: Windows touch POS, Android tablets, kitche
 | UI/UX mockups, explainers | `artifact-design`, `artifact-diagramming` | Prototype POS screens, table maps and flows before coding |
 | Reports/dashboards | `dataviz` | Sales, item and shift report charts |
 | Planning large features | Plan mode + Plan/Explore agents | One plan per module |
+| Building one prototype feature | `pos-feature` (project skill, root `.claude/skills/`) | Start each feature session with `/pos-feature F05`. It loads the spec section, the rules and the done checklist |
 | Custom project skills | `skill-creator` | Build your own skills: `laravel-module` (scaffold a module the house way), `pos-print-template`, `client-release` (package and upgrade a client install) |
 | Running/verifying | `/run` | Start the app and check changes |
 | POS UI design | `frontend-design` (Anthropic) | Hierarchy, copy and layout for POS screens. Installed in the root `.claude/skills/` so it applies to `pos-app/` and `docs/prototype/` |
@@ -92,7 +95,12 @@ Modules:
 - `Licensing/Features`
 - `Auth/Users/Roles` (PIN, shifts, cash-up)
 - `Menu` (items, variants, modifiers, combos, price per order type, tax, **station routing**)
-- `Orders` (`order_type`: dine_in | takeaway | delivery | pickme | ubereats | room_service)
+- `Orders` (`order_type`: dine_in | buffet | takeaway | pickup | delivery | pickme | ubereats | room_service)
+  - **Pickup** is a takeaway collected later: name, phone and a pickup time.
+  - **Buffet** is priced per guest by session (lunch or dinner, adult or child rates).
+  - Buffet cover lines have no station, so they never create a KOT/BOT.
+  - Extra drinks and à la carte dishes on the same bill are sent to the kitchen or bar as usual.
+  - Service charge applies.
 - `Tables` (floors, table map, status, **merge/split**)
 - `Kitchen` (KOT/BOT, KDS states)
 - `Printing`
@@ -106,6 +114,23 @@ Modules:
 ### 3.2 Key domain rules
 - **Room availability:** a booking is allowed only if no overlapping booking exists where `start < req_end AND end > req_start` and status is not cancelled. Run the check inside a transaction with a row lock so two cashiers can't double-book.
 - **KOT/BOT:** when an order is fired, group new lines by the item's station and create one ticket per station, then print and/or push to KDS. Later additions create new tickets. Voids create a void ticket.
+- **Table reservations with an advance** (Tables module):
+  - **Booking details:** guest name and phone, date and time (30-minute slots), party size, and one or more tables whose seats cover the party.
+  - A table is held from **2 hours before to 2 hours after** the booking time. The overlap check is the same as for rooms, inside a transaction with a row lock.
+  - **Advance:**
+    - Taken at booking by cash, card or bank transfer, with its own receipt number (`ADV-…`).
+    - It is a **customer deposit (liability), not a sale**. Shift reports show it apart from sales.
+    - Cash advances count in the drawer's expected cash.
+  - Booked reservations appear under **Open orders → Reservations**, and today's bookings mark their tables *Reserved*.
+  - **Guests arrive:**
+    - *Seat* opens a dine-in order on the booked tables, carrying the guest's name, phone and note, with the advance attached.
+    - The bill shows Total, *Advance paid* and **Balance due**. Payment and split use the balance.
+    - When the bill is paid, the advance is recorded as "used" and the reservation is `completed`.
+  - **Cancel:** refund the advance (needs a manager PIN, like every refund) or keep it as a cancellation fee.
+  - **No-show:** the advance is kept.
+  - **Walk-in:** a reserved table can be given to a walk-in. The booking then needs a new table.
+  - If a seated reservation's order is cleared or voided, the booking goes back to *Reserved* with its advance.
+  - Status is one of `booked | seated | completed | cancelled | no-show`, and every change is audited.
 - **Table merge/split:** merge moves orders into one target order, with an audit trail. Split moves selected lines or quantities to a new order or table. Bill split is a separate feature.
 - **Money:** `DECIMAL(12,2)` or integer cents, never floats. Snapshot price and tax onto order lines.
 
@@ -124,11 +149,22 @@ Modules:
 
 ### 3.5 POS UI/UX principles
 - Touch-first but **compact**, so more features fit on the same POS screen later. Design for a 1366×768 touch terminal first, with a 13px base font.
-  - Tap targets: main actions (Send, Pay, item tiles, categories, keypads) at least **40px**; tabs and inputs 36px; minor controls (qty ±, remove, chips, function bar) at least **32px**.
+  - Tap targets follow POS touch practice (Apple 44pt, Material 48dp minimum):
+    - Top-level order-type tabs **52px**, with the icon above the label.
+    - Categories, Send and Pay **48px**.
+    - Item tiles 72px.
+    - Function keys and keypad keys 40 to 44px.
+    - Inputs 36px.
+    - Minor controls (qty ±, remove, chips) at least **32px**.
+    - Leave a gap between neighbouring targets.
   - KDS ticket item text stays larger (≥13.5px) because it is read from a distance.
 - Flow: **order type → table/customer → items → fire KOT → pay**.
 - The Order screen has a **function bar** (Hold, Reprint KOT/BOT, Open drawer, Discount, Split bill, Void order, Customer, Cash-up, plus free slots). New modules add their buttons there instead of changing the layout.
 - Colour-coded floor plan with drag-to-merge. Modifier popups. Item search plus category grid.
+- Every table shows its **style** (Rectangle, Round, U-shape, T-shape, Long/I-shape), set by the admin when the table is created, so the cashier knows what the guests will sit at.
+  - The icon appears on floor-plan tiles, the free-tables bar and reservation chips.
+  - The style name appears in the order context bar, the "table opened" message, reservation details and the Move items list.
+  - Details are in `prototype-spec.md` §6.
 - A server-connection indicator that is always visible.
 - Friendly for busy hours and new staff:
   - **Send is non-blocking.** It shows a toast with *View tickets*, not a modal the cashier must close.
@@ -137,7 +173,27 @@ Modules:
   - A **step guide** in the cart (Type › Table/Customer › Items › Send › Pay) highlights the current step.
   - Item tiles show **how many are already in the order**. A **quick-qty** strip (×2 ×3 ×5) sets the next tap.
   - Search: `/` focuses it, Enter adds the item when exactly one matches, Esc clears it.
-  - The cart **Total** is the largest number. Send (accent), Pay (primary) and Print bill (secondary) have distinct roles.
+  - The cart **Total** is the largest number. Send (sapphire), Pay (green, the only green action) and Print bill (secondary) have distinct roles.
+- Touch input without a physical keyboard:
+  - **No permanent numpad on the order screen**, so the cart keeps its space for order lines. Numbers are keyed in pop-up keypads only when needed:
+    - *Add by code*: the "123" button, or just type a digit. Key a 3-digit item code (PLU), see the dish name and price, choose the quantity, then *Add* or *Add & next*.
+    - Line edit (✎): quantity, discount % and note.
+    - Payment, PIN, opening float and cash count.
+  - Lines that haven't been sent have − / + steppers. Tapping a dish tile again adds one more to the same line. The line flashes so the change is visible.
+    - If that dish was already sent, the tap starts a new round under a "New, not sent yet" divider, and a toast explains it. The tile shows "2 sent + 1".
+    - A dish with options opens its options dialog with the last unsent choices preselected, so confirming adds to that line.
+    - Buffet adult/child tiles raise the guest counters.
+- **The cart shows as many lines as fit.**
+  - The list scrolls, with an always-visible scrollbar.
+  - It opens at the latest items, and adding an item jumps to the end.
+  - A bar under the list shows "N more items below". Tap it to scroll to the end.
+  - The order note lives behind a Note button in the cart header. When set, it shows as the first row of the list.
+  - An **on-screen keyboard** slides up when a text field is tapped (QWERTY, symbols, and a phone pad for phone fields). It shows the field name and value in its own bar, so a covered field is still readable. It can be turned off from the rail.
+- Navigation is a **left rail** (Order, Tables, Rooms, Kitchen, Cash-up, network, keyboard toggle, current user/lock), which saves vertical space on 1366×768.
+- **Sign-in:** staff tile + 4-digit PIN; the first cashier of the day opens a shift with an opening float. Waiters can send and print bills but not take payment.
+- **Billing tools:** order discount (% or amount), split bill (equal shares or by item, service and VAT shared proportionally), void order, and multi-method payment. Anything above the cashier limit asks for a manager PIN; a signed-in manager approves directly.
+- **Cash-up:** count notes and coins, see expected vs counted with the difference, print an X report, and close the shift with a Z report (manager approval).
+- Notifications never cover an open dialog, and at most two show at a time.
 
 ### 3.6 Performance (busy-hour speed)
 The stack is fast enough. Rush-hour speed comes from these rules, built in from the start.
@@ -165,26 +221,52 @@ The stack is fast enough. Rush-hour speed comes from these rules, built in from 
   - Send to KOT printed or on the KDS < 2 s.
   - k6 load test simulating 20 terminals at peak.
 
+### 3.7 Build the POS exactly like the prototype
+- **Specification:** [`docs/prototype-spec.md`](prototype-spec.md). Each section is one feature (F0–F13), mapped to a backend module and a `pos-app/src/features/` folder, in build order.
+- **Reference:** the prototype file itself. Where the spec and the prototype disagree, the prototype wins, and the spec is fixed in the same branch.
+- **What gets copied exactly:**
+  - Layout: 1366×768, rail + 136px categories + menu + 376px cart.
+  - Design tokens (colours light/dark, IBM Plex fonts, radius) and touch sizes.
+  - Every flow, and the wording of every button, toast, hint and error.
+- **What becomes real:**
+  - Prices, tax and service rates, the discount limit, buffet sessions, tables, rooms, printers, branding, and the receipt address become **admin settings** or **seeded data**. The prototype's values are the seed.
+  - Items marked **[demo only]** in the spec are not built (demo PIN hints, outage simulation, "Fill with expected").
+- **One feature per branch** (`feature/f05-kitchen-display`), built over one or more chat sessions with the `pos-feature` skill. A feature is done when it passes the spec's §14 acceptance checks.
+- **Prototype changes** are made in the prototype and the spec first. Then the feature is built or updated to match.
+
 ---
 
 ## 4. Phased roadmap
-1. **Foundation:** Laravel + React repo, CLAUDE.md, module skeleton, auth/roles/PIN, license/feature flags, ULIDs, CI.
-2. **Menu + Orders + Tables** (incl. merge/split).
-3. **KOT/BOT + Printing + KDS/Bar screen** (Reverb).
-4. **Billing, payments, shifts, receipts.**
-5. **Rooms:** availability search, booking, charge-to-room.
-6. **Installer + backups + update mechanism** for client servers.
-7. **Admin reports**, then **Aggregators** and the optional client cloud node + sync.
-8. Later: inventory/recipes, loyalty, owner mobile app.
+Each phase is built as the prototype features (F0–F13) from [`prototype-spec.md`](prototype-spec.md), one feature per branch and chat session.
+
+| Phase | What | Prototype features |
+|---|---|---|
+| 1. Foundation | Laravel + React repo, module skeleton, auth/roles/PIN, license/feature flags, ULIDs, CI, design tokens and shared components | F0, F1 |
+| 2. Menu + Orders + Tables | Order screen and cart, order types, buffet, floor plan with merge/split/move, free-tables bar, open orders and hold | F2, F3, F4, F6, F7, F13 |
+| 3. Kitchen | KOT/BOT, printing, KDS/Bar screen (Reverb) | F5 |
+| 4. Billing | Line edit, discounts, voids, approval, payment, split bill, receipts, reservations with advance, shifts and cash-up | F9, F10, F8, F11 |
+| 5. Rooms | Availability search, booking, charge-to-room | F12 |
+| 6. Installer | Backups and the update mechanism for client servers | – |
+| 7. Reports and integrations | Admin reports, then Aggregators and the optional client cloud node + sync | – |
+| 8. Later | Inventory/recipes, loyalty (the Customer key in F2), owner mobile app | – |
+
+**Admin panel (Filament)** screens are built alongside each feature, for the data it needs:
+- menu, categories, codes and options (F2);
+- tables and sections, with each table's seats and **style** (Rectangle, Round, U-shape, T-shape, Long/I-shape) (F6);
+- buffet sessions and prices (F4);
+- settings: tax, service, discount limit, branding, receipt address (F0/F10);
+- printers (F5);
+- staff and photos (F1);
+- rooms (F12).
 
 ## 5. Repo layout
 ```
 restaurantmanagement/
-  backend/     Laravel 12 (API + Filament admin + Reverb + print service)
+  backend/     Laravel 13 (API + Filament admin + Reverb + print service)
   pos-app/     React+TS (POS, waiter tablet, KDS/Bar routes)
   desktop/     Tauri shell for Windows POS
   installer/   client server setup, backup, update scripts
-  docs/        architecture, ADRs
+  docs/        architecture-plan.md, prototype-spec.md, prototype/ (approved UI), ADRs
   CLAUDE.md
 ```
 

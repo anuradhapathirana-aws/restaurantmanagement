@@ -1,6 +1,17 @@
 # Restaurant POS — Project Guide
 
-Restaurant and hotel POS. Order types are Dine-in (with tables), Takeaway, Delivery, PickMe, Uber Eats and Room service. Other features: room booking, KOT/BOT tickets to kitchen and bar printers or screens, table merge/split, and a Filament admin panel. **The POS must keep working on the restaurant LAN with no internet.**
+Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeaway, Pickup, Delivery, PickMe, Uber Eats and Room service. Other features: table reservations with an advance, room booking, KOT/BOT tickets to kitchen and bar printers or screens, table merge/split, cash-up, and a Filament admin panel. **The POS must keep working on the restaurant LAN with no internet.**
+
+## Build exactly what the prototype shows
+- The client approved the prototype `docs/prototype/demo-bistro-pos.html`. **The real POS must look and behave exactly like it.**
+- `docs/prototype-spec.md` writes down every screen, rule, number and message, split into features **F0–F13** in build order.
+- Where the spec and the prototype disagree, the prototype wins; fix the spec in the same branch.
+- **One feature per branch** (`feature/fNN-short-name`), over one or more chat sessions.
+  - **Start every feature session with the `pos-feature` skill** (for example `/pos-feature F05`).
+  - The skill loads the right spec section and keeps the session log in `docs/features/fNN.md`, so the next session picks up where the last one stopped.
+- **Copy, don't redesign:** layout, design tokens, touch sizes, flows, and the exact wording of buttons, toasts, hints and errors. If something seems wrong, ask; never improvise.
+- The prototype's hard-coded values (prices, rates, limits, buffet sessions, tables, rooms, printers, branding, receipt address) become admin settings or seeded data. Skip anything marked **[demo only]**.
+- **To change the design:** change the prototype and the spec first, with the user's OK, then the code.
 
 ## Deployment model (do not change)
 - **Not SaaS.** Each client gets their **own server, own installation and own database**. There is no multi-tenancy and no `tenant_id`.
@@ -62,7 +73,11 @@ Full detail and budgets: `docs/architecture-plan.md` §3.6.
     styles/         Tailwind @theme tokens taken from the prototype (compact density, light/dark)
   ```
 - **State:** server data through TanStack Query, local working state (cart, open order) in Zustand, offline cache in IndexedDB (Dexie). Never keep the same data in two of these.
-- **UI:** follow the prototype's compact rules (13px base, 40/36/32px tap targets, 1366×768 first) and the UX rules in `docs/architecture-plan.md` §3.5.
+- **UI:** match the prototype exactly, using `docs/prototype-spec.md` §0 for tokens, layout and touch sizes:
+  - 13px base font, IBM Plex Sans/Mono;
+  - order-type tabs 52px, categories, Send and Pay 48px, keys 40px, inputs 36px, minor controls 32px;
+  - 1366×768 first.
+  - Also follow the UX rules in `docs/architecture-plan.md` §3.5.
 - **Money:** show and add up money from the API's decimal strings (`lib/money.ts`). Never do float arithmetic for totals sent to the server; the server recalculates.
 - **Security:**
   - The server enforces all permissions, PINs and discount limits. The UI only hides buttons.
@@ -99,19 +114,22 @@ composer audit                    # known vulnerabilities in PHP packages
 ### Which skill or tool to use (check at the start of every task)
 | Task | Use |
 |---|---|
-| Planning any new module | Read `docs/architecture-plan.md`, then write the plan first (Workflow below) |
+| **Starting or continuing a POS feature (F0–F13)** | **`pos-feature` skill first**. It loads `docs/prototype-spec.md` for that feature and the session log |
+| Planning any new module | Read `docs/architecture-plan.md` and the feature's section of `docs/prototype-spec.md`, then write the plan first (Workflow below) |
 | Laravel code: models, migrations, Actions, controllers, jobs, policies | `laravel-best-practices` skill + Boost `search-docs`; check tables with `database-schema` |
 | Backend tests (Pest) | `testing-best-practices` skill |
 | Filament admin or Blade Tailwind | `tailwindcss-development` skill + Boost `search-docs` (Filament 5) |
-| POS / KDS screen design or prototype changes | `frontend-design` skill (keep compact density and §3.5 UX rules) |
+| Prototype changes (the design itself) | `frontend-design` skill (keep compact density and §3.5 UX rules); update `docs/prototype-spec.md` in the same change |
 | `pos-app/` React code | `vercel-react-best-practices` skill + Frontend conventions above |
 | shadcn components, theming, Tailwind in `pos-app/` | `shadcn` skill |
 | Before merge or release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
 
 ## Workflow
-- Write a plan for each module before building it.
+- Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13). Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
+- Write a plan for each feature before building it, in `docs/features/fNN.md`. The same file holds the session log, so the next chat session can continue.
+- A feature is done when it passes the §14 acceptance checks in `docs/prototype-spec.md`, compared side by side with the prototype at 1366×768, light and dark.
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
 - Run `/code-review` before merging and `/security-review` on auth, payment, sync and webhook code.
 - Run the `qa-security-reviewer` agent before merging and before every client release.
 - The full architecture plan is in `docs/architecture-plan.md`. Read it before planning a new module.
-- The clickable UI prototype shown to the client is `docs/prototype/demo-bistro-pos.html` (single file, open it in a browser).
+- The clickable UI prototype approved by the client is `docs/prototype/demo-bistro-pos.html` (single file, open it in a browser; images in `docs/prototype/assets/`). Its written spec is `docs/prototype-spec.md`.

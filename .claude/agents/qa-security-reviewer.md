@@ -89,6 +89,12 @@ Review against the "Frontend conventions" in CLAUDE.md.
   - Server data only goes through TanStack Query, local state through Zustand, offline cache through Dexie, with no duplicates.
   - shadcn components stay in `components/ui/`.
   - Money uses `lib/money.ts`, never float sums sent to the API.
+- **Matches the approved prototype** (when the branch touches `pos-app/`): check the changed screens against the feature's section of `docs/prototype-spec.md`.
+  - Flag missing behaviour or rules.
+  - Flag changed wording of buttons, toasts, hints or errors.
+  - Flag tap targets below §0.3, and colours or sizes not taken from the §0.2 tokens.
+  - Flag prototype values hard-coded instead of coming from settings or seeded data.
+  - Flag **[demo only]** items that were built anyway.
 
 ## Report format
 Start with a one-line verdict: **PASS**, **PASS WITH WARNINGS** or **FAIL** (any critical or high finding = FAIL).
