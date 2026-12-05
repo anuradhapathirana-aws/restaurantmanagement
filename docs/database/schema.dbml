@@ -1,0 +1,978 @@
+// Restaurant POS: full database schema (column level)
+// Companion to docs/database-plan.md (read that first for the rules)
+// and docs/configuration-plan.md (settings, rounding, device modes).
+//
+// View as a diagram: paste this file into https://dbdiagram.io or https://drawdb.app
+// (both read DBML), or use the "DBML" VS Code extension.
+//
+// Conventions used below
+//   ulid          = CHAR(26) ULID. Laravel: $table->ulid('id')->primary() / foreignUlid()
+//   money         = DECIMAL(12,2)
+//   rate          = DECIMAL(5,2)  (percent, e.g. 18.00)
+//   enum columns  = VARCHAR + PHP backed enum (never MySQL ENUM). Allowed values in the note.
+//   Every table with "timestamps" has created_at / updated_at.
+//   "soft"        = also has deleted_at (master data only; never on money records).
+//   Every foreign key is indexed. Default delete rule is RESTRICT unless the note says cascade.
+//   Morph columns (xxx_type + xxx_id) use ulidMorphs() and cannot be drawn as refs.
+
+Project restaurant_pos {
+  database_type: 'MySQL 8'
+  Note: 'One installation per client. No tenant_id. Outlets split one hotel into restaurant, pool bar, room service, ...'
+}
+
+// ===================================================================
+// CORE / SYSTEM
+// ===================================================================
+
+Table outlets {
+  id ulid [pk]
+  code varchar(20) [unique, not null, note: 'e.g. MAIN, POOL']
+  name varchar(100) [not null]
+  kind varchar(20) [not null, note: 'OutletKind: restaurant|bar|room_service|other']
+  address text
+  phone varchar(30)
+  receipt_footer varchar(255)
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft. One default outlet is seeded.'
+}
+
+Table settings {
+  id ulid [pk]
+  scope varchar(10) [not null, note: 'SettingScope: global|outlet|terminal']
+  scope_ref char(26) [not null, default: '', note: 'empty string for global, else the outlet or terminal ULID (polymorphic, no FK)']
+  group varchar(40) [not null, note: 'business, locale, money, tax, discounts, orders, reservations, rooms, kitchen, receipts, cashup, security, privacy, device']
+  key varchar(60) [not null, note: 'e.g. decimals, cash_rounding.step']
+  value json [not null, note: 'validated against the SettingDefinition declared in code']
+  updated_by ulid [ref: > users.id]
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud']
+  Indexes {
+    (scope, scope_ref, group, key) [unique]
+    (group, key)
+  }
+  Note: 'timestamps. Only values that differ from the code default are stored. Resolution: terminal > outlet > global > code default. See docs/configuration-plan.md.'
+}
+
+Table outlet_order_types {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  order_type varchar(20) [not null, note: 'OrderType: dine_in|buffet|takeaway|pickup|delivery|pickme|ubereats|room_service']
+  is_enabled boolean [default: true]
+  service_charge_rate rate [default: 0, note: '10.00 for dine_in, buffet, room_service in the seed']
+  sort smallint [default: 0]
+  Indexes {
+    (outlet_id, order_type) [unique]
+  }
+  Note: 'timestamps. Which order-type tabs an outlet shows, and their service charge.'
+}
+
+Table terminals {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  code varchar(20) [unique, not null, note: 'POS-01']
+  name varchar(100) [not null, note: 'front counter']
+  kind varchar(20) [not null, note: 'TerminalKind: pos|desk|waiter|kds. desk = front desk (reception, FD-01) with its own cash drawer, shift and cash-up']
+  bill_prefix char(3) [unique, not null, note: 'B01, makes receipt numbers unique offline']
+  receipt_printer_id ulid [ref: > printers.id]
+  has_cash_drawer boolean [default: true]
+  last_seen_at timestamp
+  menu_version bigint [note: 'catalog version the terminal last reported; Admin → Terminals shows "Up to date" or "Behind"']
+  settings_version bigint
+  refresh_requested_at timestamp [note: 'set by Admin → Terminals → Refresh; the terminal reloads and clears it']
+  is_active boolean [default: true]
+  Note: 'timestamps, soft. The Sanctum device token belongs to this model (tokenable).'
+}
+
+Table document_sequences {
+  id ulid [pk]
+  doc_type varchar(30) [not null, note: 'order|kitchen_ticket|receipt|advance|reservation|room_booking|z_report']
+  scope_type varchar(30) [not null, note: 'global|outlet|terminal|station']
+  scope_id ulid [note: 'NULL when scope_type = global']
+  prefix varchar(10) [not null, note: 'A-, KOT-, BOT-, B01-, ADV-, RS-, BK-, Z-']
+  padding tinyint [not null, default: 4]
+  next_number bigint [not null, default: 1]
+  Indexes {
+    (doc_type, scope_type, scope_id) [unique]
+  }
+  Note: 'timestamps. Row is locked (lockForUpdate) for the few ms it takes to take a number.'
+}
+
+Table idempotency_keys {
+  id ulid [pk]
+  terminal_id ulid [not null, ref: > terminals.id]
+  key char(26) [not null, note: 'ULID made on the device per write']
+  user_id ulid [ref: > users.id]
+  method varchar(10) [not null]
+  path varchar(255) [not null]
+  request_hash char(64) [not null, note: 'sha256 of body; same key + different body = 422']
+  response_status smallint
+  response_body json
+  created_at timestamp
+  expires_at timestamp [not null]
+  Indexes {
+    (terminal_id, key) [unique]
+    expires_at
+  }
+}
+
+Table sync_outbox {
+  id ulid [pk]
+  aggregate_type varchar(60) [not null]
+  aggregate_id ulid [not null]
+  event varchar(60) [not null]
+  payload json [not null]
+  attempts smallint [default: 0]
+  last_error text
+  created_at timestamp
+  synced_at timestamp
+  Indexes {
+    synced_at
+    (aggregate_type, aggregate_id)
+  }
+  Note: 'Written in the same transaction as the change. Only pushed when the Sync module is on.'
+}
+
+Table sync_inbox {
+  id ulid [pk]
+  cloud_seq bigint [unique, not null, note: 'order in which the cloud issued the change; applied strictly in this order']
+  aggregate_type varchar(60) [not null, note: 'menu_item | menu_item_price | modifier | setting | tax_rate ...']
+  aggregate_id ulid [not null]
+  event varchar(60) [not null, note: 'created | updated | deleted']
+  payload json [not null]
+  changed_by ulid [ref: > users.id, note: 'the owner or manager who made it in the cloud']
+  changed_at timestamp [not null, note: 'cloud time; the latest change wins, the cloud wins a tie']
+  status varchar(10) [not null, default: 'pending', note: 'pending|applied|skipped|failed']
+  applied_at timestamp
+  last_error text
+  created_at timestamp
+  Indexes {
+    status
+    (aggregate_type, aggregate_id)
+  }
+  Note: 'Changes pulled FROM the cloud node (menu and settings edited from outside the hotel). Applied through the normal Actions, audited, then MenuChanged / SettingsChanged is broadcast.'
+}
+
+Table scheduled_changes {
+  id ulid [pk]
+  outlet_id ulid [ref: > outlets.id, note: 'null = whole installation']
+  target_type varchar(60) [not null, note: 'menu_item | menu_item_price | setting ...']
+  target_id ulid [note: 'null for a new row']
+  payload json [not null, note: 'the new values, validated when saved and again when applied']
+  apply_at timestamp [not null]
+  status varchar(10) [not null, default: 'pending', note: 'pending|applied|cancelled|failed']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud']
+  created_by ulid [not null, ref: > users.id]
+  applied_at timestamp
+  cancelled_by ulid [ref: > users.id]
+  last_error text
+  Indexes {
+    (status, apply_at)
+  }
+  Note: 'timestamps. "Apply from": new prices or settings that start at a set time, applied by a scheduler job.'
+}
+
+Table catalog_versions {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  kind varchar(10) [not null, note: 'menu|settings|tables']
+  version bigint [not null, default: 0]
+  changed_at timestamp
+  Indexes {
+    (outlet_id, kind) [unique]
+  }
+  Note: 'Bumped by every change of that kind. Terminals send their version, so stale caches are detected; the server always prices from its own data.'
+}
+
+// ===================================================================
+// STAFF, SHIFTS, CASH-UP  (Auth / Billing)
+// ===================================================================
+
+Table users {
+  id ulid [pk]
+  name varchar(255) [not null]
+  short_name varchar(30) [note: 'NEW: shown on rail and tickets']
+  email varchar(255) [unique, not null]
+  password varchar(255) [not null]
+  pin varchar(255) [note: 'EXISTS: bcrypt/argon hash, never plain']
+  phone varchar(30) [note: 'NEW']
+  photo_path varchar(255) [note: 'NEW: uploaded with consent']
+  default_outlet_id ulid [ref: > outlets.id, note: 'NEW']
+  is_active boolean [default: true]
+  Note: 'EXISTING table. timestamps, soft. Roles via spatie (model_has_roles).'
+}
+
+Table outlet_user {
+  outlet_id ulid [not null, ref: > outlets.id, note: 'cascade']
+  user_id ulid [not null, ref: > users.id, note: 'cascade']
+  Indexes {
+    (outlet_id, user_id) [pk]
+    user_id
+  }
+  Note: 'Which outlets a staff member may sign in to.'
+}
+
+Table shifts {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  terminal_id ulid [not null, ref: > terminals.id]
+  status varchar(10) [not null, note: 'ShiftStatus: open|closed']
+  opened_by ulid [not null, ref: > users.id]
+  opened_at timestamp [not null]
+  opening_float money [not null]
+  closed_by ulid [ref: > users.id]
+  closed_at timestamp
+  close_approval_id ulid [ref: > approvals.id]
+  expected_cash money
+  counted_cash money
+  difference money
+  Indexes {
+    (terminal_id, status)
+    opened_at
+  }
+  Note: 'timestamps. One open shift per terminal, checked with lockForUpdate on the terminal row.'
+}
+
+Table shift_cash_counts {
+  id ulid [pk]
+  shift_id ulid [not null, ref: > shifts.id, note: 'cascade']
+  denomination money [not null, note: '5000 ... 1']
+  quantity int [not null]
+  amount money [not null]
+  Indexes {
+    (shift_id, denomination) [unique]
+  }
+}
+
+Table cash_drawer_events {
+  id ulid [pk]
+  shift_id ulid [not null, ref: > shifts.id]
+  terminal_id ulid [not null, ref: > terminals.id]
+  user_id ulid [not null, ref: > users.id]
+  kind varchar(20) [not null, note: 'DrawerEvent: no_sale|paid_in|paid_out']
+  amount money
+  note varchar(255)
+  created_at timestamp
+}
+
+Table shift_reports {
+  id ulid [pk]
+  shift_id ulid [not null, ref: > shifts.id]
+  kind char(1) [not null, note: 'X|Z']
+  number varchar(20) [note: 'Z-0042 (Z only)']
+  data json [not null, note: 'frozen snapshot of every figure printed']
+  printed_by ulid [not null, ref: > users.id]
+  printed_at timestamp [not null]
+  Indexes {
+    number [unique]
+  }
+}
+
+// ===================================================================
+// CUSTOMERS (shared guest list, privacy aware)
+// ===================================================================
+
+Table customers {
+  id ulid [pk]
+  name varchar(150) [not null]
+  phone varchar(30)
+  phone_normalized varchar(20) [unique, note: '+94771234567, used for lookup']
+  email varchar(150)
+  address text
+  notes text
+  marketing_consent boolean [default: false]
+  consent_at timestamp
+  anonymised_at timestamp [note: 'set by AnonymiseCustomer; PII blanked, history kept']
+  created_by ulid [ref: > users.id]
+  Note: 'timestamps, soft. Only created when the guest agrees (guest_privacy = saved).'
+}
+
+// ===================================================================
+// MENU
+// ===================================================================
+
+Table tax_rates {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id, note: 'who last changed it (audit, remote changes)']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
+  name varchar(50) [not null, note: 'VAT 18%, Exempt']
+  rate rate [not null]
+  is_default boolean [default: false]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table stations {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  code varchar(20) [not null, note: 'kitchen, bar, pastry ...']
+  name varchar(60) [not null]
+  ticket_prefix varchar(6) [not null, note: 'KOT, BOT']
+  ticket_title varchar(60) [not null, note: 'KITCHEN ORDER TICKET']
+  printer_id ulid [ref: > printers.id]
+  has_display boolean [default: true, note: 'shows on KDS']
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Indexes {
+    (outlet_id, code) [unique]
+  }
+  Note: 'timestamps, soft'
+}
+
+Table menu_categories {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id, note: 'who last changed it (audit, remote changes)']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
+  name varchar(60) [not null]
+  code_digit char(1) [note: 'first digit of dish codes: 1 = Sri Lankan']
+  colour_light char(7) [not null]
+  colour_dark char(7) [not null]
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft. "Popular" is NOT a category; it is menu_item_outlet.popular_sort.'
+}
+
+Table menu_items {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id, note: 'who last changed it (audit, remote changes)']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
+  menu_category_id ulid [not null, ref: > menu_categories.id]
+  code char(3) [unique, not null, note: 'PLU, e.g. 101']
+  name varchar(120) [not null]
+  ticket_name varchar(60) [note: 'shorter name for KOT']
+  description text
+  kind varchar(20) [not null, note: 'MenuItemKind: dish|drink|retail|buffet_cover|other. retail = bought-in, sold as is (milk packet, bottled water, soft drinks)']
+  barcode varchar(32) [unique, note: 'optional EAN/UPC for scanning; mostly retail items']
+  base_price money [not null]
+  cost_price money [note: 'optional purchase cost, for profit reports; real stock costing comes with Inventory']
+  tax_rate_id ulid [not null, ref: > tax_rates.id]
+  image_path varchar(255)
+  track_stock boolean [default: false, note: 'Inventory hook (module off for now)']
+  stock_unit varchar(10) [note: 'Inventory hook']
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table menu_item_outlet {
+  id ulid [pk]
+  menu_item_id ulid [not null, ref: > menu_items.id, note: 'cascade']
+  outlet_id ulid [not null, ref: > outlets.id, note: 'cascade']
+  station_id ulid [ref: > stations.id, note: 'NULL = no ticket (buffet covers)']
+  is_available boolean [default: true, note: '86 / sold out switch']
+  popular_sort smallint [note: 'NULL = not in Popular']
+  Indexes {
+    (outlet_id, menu_item_id) [unique]
+    station_id
+  }
+  Note: 'timestamps. Where a dish is sold and which station makes it there.'
+}
+
+Table menu_item_prices {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id, note: 'who last changed it (audit, remote changes)']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
+  menu_item_id ulid [not null, ref: > menu_items.id, note: 'cascade']
+  outlet_id ulid [ref: > outlets.id, note: 'NULL = every outlet']
+  order_type varchar(20) [note: 'NULL = every order type']
+  price money [not null]
+  Indexes {
+    (menu_item_id, outlet_id, order_type) [unique]
+  }
+  Note: 'timestamps. Optional overrides. Most specific match wins, else menu_items.base_price.'
+}
+
+Table modifier_groups {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id, note: 'who last changed it (audit, remote changes)']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
+  name varchar(60) [not null, note: 'Protein, Spice, Extras']
+  selection varchar(10) [not null, note: 'single|multi']
+  min_select tinyint [default: 0]
+  max_select tinyint [note: 'NULL = no limit']
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table modifiers {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id, note: 'who last changed it (audit, remote changes)']
+  origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
+  modifier_group_id ulid [not null, ref: > modifier_groups.id]
+  name varchar(60) [not null]
+  price_delta money [not null, default: 0, note: '+350 or -150']
+  is_default boolean [default: false]
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table menu_item_modifier_group {
+  menu_item_id ulid [not null, ref: > menu_items.id, note: 'cascade']
+  modifier_group_id ulid [not null, ref: > modifier_groups.id, note: 'cascade']
+  sort smallint [default: 0]
+  Indexes {
+    (menu_item_id, modifier_group_id) [pk]
+    modifier_group_id
+  }
+}
+
+Table buffet_sessions {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  name varchar(30) [not null, note: 'Lunch, Dinner']
+  starts_at time [not null]
+  ends_at time [not null]
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table buffet_session_rates {
+  id ulid [pk]
+  buffet_session_id ulid [not null, ref: > buffet_sessions.id, note: 'cascade']
+  guest_kind varchar(10) [not null, note: 'adult|child']
+  menu_item_id ulid [not null, ref: > menu_items.id, note: 'the cover item, codes 801-804; price comes from it']
+  Indexes {
+    (buffet_session_id, guest_kind) [unique]
+  }
+}
+
+// ===================================================================
+// TABLES & RESERVATIONS
+// ===================================================================
+
+Table floor_sections {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  name varchar(60) [not null, note: 'Indoor, Terrace, Bar counter']
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table dining_tables {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  floor_section_id ulid [not null, ref: > floor_sections.id]
+  code varchar(10) [not null, note: 'T1, P5, B2']
+  seats tinyint [not null]
+  shape varchar(10) [not null, note: 'TableShape: rect|round|u_shape|t_shape|long']
+  status varchar(15) [not null, default: 'free', note: 'TableStatus: free|occupied|bill_printed. "Reserved" is derived from reservation_tables']
+  pos_x smallint [note: 'for a future drag layout']
+  pos_y smallint
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Indexes {
+    (outlet_id, code) [unique]
+    (outlet_id, status)
+  }
+  Note: 'timestamps, soft. THE row locked for open/merge/move/seat.'
+}
+
+Table table_reservations {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  number varchar(20) [unique, not null, note: 'RS-0012']
+  status varchar(15) [not null, note: 'ReservationStatus: booked|seated|completed|cancelled|no_show']
+  guest_privacy varchar(12) [not null, note: 'GuestPrivacy: saved|not_saved|anonymous']
+  customer_id ulid [ref: > customers.id, note: 'only when saved']
+  guest_name varchar(150) [note: 'NULL when anonymous']
+  guest_phone varchar(30) [note: 'NULL when anonymous']
+  label varchar(60) [note: 'non-personal tag for anonymous bookings, e.g. "Party of 6"']
+  reserved_for datetime [not null]
+  guests tinyint [not null]
+  note varchar(255)
+  booked_by ulid [not null, ref: > users.id]
+  seated_at timestamp
+  seated_order_id ulid [ref: > orders.id]
+  closed_by ulid [ref: > users.id, note: 'who cancelled / marked no-show']
+  closed_at timestamp
+  close_reason_id ulid [ref: > reasons.id]
+  Indexes {
+    (outlet_id, reserved_for, status)
+    customer_id
+  }
+  Note: 'timestamps. Advance lives in advances (morph).'
+}
+
+Table reservation_tables {
+  id ulid [pk]
+  table_reservation_id ulid [not null, ref: > table_reservations.id, note: 'cascade']
+  dining_table_id ulid [not null, ref: > dining_tables.id]
+  hold_from datetime [not null, note: 'reserved_for - 2h']
+  hold_until datetime [not null, note: 'reserved_for + 2h']
+  released_at timestamp [note: 'table given to a walk-in / booking ended']
+  Indexes {
+    (dining_table_id, hold_from, hold_until)
+    table_reservation_id
+  }
+  Note: 'Overlap: hold_from < req_until AND hold_until > req_from AND released_at IS NULL AND reservation active.'
+}
+
+// ===================================================================
+// ORDERS
+// ===================================================================
+
+Table orders {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  number varchar(20) [unique, not null, note: 'A-0119']
+  order_type varchar(20) [not null, note: 'OrderType enum']
+  status varchar(15) [not null, note: 'OrderStatus: draft|open|bill_printed|paid|voided']
+  terminal_id ulid [not null, ref: > terminals.id]
+  shift_id ulid [ref: > shifts.id, note: 'shift that opened it (waiter tablets may have none)']
+  opened_by ulid [not null, ref: > users.id]
+
+  guest_privacy varchar(12) [not null, default: 'anonymous', note: 'saved|not_saved|anonymous']
+  customer_id ulid [ref: > customers.id]
+  customer_name varchar(150) [note: 'snapshot']
+  customer_phone varchar(30) [note: 'snapshot']
+  delivery_address text [note: 'snapshot']
+  pickup_at datetime
+  external_ref varchar(40) [note: 'PM-58213 / UE-7F3K']
+  rider_note varchar(255)
+  room_booking_room_id ulid [ref: > room_booking_rooms.id, note: 'room service']
+  table_reservation_id ulid [ref: > table_reservations.id]
+  buffet_session_id ulid [ref: > buffet_sessions.id]
+
+  guests tinyint [default: 0]
+  adults tinyint [default: 0]
+  children tinyint [default: 0]
+  note varchar(255)
+
+  held_at timestamp
+  bill_printed_at timestamp
+  paid_at timestamp
+  voided_at timestamp
+  void_approval_id ulid [ref: > approvals.id]
+
+  subtotal money [not null, default: 0]
+  line_discount_total money [not null, default: 0]
+  discount_type varchar(10) [note: 'percent|amount']
+  discount_value money [note: '10.00 (%) or 500.00 (LKR)']
+  discount_amount money [not null, default: 0]
+  discount_approval_id ulid [ref: > approvals.id]
+  service_rate rate [not null, default: 0, note: 'snapshot from outlet_order_types']
+  service_amount money [not null, default: 0]
+  tax_amount money [not null, default: 0]
+  total money [not null, default: 0]
+  rounding_amount money [not null, default: 0, note: 'cash rounding of the total (money.cash_rounding, applies_to = all); 0 when off']
+  advance_applied money [not null, default: 0]
+  balance_due money [not null, default: 0]
+
+  Indexes {
+    (outlet_id, status)
+    (shift_id, status)
+    customer_id
+    created_at
+  }
+  Note: 'timestamps. Never deleted: voided instead. Totals are always recalculated by the server (RecalculateOrder action).'
+}
+
+Table order_tables {
+  id ulid [pk]
+  order_id ulid [not null, ref: > orders.id]
+  dining_table_id ulid [not null, ref: > dining_tables.id]
+  is_primary boolean [default: false]
+  joined_at timestamp [not null]
+  released_at timestamp
+  Indexes {
+    (dining_table_id, released_at)
+    order_id
+  }
+  Note: 'Merge = several rows on one order. Move table = release one row, add another. Full history kept.'
+}
+
+Table order_lines {
+  id ulid [pk]
+  order_id ulid [not null, ref: > orders.id]
+  menu_item_id ulid [not null, ref: > menu_items.id]
+  position smallint [not null, note: 'display order in the cart']
+  kind varchar(15) [not null, default: 'item', note: 'item|buffet_cover']
+  guest_kind varchar(10) [note: 'adult|child for buffet covers']
+  item_code char(3) [not null, note: 'snapshot']
+  item_name varchar(120) [not null, note: 'snapshot']
+  station_id ulid [ref: > stations.id, note: 'snapshot of routing; NULL = no ticket']
+  unit_price money [not null, note: 'snapshot, before options']
+  modifiers_total money [not null, default: 0]
+  quantity smallint [not null]
+  discount_percent rate [not null, default: 0]
+  discount_amount money [not null, default: 0]
+  line_total money [not null, note: '(unit_price + modifiers_total) x qty - discount_amount']
+  tax_rate_id ulid [not null, ref: > tax_rates.id]
+  tax_rate rate [not null, note: 'snapshot']
+  note varchar(255)
+  status varchar(10) [not null, note: 'LineStatus: pending|sent|voided']
+  sent_at timestamp
+  discount_approval_id ulid [ref: > approvals.id]
+  voided_at timestamp
+  void_approval_id ulid [ref: > approvals.id]
+  moved_from_order_id ulid [ref: > orders.id, note: 'set by Move items']
+  created_by ulid [not null, ref: > users.id]
+  Indexes {
+    (order_id, status)
+    menu_item_id
+    station_id
+  }
+  Note: 'timestamps. Sent lines are never edited, only voided.'
+}
+
+Table order_line_modifiers {
+  id ulid [pk]
+  order_line_id ulid [not null, ref: > order_lines.id, note: 'cascade']
+  modifier_id ulid [not null, ref: > modifiers.id]
+  group_name varchar(60) [not null, note: 'snapshot']
+  name varchar(60) [not null, note: 'snapshot']
+  price_delta money [not null, note: 'snapshot']
+  position tinyint [default: 0]
+}
+
+Table order_tax_lines {
+  id ulid [pk]
+  order_id ulid [not null, ref: > orders.id, note: 'cascade (rebuilt on recalc)']
+  tax_rate_id ulid [not null, ref: > tax_rates.id]
+  rate rate [not null]
+  taxable_amount money [not null, note: 'net + share of service, for this rate']
+  tax_amount money [not null, note: 'rounded once per rate']
+  Indexes {
+    (order_id, tax_rate_id) [unique]
+  }
+  Note: 'Tax breakdown printed on the receipt. With one 18% rate this equals the prototype maths.'
+}
+
+// ===================================================================
+// KITCHEN & PRINTING
+// ===================================================================
+
+Table kitchen_tickets {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  station_id ulid [not null, ref: > stations.id]
+  order_id ulid [not null, ref: > orders.id]
+  number varchar(20) [not null, note: 'KOT-0038 (sequence per station)']
+  kind varchar(10) [not null, note: 'order|void']
+  status varchar(15) [not null, note: 'TicketStatus: new|preparing|ready|served|acknowledged']
+  sent_by ulid [not null, ref: > users.id]
+  terminal_id ulid [not null, ref: > terminals.id]
+  sent_at timestamp [not null]
+  started_at timestamp
+  ready_at timestamp
+  served_at timestamp
+  reprint_count smallint [default: 0]
+  Indexes {
+    (station_id, status, sent_at)
+    order_id
+    (station_id, number) [unique]
+  }
+  Note: 'timestamps'
+}
+
+Table kitchen_ticket_lines {
+  id ulid [pk]
+  kitchen_ticket_id ulid [not null, ref: > kitchen_tickets.id, note: 'cascade']
+  order_line_id ulid [not null, ref: > order_lines.id]
+  quantity smallint [not null]
+  item_name varchar(120) [not null]
+  modifiers_text varchar(255)
+  note varchar(255)
+  Indexes {
+    kitchen_ticket_id
+    order_line_id
+  }
+  Note: 'A line appears on its first ticket and again on a VOID ticket.'
+}
+
+Table printers {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  name varchar(60) [not null, note: 'Kitchen printer']
+  host varchar(100) [not null, note: '192.168.1.51']
+  port smallint [not null, default: 9100]
+  paper_mm tinyint [not null, default: 80]
+  purpose varchar(10) [not null, note: 'ticket|receipt|report']
+  is_active boolean [default: true]
+  last_error_at timestamp
+  Note: 'timestamps, soft'
+}
+
+Table print_jobs {
+  id ulid [pk]
+  printer_id ulid [not null, ref: > printers.id]
+  printable_type varchar(60) [not null, note: 'ulidMorphs: kitchen_ticket | receipt | advance | shift_report | order (bill)']
+  printable_id ulid [not null]
+  document varchar(20) [not null, note: 'kot|void|bill|receipt|advance_receipt|x_report|z_report']
+  is_copy boolean [default: false, note: 'prints COPY']
+  status varchar(10) [not null, note: 'queued|printing|done|failed']
+  attempts tinyint [default: 0]
+  last_error text
+  requested_by ulid [ref: > users.id]
+  printed_at timestamp
+  Indexes {
+    (status, created_at)
+    (printable_type, printable_id)
+  }
+  Note: 'timestamps. Created after the DB transaction commits; a queued job prints it.'
+}
+
+// ===================================================================
+// BILLING
+// ===================================================================
+
+Table payment_methods {
+  id ulid [pk]
+  code varchar(20) [unique, not null, note: 'cash, visa, master, amex, bank, cheque, voucher, room']
+  name varchar(40) [not null]
+  kind varchar(15) [not null, note: 'cash|card|bank|cheque|voucher|room_charge']
+  reference_label varchar(40) [note: 'Transfer reference / Cheque number and bank / Voucher code']
+  allows_change boolean [default: false, note: 'only cash']
+  opens_drawer boolean [default: false]
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table reasons {
+  id ulid [pk]
+  context varchar(20) [not null, note: 'discount|void_line|void_order|refund|close_shift|reservation_cancel']
+  label varchar(60) [not null]
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Indexes {
+    context
+  }
+  Note: 'timestamps, soft. Admin-editable chip lists.'
+}
+
+Table approvals {
+  id ulid [pk]
+  action varchar(20) [not null, note: 'void_line|void_order|discount|refund|close_shift']
+  approvable_type varchar(60) [not null, note: 'ulidMorphs']
+  approvable_id ulid [not null]
+  reason_id ulid [ref: > reasons.id]
+  reason_text varchar(255)
+  amount money
+  requested_by ulid [not null, ref: > users.id]
+  approved_by ulid [not null, ref: > users.id, note: 'must hold the approve permission; checked by server']
+  terminal_id ulid [not null, ref: > terminals.id]
+  created_at timestamp
+  Indexes {
+    (approvable_type, approvable_id)
+    approved_by
+  }
+  Note: 'Append-only. activitylog keeps the before/after values as well.'
+}
+
+Table bill_splits {
+  id ulid [pk]
+  order_id ulid [not null, ref: > orders.id]
+  mode varchar(10) [not null, note: 'equal|by_item']
+  parts tinyint [not null, note: '2-8']
+  status varchar(10) [not null, note: 'active|locked|undone']
+  created_by ulid [not null, ref: > users.id]
+  undone_at timestamp
+  Indexes {
+    (order_id, status)
+  }
+  Note: 'timestamps. Locked after the first part is paid.'
+}
+
+Table bill_split_parts {
+  id ulid [pk]
+  bill_split_id ulid [not null, ref: > bill_splits.id, note: 'cascade']
+  part_no tinyint [not null]
+  subtotal money [not null]
+  discount_amount money [not null]
+  service_amount money [not null]
+  tax_amount money [not null]
+  total money [not null, note: 'rounding leftover goes to the last part']
+  paid_at timestamp
+  Indexes {
+    (bill_split_id, part_no) [unique]
+  }
+}
+
+Table bill_split_part_lines {
+  id ulid [pk]
+  bill_split_part_id ulid [not null, ref: > bill_split_parts.id, note: 'cascade']
+  order_line_id ulid [not null, ref: > order_lines.id]
+  quantity smallint [not null]
+}
+
+Table payments {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  order_id ulid [ref: > orders.id, note: 'NULL only for a room folio settlement']
+  bill_split_part_id ulid [ref: > bill_split_parts.id]
+  room_booking_id ulid [ref: > room_bookings.id, note: 'charge to room, or folio settlement']
+  shift_id ulid [not null, ref: > shifts.id]
+  terminal_id ulid [not null, ref: > terminals.id]
+  payment_method_id ulid [not null, ref: > payment_methods.id]
+  amount money [not null, note: 'applied to the bill']
+  tendered money [note: 'cash handed over']
+  change_given money [default: 0]
+  rounding_amount money [not null, default: 0, note: 'cash rounding on this cash tender (applies_to = cash_only)']
+  reference varchar(60) [note: 'never card numbers']
+  status varchar(10) [not null, default: 'completed', note: 'completed|reversed']
+  received_by ulid [not null, ref: > users.id]
+  created_at timestamp
+  Indexes {
+    order_id
+    (shift_id, payment_method_id)
+    room_booking_id
+  }
+  Note: 'Append-only. CHECK (order_id IS NOT NULL OR room_booking_id IS NOT NULL).'
+}
+
+Table receipts {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  number varchar(20) [unique, not null, note: 'B01-001087']
+  order_id ulid [ref: > orders.id]
+  bill_split_part_id ulid [ref: > bill_split_parts.id]
+  room_booking_id ulid [ref: > room_bookings.id, note: 'check-out folio receipt']
+  terminal_id ulid [not null, ref: > terminals.id]
+  shift_id ulid [not null, ref: > shifts.id]
+  total money [not null]
+  issued_by ulid [not null, ref: > users.id]
+  issued_at timestamp [not null]
+  reprint_count smallint [default: 0]
+  Indexes {
+    order_id
+    shift_id
+  }
+}
+
+Table advances {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  number varchar(20) [unique, not null, note: 'ADV-000231']
+  advanceable_type varchar(60) [not null, note: 'ulidMorphs: table_reservation | room_booking']
+  advanceable_id ulid [not null]
+  amount money [not null]
+  payment_method_id ulid [not null, ref: > payment_methods.id]
+  reference varchar(60)
+  status varchar(10) [not null, note: 'AdvanceStatus: held|used|refunded|kept']
+  shift_id ulid [not null, ref: > shifts.id, note: 'shift that took it']
+  terminal_id ulid [not null, ref: > terminals.id]
+  taken_by ulid [not null, ref: > users.id]
+  used_on_order_id ulid [ref: > orders.id]
+  used_at timestamp
+  settled_shift_id ulid [ref: > shifts.id, note: 'shift that used / refunded / kept it']
+  refund_approval_id ulid [ref: > approvals.id]
+  settled_at timestamp
+  Indexes {
+    (advanceable_type, advanceable_id)
+    (shift_id, status)
+    settled_shift_id
+  }
+  Note: 'timestamps. A customer deposit (liability), never a sale.'
+}
+
+// ===================================================================
+// ROOMS
+// ===================================================================
+
+Table room_types {
+  id ulid [pk]
+  name varchar(60) [not null, note: 'Deluxe Garden View']
+  beds varchar(60) [note: '1 king']
+  max_guests tinyint [not null]
+  base_rate money [not null, note: 'per night']
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft'
+}
+
+Table rooms {
+  id ulid [pk]
+  number varchar(10) [unique, not null]
+  room_type_id ulid [not null, ref: > room_types.id]
+  floor varchar(10)
+  rate_override money
+  status varchar(15) [not null, default: 'active', note: 'active|out_of_service']
+  Note: 'timestamps, soft. THE row locked while booking it.'
+}
+
+Table room_bookings {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'BK-0230']
+  status varchar(15) [not null, note: 'BookingStatus: booked|checked_in|checked_out|cancelled|no_show']
+  guest_privacy varchar(12) [not null, note: 'saved|not_saved (anonymous not allowed for rooms, see plan)']
+  customer_id ulid [ref: > customers.id]
+  guest_name varchar(150) [not null]
+  guest_phone varchar(30) [not null]
+  id_document_type varchar(15) [note: 'nic|passport']
+  id_document_no text [note: 'encrypted cast']
+  check_in date [not null]
+  check_out date [not null]
+  guests tinyint [not null]
+  note varchar(255)
+  rooms_total money [not null]
+  booked_by ulid [not null, ref: > users.id]
+  checked_in_at timestamp
+  checked_out_at timestamp
+  Indexes {
+    (status, check_in)
+    customer_id
+  }
+  Note: 'timestamps. One booking can hold several rooms.'
+}
+
+Table room_booking_rooms {
+  id ulid [pk]
+  room_booking_id ulid [not null, ref: > room_bookings.id]
+  room_id ulid [not null, ref: > rooms.id]
+  check_in date [not null, note: 'copied from the booking, may differ per room']
+  check_out date [not null]
+  guests tinyint [not null]
+  nightly_rate money [not null, note: 'snapshot']
+  nights smallint [not null]
+  amount money [not null]
+  status varchar(15) [not null, note: 'booked|checked_in|checked_out|cancelled']
+  Indexes {
+    (room_id, check_in, check_out)
+    room_booking_id
+  }
+  Note: 'timestamps. Overlap: check_in < req_out AND check_out > req_in AND status <> cancelled.'
+}
+
+Table room_folio_entries {
+  id ulid [pk]
+  room_booking_id ulid [not null, ref: > room_bookings.id]
+  room_booking_room_id ulid [ref: > room_booking_rooms.id]
+  kind varchar(15) [not null, note: 'room_night|order_charge|advance|payment|adjustment|refund']
+  description varchar(150) [not null]
+  amount money [not null, note: '+ charge, - credit']
+  order_id ulid [ref: > orders.id]
+  payment_id ulid [ref: > payments.id]
+  advance_id ulid [ref: > advances.id]
+  approval_id ulid [ref: > approvals.id, note: 'adjustments/refunds']
+  shift_id ulid [ref: > shifts.id]
+  posted_by ulid [not null, ref: > users.id]
+  posted_at timestamp [not null]
+  Indexes {
+    room_booking_id
+    order_id
+  }
+  Note: 'Append-only. Balance = SUM(amount). Check-out needs balance = 0.'
+}
+
+// ===================================================================
+// AGGREGATORS (optional module)
+// ===================================================================
+
+Table aggregator_orders {
+  id ulid [pk]
+  outlet_id ulid [not null, ref: > outlets.id]
+  provider varchar(20) [not null, note: 'pickme|ubereats']
+  external_id varchar(60) [not null]
+  status varchar(15) [not null, note: 'received|accepted|rejected|cancelled']
+  payload json [not null, note: 'raw webhook body (signature already verified)']
+  order_id ulid [ref: > orders.id]
+  received_at timestamp [not null]
+  Indexes {
+    (provider, external_id) [unique]
+    order_id
+  }
+  Note: 'timestamps'
+}

@@ -105,6 +105,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .netdot{width:10px;height:10px;border-radius:50%;background:var(--go)}
 .rbtn.off{color:var(--on-rail)}
 .rbtn.off .netdot{background:var(--danger)}
+.rbtn.warn .netdot{background:var(--reserved)}
+.srv-note{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;margin-bottom:6px;border:1px solid var(--danger);border-radius:var(--r-sm);background:var(--danger-soft);color:var(--fg);font-size:13px}
+.srv-note strong{display:block;color:var(--danger)}
+.srv-note .netdot{flex:none;margin-top:4px;background:var(--danger)}
 .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--rail-active);color:var(--on-rail);font-weight:700;font-size:12px}
 @media (max-width:999px){
   .rail{flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;padding:4px}
@@ -295,6 +299,7 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .qty span{min-width:22px;text-align:center}
 .codebtn{flex:none;min-height:var(--tap-sm);padding:0 10px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);font-family:var(--font-mono);font-size:12.5px;font-weight:600;color:var(--primary)}
 .codebtn:hover{border-color:var(--primary)}
+.scanbtn{font-family:var(--font-ui);font-weight:500;color:var(--muted);border-style:dashed}
 .code-preview{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px;padding:6px 12px;border-radius:var(--r-sm);background:var(--surface-2);font-size:14px}
 .code-preview.hit{background:var(--primary-soft)}
 .code-preview strong{font-weight:600}
@@ -458,6 +463,15 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .tl-bar{z-index:1;align-self:center;height:20px;margin:0 2px;border-radius:4px;background:var(--billed);color:var(--on-status);font-size:11.5px;font-weight:600;padding:0 6px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .tl-bar.in{background:var(--primary);color:var(--on-primary)}
 .tl-bar.new{background:var(--go);color:var(--on-go)}
+.arrivals{padding:6px 10px;margin-bottom:6px}
+.arrivals h2{font-size:14px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.arrivals h2 small{font-size:12px;font-weight:400}
+.arr-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;border-top:1px solid var(--line);margin-top:4px}
+.arr-row small{display:block;font-size:12px}
+.arr-row .btn{min-width:96px}
+.checkline{display:flex;align-items:flex-start;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2);font-weight:500;min-height:var(--tap-sm)}
+.checkline input{width:18px;height:18px;margin-top:1px;accent-color:var(--primary)}
+.checkline small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 .lg .bk{background:var(--billed)} .lg .ci{background:var(--primary)} .lg .nb{background:var(--go)} .lg .yd{background:var(--primary-soft);border:1px solid var(--primary)}
 
 /* ---------- kitchen display (item text larger: read from a distance) ---------- */
@@ -674,7 +688,8 @@ const SI = {
   search: ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>'),
   back: ic('<path d="M15 18l-6-6 6-6"/>'),
   note: ic('<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4M8 9h8M8 13h5"/>'),
-  down: ic('<path d="M12 5v14M6 13l6 6 6-6"/>')
+  down: ic('<path d="M12 5v14M6 13l6 6 6-6"/>'),
+  setup: ic('<path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/>')
 };
 const ICON = {
   dine: ic('<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17 21V3c-2 0-3.5 2.5-3.5 6s1.5 4 3.5 4"/>'),
@@ -695,15 +710,21 @@ const stIcon = st => `<span class="st-ic ${st}" title="${st === 'bar' ? 'Goes to
 const TYPES = [['dine','Dine-in'],['buffet','Buffet'],['take','Takeaway'],['pickup','Pickup'],['delivery','Delivery'],['pickme','PickMe'],['uber','Uber Eats'],['room','Room service']];
 const TYPE_LABEL = Object.fromEntries(TYPES);
 const SERVICE_RATE = 0.10, VAT_RATE = 0.18, CASHIER_DISC_LIMIT = 10, MANAGER_PIN = '1234';
+/* What the cart does after Send, Print bill and payment. Admin setting per outlet or terminal (configuration-plan.md, orders.after_*).
+   stay = keep showing the order; clear = empty cart, ready for the next order; tables = clear and open the floor plan (Dine-in only).
+   A paid order is finished, so after payment the cart always clears. */
+const AFTER = {send:'stay', bill:'stay', pay:'clear'};
+const AFTER_LABEL = {stay:'Keep the order on screen', clear:'Clear the cart', tables:'Clear and open the floor plan'};
 
 /* Sample profile pictures: simple illustrations (not photos of real people). Real staff photos come from the admin panel later. */
 const STAFF = [
   {id:'u1', name:'Nimali Perera', short:'Nimali', role:'cashier', photo:'assets/staff-nimali.jpg', look:{bg:'#CFE0F5', skin:'#B07A55', hair:'#1E1612', style:'long', shirt:'#1C4F8D'}},
   {id:'u4', name:'Dilani Fernando', short:'Dilani', role:'cashier', photo:'assets/staff-dilani.jpg', look:{bg:'#F6DCCB', skin:'#C68E66', hair:'#2B1C14', style:'bun', shirt:'#1C4F8D'}},
   {id:'u3', name:'Kasun Jayawardena', short:'Kasun', role:'waiter', photo:'assets/staff-kasun.jpg', look:{bg:'#D7EEDF', skin:'#9C6A47', hair:'#141010', style:'short', shirt:'#127A4B'}},
+  {id:'u5', name:'Sachini Gunawardena', short:'Sachini', role:'reception', look:{bg:'#F3E6C8', skin:'#B98360', hair:'#24170F', style:'long', shirt:'#7A4A12'}},
   {id:'u2', name:'Ruwan Silva', short:'Ruwan', role:'manager', photo:'assets/staff-ruwan.jpg', look:{bg:'#E4E0F4', skin:'#A8744F', hair:'#4A4744', style:'grey', shirt:'#2B2F3A'}}
 ];
-const ROLE_LABEL = {cashier:'Cashier', waiter:'Waiter', manager:'Manager'};
+const ROLE_LABEL = {cashier:'Cashier', waiter:'Waiter', reception:'Receptionist', manager:'Manager'};
 let avatarSeq = 0;
 function avatarSVG(s) {
   const L = s.look, id = 'av' + (++avatarSeq);
@@ -729,7 +750,10 @@ function avatarSVG(s) {
 /* A real staff photo (uploaded with the person's consent in the admin panel) replaces the illustration when set: STAFF[i].photo = 'assets/staff-nimali.jpg'. */
 /* The illustration sits under the photo, so a missing photo file falls back to it instead of a broken image. */
 const avatar = (s, cls = '') => `<span class="avatar pic ${cls}">${avatarSVG(s)}${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
-const PERMS = {cashier:['pay','cashup','drawer','bill'], waiter:['bill'], manager:['pay','cashup','drawer','bill','approve']};
+/* Each role sees only its own screens. pos = Order, Tables and Kitchen; rooms = room booking; checkin = check a guest in.
+   Real permission names: pos.use, orders.pay, cashup.close, drawer.open, orders.bill, approvals.grant, rooms.book, rooms.checkin. */
+const PERMS = {cashier:['pos','pay','cashup','drawer','bill'], waiter:['pos','bill'], reception:['rooms','checkin','cashup','drawer'],
+  manager:['pos','pay','cashup','drawer','bill','approve','rooms','checkin']};
 
 const CATS = [
   {id:'pop', name:'Popular'}, {id:'buf', name:'Buffet'}, {id:'sl', name:'Sri Lankan'}, {id:'west', name:'Western'}, {id:'chi', name:'Chinese'},
@@ -754,6 +778,7 @@ const ITEMS = [
   ['d1','des','Watalappan',550], ['d2','des','Chocolate Lava Cake',950], ['d3','des','Ice Cream (2 scoops)',600], ['d4','des','Fruit Salad',650],
   ['h1','hot','Ceylon Tea',350,'tea'], ['h2','hot','Cappuccino',750,'coffee'], ['h3','hot','Café Latte',800,'coffee'],
   ['j1','jui','Fresh Lime Juice',550,'ice'], ['j2','jui','King Coconut',400], ['j3','jui','Mango Lassi',800], ['j4','jui','Passion Fruit Mojito',950,'ice'], ['j5','jui','Iced Coffee',850,'ice'],
+  ['j6','jui','Bottled water (500 ml)',200], ['j7','jui','Cola can (330 ml)',350], ['j8','jui','Fresh milk packet (180 ml)',180],
   ['b1','bar','Lion Lager (625 ml)',1200], ['b2','bar','Arrack Sour',1800,'ice'], ['b3','bar','Classic Mojito',1900,'ice'], ['b4','bar','House Red (glass)',2200],
   ['f1','buf','Lunch buffet, adult',3500], ['f2','buf','Lunch buffet, child',1800], ['f3','buf','Dinner buffet, adult',4500], ['f4','buf','Dinner buffet, child',2200]
 ].map(([id,cat,name,price,mods]) => ({id, cat, name, price, mods: mods === 'spice' ? [SPICE] : (mods ? MODS[mods] : null), station: cat === 'buf' ? 'none' : BAR_CATS.includes(cat) ? 'bar' : 'kitchen'}));
@@ -765,6 +790,12 @@ const codeCount = {};
 ITEMS.forEach(i => { codeCount[i.cat] = (codeCount[i.cat] || 0) + 1; i.code = String(CODE_BASE[i.cat] + codeCount[i.cat]); });
 const ITEM = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 const BY_CODE = Object.fromEntries(ITEMS.map(i => [i.code, i]));
+/* Bought-in items (sold as they are) can carry a barcode, so a scanner adds them like a tile tap. */
+const BARCODES = {j6:'4792024000105', j7:'4792024000211', j8:'4796004520031'};
+Object.entries(BARCODES).forEach(([id, b]) => { ITEM[id].barcode = b; });
+const BY_BARCODE = Object.fromEntries(Object.entries(BARCODES).map(([id, b]) => [b, ITEM[id]]));
+/* [demo only] Each "Test scan" tap pretends the next barcode was scanned; the last one is unknown. */
+const SCAN_DEMO = [...Object.values(BARCODES), '4790000000017'];
 const POPULAR = ['s1','c1','s6','w5','j1','j5','b1','b2','d1','d3','s2','s4'];
 const inCat = (i, cat) => cat === 'pop' ? POPULAR.includes(i.id) : i.cat === cat;
 
@@ -796,6 +827,17 @@ const ROOMS = [
   {id:'203', type:'dlx', beds:'1 king bed + sofa', cap:3, rate:27500}, {id:'301', type:'fam', beds:'1 king + 2 singles', cap:5, rate:42000}
 ];
 const PRINTERS = {kitchen:{name:'Kitchen printer', ip:'192.168.1.51'}, bar:{name:'Bar printer', ip:'192.168.1.52'}};
+const COUNTER_PRINTER = {name:'Counter printer', ip:'USB'};
+/* Installation profile, set by the IT company at install (licence + config/pos.php), never by the client's admin.
+   One codebase, three editions: the same keys for every client. */
+const EDITIONS = {
+  hotel:      {label:'Hotel', tables:true, rooms:true, kds:true, onePrinter:false, note:'Restaurant + rooms, front desk drawer, charge to room'},
+  restaurant: {label:'Restaurant', tables:true, rooms:false, kds:true, onePrinter:false, note:'Floor plan, reservations, kitchen and bar screens; no rooms'},
+  lite:       {label:'POS Lite', tables:false, rooms:false, kds:false, onePrinter:true, note:'One cashier point and one printer for receipts and kitchen tickets'}
+};
+let EDITION = 'hotel';
+const MOD = {...EDITIONS.hotel};
+const printerFor = st => MOD.onePrinter ? COUNTER_PRINTER : PRINTERS[st];
 const PAY_LABEL = {cash:'Cash', visa:'Visa', master:'Mastercard', amex:'AMEX', bank:'Bank transfer', cheque:'Cheque', voucher:'Voucher', room:'Charge to room'};
 const CARD_METHODS = ['visa','master','amex'];
 const REF_LABEL = {bank:'Transfer reference', cheque:'Cheque number and bank', voucher:'Voucher code'};
@@ -804,14 +846,23 @@ const DENOMS = [5000,2000,1000,500,100,50,20,10,5,2,1];
 /* ================= state ================= */
 const seq = {oid:0, order:118, line:0, ticket:0, kot:37, bot:14, bill:1086, booking:229, z:41, res:11, adv:230};
 const S = {
-  view:'login', next:'order', user:null, online:true, osk:true,
+  view:'login', next:'order', user:null, online:true, server:true, serverLostAt:null, remote:null, osk:true,
+  /* What this terminal has cached (catalog_versions). The terminal also checks on its own every 5 minutes. */
+  ver:{menu:41, menuAt:Date.now() - 9 * 3600e3, settings:17, settingsAt:Date.now() - 30 * 3600e3, checkedAt:Date.now()},
   orderType:'dine', activeId:null, orders:{}, tickets:[], bookings:[],
   cat:'pop', q:'', pick:null, tableMode:null, mergeSel:[], kds:'kitchen',
   rq:{in:T0, out:addDays(T0,2), guests:2, type:'all', onlyFree:false},
   mctx:null, scrollLines:false, undo:null, lastSent:[], np:'', selLine:null,
   login:{step:'pick', userId:null, entered:'', err:'', float:''},
-  shift:null, cash:{counts:{}, sel:5000, buf:''}, reservations:[]
+  shifts:{pos:null, desk:null}, cash:{counts:{}, sel:5000, buf:''}, reservations:[]
 };
+/* Two cash drawers, each with its own shift, float and cash-up: the restaurant till and the front desk (reception).
+   S.shift is the shift of the drawer that the signed-in user (or the user typing a PIN) works at. */
+const DRAWERS = {pos:{name:'Restaurant drawer', terminal:'POS-01', staff:'Cashier'}, desk:{name:'Front desk drawer', terminal:'FD-01', staff:'Receptionist'}};
+const drawerOf = u => u && u.role === 'reception' ? 'desk' : 'pos';
+const curDrawer = () => drawerOf(S.user || STAFF.find(s => s.id === S.login.userId));
+Object.defineProperty(S, 'shift', {get: () => S.shifts[curDrawer()], set: v => { S.shifts[curDrawer()] = v; }});
+const shiftOf = u => Object.values(S.shifts).find(sh => sh && sh.userId === u.id);
 const can = p => !!S.user && PERMS[S.user.role].includes(p);
 const activeOrder = () => { const o = S.orders[S.activeId]; return o && (o.status === 'open' || o.status === 'billed') ? o : null; };
 const openOrders = () => Object.values(S.orders).filter(o => (o.status === 'open' || o.status === 'billed') && (o.lines.length || o.tableIds.length));
@@ -841,7 +892,7 @@ function addLine(o, item, qty = 1, mods = [], note = '') {
   return l;
 }
 function orderLabel(o) {
-  if (o.type === 'dine') return o.tableIds.length ? 'Table ' + o.tableIds.join(' + ') : 'Dine-in';
+  if (o.type === 'dine') return o.tableIds.length ? 'Table ' + o.tableIds.join(' + ') : MOD.tables ? 'Dine-in' : 'Dine-in ' + (o.customer.name || o.no);
   if (o.type === 'buffet') return `${BUFFET[o.buffet.session].label} buffet ${o.customer.name || o.no}`;
   if (o.type === 'take') return 'Takeaway ' + (o.customer.name || o.no);
   if (o.type === 'pickup') return 'Pickup ' + (o.customer.name || o.no) + (o.customer.time ? ' at ' + o.customer.time : '');
@@ -880,9 +931,12 @@ function makeTicket(o, station, items, at, isVoid = false) {
   const kind = station === 'kitchen' ? 'KOT' : 'BOT';
   const t = {id:'t' + (++seq.ticket), no: kind + '-' + pad(station === 'kitchen' ? ++seq.kot : ++seq.bot), kind, station, orderId:o.id,
     label:orderLabel(o), typeLabel:TYPE_LABEL[o.type], guests:o.guests, items, createdAt:at || Date.now(), status:'new', isVoid};
+  /* With the hotel server down, the ticket waits on this terminal and prints when the server is back. */
+  if (!S.server) t.queued = true;
   S.tickets.push(t);
   return t;
 }
+const waiting = () => S.tickets.filter(t => t.queued);
 function sendOrder(o, at) {
   const out = [];
   for (const st of ['kitchen','bar']) {
@@ -907,8 +961,9 @@ function shiftSummary(sh) {
   const adv = sh.advances || [], sum = f => r2(adv.filter(f).reduce((a, x) => a + x.amount, 0));
   const advIn = sum(a => a.kind === 'in'), advOut = sum(a => a.kind === 'refund');
   const advCashNet = r2(sum(a => a.kind === 'in' && a.method === 'cash') - sum(a => a.kind === 'refund' && a.method === 'cash'));
+  const advBy = {}; adv.filter(a => a.kind === 'in').forEach(a => advBy[a.method] = r2((advBy[a.method] || 0) + a.amount));
   return {by, cash, cards, other, room, total: r2(cash + cards + other + room), expected: r2(sh.float + cash + advCashNet),
-    advIn, advOut, advCashNet, advCount: adv.filter(a => a.kind === 'in').length};
+    advIn, advOut, advCashNet, advBy, advCount: adv.filter(a => a.kind === 'in').length};
 }
 
 /* ---------- table reservations with an advance ---------- */
@@ -923,7 +978,7 @@ function restoreReservation(o) {
 }
 const RES_SLOTS = (() => { const a = []; for (let h = 11; h <= 22; h++) for (const m of ['00','30']) a.push(`${pad(h,2)}:${m}`); return a; })();
 const minsOf = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
-const upcomingRes = () => S.reservations.filter(r => r.status === 'booked').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+const upcomingRes = () => !MOD.tables ? [] : S.reservations.filter(r => r.status === 'booked').sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
 /* A table is held for a booking from 2 hours before to 2 hours after its time. */
 const resConflict = (tid, date, time, exceptId) => S.reservations.some(r => r.status === 'booked' && r.id !== exceptId && r.date === date && r.tableIds.includes(tid) && Math.abs(minsOf(r.time) - minsOf(time)) < 120);
 function applyResToTables() {
@@ -969,13 +1024,14 @@ function applyResToTables() {
   bk('101', -1, 2, 'K. Silva', 'checked-in'); bk('102', 3, 6, 'M. Jayasinghe', 'confirmed'); bk('201', 0, 1, 'S. Fernando', 'checked-in');
   bk('202', 1, 4, 'D. Brown', 'confirmed'); bk('203', 7, 9, 'R. Wijesinghe', 'confirmed'); bk('301', -2, 1, 'Lee family', 'checked-in');
   bk('104', 5, 8, 'A. Perera', 'confirmed'); bk('103', 10, 13, 'T. Müller', 'confirmed');
+  bk('103', 0, 2, 'N. de Silva', 'confirmed');   /* arriving today, not checked in yet */
 
   o = mkOrder('room', {at:ago(6), guests:2, customer:{room:S.bookings.find(b => b.roomId === '201').id}});
   addLine(o, ITEM.s4, 2); addLine(o, ITEM.h1, 2, modsFor('h1', ['Milk tea','Less sugar']));
   setSt(sendOrder(o, ago(5)), 'preparing', 'new');
 
   /* Nimali's shift has been running since the afternoon. */
-  S.shift = {userId:'u1', openedAt:ago(270), float:10000, pays:[], voids:1, voidAmt:1850, discAmt:1240, receipts:0, advances:[], advUsed:0, advKept:0};
+  S.shift = {drawer:'pos', userId:'u1', openedAt:ago(270), float:10000, pays:[], voids:1, voidAmt:1850, discAmt:1240, receipts:0, advances:[], advUsed:0, advKept:0};
   [['cash',6820,240],['visa',14250,225],['cash',4310,200],['master',9870,180],['cash',12450,160],['room',8960,150],['amex',18400,130],
    ['cash',2890,110],['visa',7620,95],['voucher',3000,80],['cash',8900,60],['bank',11200,45],['cash',3480,30]]
     .forEach(([method, amount, m], i) => S.shift.pays.push({method, amount, orderNo:'A-' + pad(100 + i), at:ago(m)}));
@@ -999,21 +1055,26 @@ function applyResToTables() {
 
 /* ================= rendering ================= */
 const VIEWS = {login:loginView, order:orderView, tables:tablesView, rooms:roomsView, kitchen:kitchenView, cashup:cashupView};
-const NAV = [['order','Order','order'],['tables','Tables','tables'],['rooms','Rooms','rooms'],['kitchen','Kitchen','kds'],['cashup','Cash-up','cashup']];
+/* [view, label, icon, permission, message when a role without it opens the screen by link] */
+/* The fifth field is the module the screen belongs to; a module that is off hides the screen for everyone. */
+const NAV = [['order','Order','order','pos'],['tables','Tables','tables','pos','tables'],['rooms','Rooms','rooms','rooms','rooms'],['kitchen','Kitchen','kds','pos','kds'],['cashup','Cash-up','cashup','cashup']];
+const navOn = n => !n[4] || MOD[n[4]];
+const NAV_DENY = {pos:'The order screens are for cashiers, waiters and managers.', rooms:'Room booking is for reception and managers.', cashup:'Cash-up needs a cashier, a receptionist or a manager.'};
+const navOf = v => NAV.find(n => n[0] === v);
+const canSee = v => { const n = navOf(v); return !n || (can(n[3]) && navOn(n)); };
+const homeView = () => (NAV.find(n => can(n[3]) && navOn(n)) || NAV[0])[0];
 
 function renderRail() {
   const rail = $('#rail');
   if (S.view === 'login' || !S.user) { rail.innerHTML = ''; return; }
-  const live = S.tickets.filter(t => t.status !== 'served').length;
+  const live = S.tickets.filter(t => t.status !== 'served' && !t.queued).length;
   const occ = TABLES.filter(t => t.orderId).length;
   rail.innerHTML = `<div class="rail-brand">${BRAND(48)}</div>
-    <div class="rnav">${NAV.map(([k,l,i]) => {
-      const blocked = k === 'cashup' && !can('cashup');
-      return `<a class="rbtn" href="#${k}" ${S.view === k ? 'aria-current="page"' : ''} ${blocked ? 'aria-disabled="true" title="Cash-up needs a cashier or a manager."' : ''}>${SI[i]}<span>${l}</span>${k === 'kitchen' && live ? `<span class="badge">${live}</span>` : ''}${k === 'tables' && occ ? `<span class="badge">${occ}</span>` : ''}</a>`;
-    }).join('')}</div>
+    <div class="rnav">${NAV.filter(n => can(n[3]) && navOn(n)).map(([k,l,i]) => `<a class="rbtn" href="#${k}" ${S.view === k ? 'aria-current="page"' : ''}>${SI[i]}<span>${l}</span>${k === 'kitchen' && live ? `<span class="badge">${live}</span>` : ''}${k === 'tables' && occ ? `<span class="badge">${occ}</span>` : ''}</a>`).join('')}</div>
     <div class="rail-spacer"></div>
-    <button class="rbtn sm ${S.online ? '' : 'off'}" data-act="net" title="Simulate the internet going down"><span class="netdot"></span><span>${S.online ? 'Online' : 'Offline'}</span></button>
+    <button class="rbtn sm ${!S.server ? 'off' : S.online ? '' : 'warn'}" data-act="status" title="Connection and terminal status: menu version, reload"><span class="netdot"></span><span>${!S.server ? 'No server' : S.online ? 'Online' : 'Offline'}</span>${waiting().length ? `<span class="badge">${waiting().length}</span>` : ''}</button>
     <button class="rbtn sm" data-act="kbd" aria-pressed="${S.osk}" title="Show an on-screen keyboard when a text field is tapped">${SI.kbd}<span>Keys ${S.osk ? 'on' : 'off'}</span></button>
+    ${can('pos') ? `<button class="rbtn sm" data-act="setup" title="Demo only: try the admin settings for what the cart does after Send, Print bill and Pay">${SI.setup}<span>Setup</span></button>` : ''}
     <button class="rbtn" data-act="lock" title="Lock the terminal and switch user">${avatar(S.user)}<span>${esc(S.user.short)}</span></button>
     <div class="rail-clock" id="clock">${hhmm(Date.now())}</div>`;
 }
@@ -1066,28 +1127,28 @@ function editBuf(buf, k, max = 7) {
 const dots = n => `<div class="pin-dots" aria-label="${n} of 4 digits entered">${[0,1,2,3].map(i => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</div>`;
 function loginView() {
   const L = S.login, u = L.userId && STAFF.find(s => s.id === L.userId);
-  const sh = S.shift && STAFF.find(s => s.id === S.shift.userId);
+  const tsh = S.shifts.pos, sh = tsh && STAFF.find(s => s.id === tsh.userId);   /* this terminal's own drawer */
   let right;
   if (L.step === 'pin' && u) right = `<button class="btn ghost sm back" data-act="lback">${SI.back}All staff</button>
       <div class="who-head">${avatar(u, 'xxl')}<div><h1>${esc(u.name)}</h1><p class="muted">${ROLE_LABEL[u.role]}. Enter your 4-digit PIN.</p></div></div>
       <div class="pin-block">${dots(L.entered.length)}<div class="err" role="alert">${L.err}</div><div class="keypad big">${keypadKeys('lpin')}</div><p class="hint left">Demo PIN for everyone: 1234</p></div>`;
   else if (L.step === 'float' && u) right = `<button class="btn ghost sm back" data-act="lback">${SI.back}All staff</button>
-      <h1>Open a shift</h1><p class="muted">No shift is open on this terminal. Count the cash in the drawer and enter it as the opening float.</p>
+      <h1>Open a shift</h1><p class="muted">${curDrawer() === 'desk' ? 'No shift is open at the front desk. Count the cash in the front desk drawer and enter it as the opening float.' : 'No shift is open on this terminal. Count the cash in the drawer and enter it as the opening float.'}</p>
       <div class="pin-block"><div class="np-display">${money(Number(L.float) || 0)}</div>
         <div class="chips">${[5000,10000,15000,20000].map(v => `<button class="optchip" data-act="float-quick" data-v="${v}">${fmt0(v)}</button>`).join('')}</div>
         <div class="keypad big">${keypadKeys('float-key')}</div>
         <button class="btn go wide" data-act="shift-open" ${Number(L.float) > 0 ? '' : 'disabled'}>Open shift with ${money(Number(L.float) || 0)}</button></div>`;
   else right = `<h1>Who is using this terminal?</h1><p class="muted">Tap your name, then enter your PIN.</p>
-      <div class="staff">${STAFF.map(s => `<button class="staff-tile" data-act="staff" data-id="${s.id}">${avatar(s, 'xl')}<span><strong>${esc(s.name)}</strong><small>${ROLE_LABEL[s.role]}${S.shift && S.shift.userId === s.id ? `, on shift since ${hhmm(S.shift.openedAt)}` : ''}</small></span></button>`).join('')}</div>`;
+      <div class="staff">${STAFF.filter(s => s.role !== 'reception' || MOD.rooms).map(s => `<button class="staff-tile" data-act="staff" data-id="${s.id}">${avatar(s, 'xl')}<span><strong>${esc(s.name)}</strong><small>${ROLE_LABEL[s.role]}${shiftOf(s) ? `, on shift since ${hhmm(shiftOf(s).openedAt)}` : ''}</small></span></button>`).join('')}</div>`;
   return `<section class="login">
     <div class="login-side">
       <div class="login-brand">${BRAND(56)}<div><strong>Lavinia Bay Beach Hotel</strong><span>POS-01, front counter</span></div></div>
       <div class="login-spacer" role="img" aria-label="The hotel entrance at dusk"></div>
       <ul class="login-status">
-        <li><i class="${S.online ? '' : 'bad'}"></i>${S.online ? 'Online and synced to the cloud copy' : 'Internet down. The local network keeps working.'}</li>
+        <li><i class="${S.server && S.online ? '' : 'bad'}"></i>${!S.server ? `Can't reach the hotel server. Sign-in needs it to check PINs. <button class="linkish" data-act="net" title="Demo only">Bring the server back (demo)</button>` : S.online ? 'Online and synced to the cloud copy' : 'Internet down. The local network keeps working.'}</li>
         <li><i></i>Kitchen and bar printers ready</li>
-        <li><i></i>${openOrders().length} open orders, ${TABLES.filter(t => t.orderId).length} tables in use</li>
-        <li><i class="${S.shift ? '' : 'warn'}"></i>${S.shift ? `Shift open since ${hhmm(S.shift.openedAt)} (${sh.short})` : 'No shift open on this terminal'}</li>
+        <li><i></i>${openOrders().length} open orders${MOD.tables ? `, ${TABLES.filter(t => t.orderId).length} tables in use` : ''}</li>
+        <li><i class="${tsh ? '' : 'warn'}"></i>${tsh ? `Shift open since ${hhmm(tsh.openedAt)} (${sh.short})` : 'No shift open on this terminal'}</li>
       </ul>
       <p class="login-foot">Demo terminal. Every PIN is 1234.</p>
     </div>
@@ -1107,16 +1168,17 @@ function orderView() {
     </nav>
     <div class="pane menu-pane">
       <div class="otypes" role="tablist" aria-label="Order type">
-        ${TYPES.map(([k,l]) => `<button class="otype ${S.orderType === k ? 'on' : ''}" role="tab" aria-selected="${S.orderType === k}" data-act="otype" data-type="${k}">${ICON[k]}<span>${l}</span></button>`).join('')}
+        ${TYPES.filter(([k]) => k !== 'room' || MOD.rooms).map(([k,l]) => `<button class="otype ${S.orderType === k ? 'on' : ''}" role="tab" aria-selected="${S.orderType === k}" data-act="otype" data-type="${k}">${ICON[k]}<span>${l}</span></button>`).join('')}
       </div>
       ${ctxHTML(o)}
       <div class="search">
         <div class="sbox"><span class="mag">${SI.search}</span><input id="menu-search" type="text" placeholder="Search dishes by name or code" value="${esc(S.q)}" autocomplete="off" aria-label="Search dishes"><button class="sclear" data-act="q-clear" aria-label="Clear search" ${S.q ? '' : 'hidden'}>×</button></div>
         <button class="codebtn" data-act="code-open" title="Add a dish by its 3-digit code" aria-label="Add by item code">123</button>
+        <button class="codebtn scanbtn" data-act="scan-demo" title="Demo only: acts as if a barcode was scanned. A real scanner needs no button.">Test scan</button>
         <div class="slegend"><span>${SI.kitchen} Kitchen</span><span class="bar-l">${SI.bar} Bar</span></div>
       </div>
       <div class="items" id="items" data-keep-scroll>${itemsHTML()}</div>
-      ${S.orderType === 'dine' ? tableBarHTML() : ''}
+      ${S.orderType === 'dine' && MOD.tables ? tableBarHTML() : ''}
       ${fbarHTML(o)}
     </div>
     <aside class="pane cart" id="cart" aria-label="Current order">${cartHTML(o)}</aside>
@@ -1124,8 +1186,14 @@ function orderView() {
 }
 function ctxHTML(o) {
   const t = S.orderType;
+  /* Without the Tables module, Dine-in is a quick order with an optional table number or name, like Takeaway. */
+  if (t === 'dine' && !MOD.tables) {
+    if (!o) return '';
+    return `<div class="ctx"><div class="fields"><label class="fi"><span>Table no. or name</span><input type="text" data-bind="name" value="${esc(o.customer.name)}" placeholder="e.g. 5 or Kasun" id="c-name" aria-label="Table number or name"></label></div>
+      <div class="stepper" aria-label="Guests"><span class="lbl">Guests</span><button data-act="guests" data-d="-1" aria-label="Fewer guests">−</button><span>${o.guests}</span><button data-act="guests" data-d="1" aria-label="More guests">+</button></div></div>`;
+  }
   if (t === 'dine') {
-    if (!o) return `<div class="ctx"><div class="ctx-main"><strong>No table yet</strong><span class="ctx-note">Dine-in orders start from a table.</span></div><button class="btn sm primary" data-act="pick-table">Select table</button></div>`;
+    if (!o || !o.tableIds.length) return `<div class="ctx"><div class="ctx-main"><strong>No table yet</strong><span class="ctx-note">Dine-in orders start from a table.</span></div><button class="btn sm primary" data-act="pick-table">Select table</button></div>`;
     const tb = o.tableIds.map(TBL);
     const seats = tb.reduce((a,x) => a + x.seats, 0);
     return `<div class="ctx">
@@ -1173,8 +1241,9 @@ function itemsHTML() {
     </button>`).join('');
 }
 function stepsHTML(o) {
-  const names = ['Type', S.orderType === 'dine' ? 'Table' : 'Customer', 'Items', 'Send', 'Pay'];
-  const cur = !o ? (S.orderType === 'dine' ? 1 : 2) : !o.lines.length ? 2 : unsentCount(o) ? 3 : 4;
+  const tableStep = S.orderType === 'dine' && MOD.tables;
+  const names = ['Type', tableStep ? 'Table' : 'Customer', 'Items', 'Send', 'Pay'];
+  const cur = !o ? (tableStep ? 1 : 2) : !o.lines.length ? 2 : unsentCount(o) ? 3 : 4;
   return `<ol class="steps" aria-label="Order steps">${names.map((n, i) => {
     const st = i < cur ? 'done' : i === cur ? 'now' : '';
     return `<li class="${st}" ${st === 'now' ? 'aria-current="step"' : ''}><b>${st === 'done' ? '✓' : i + 1}</b>${n}</li>`;
@@ -1362,6 +1431,13 @@ function roomsView() {
   const free = matching.filter(c => c.state === 'free').length;
   const days = Array.from({length:14}, (_, i) => addDays(T0, i));
   const inRange = d => d >= q.in && d < q.out;
+  /* Today's confirmed bookings: reception checks each guest in when they arrive. Only checked-in rooms can take charges from the POS. */
+  const arrivals = S.bookings.filter(b => b.status === 'confirmed' && b.checkIn === T0);
+  const arrivalsUI = can('checkin') ? `<div class="pane arrivals">
+      <h2>Arriving today <small class="muted">${arrivals.length ? `${arrivals.length} to check in` : 'Everyone booked for today is checked in.'}</small></h2>
+      ${arrivals.map(b => { const n2 = nights(b.checkIn, b.checkOut); return `<div class="arr-row"><span><strong>Room ${b.roomId}</strong>, ${esc(b.guest)}<small class="muted">${b.id}, ${n2} night${n2 === 1 ? '' : 's'}, leaves ${fmtDay(b.checkOut)}</small></span>
+        <button class="btn sm primary" data-act="checkin" data-id="${b.id}" ${S.server ? '' : 'disabled'}>Check in</button></div>`; }).join('')}
+    </div>` : '';
   return `<section class="rooms-view">
     <div class="toolbar">
       <div class="ttl"><h1>Room booking</h1><p class="muted num">${free} of ${matching.length} rooms free from ${fmtDay(q.in)} to ${fmtDay(q.out)}, ${n} night${n === 1 ? '' : 's'}, ${q.guests} guest${q.guests === 1 ? '' : 's'}</p></div>
@@ -1373,9 +1449,11 @@ function roomsView() {
         <label class="onlyfree"><input type="checkbox" id="r-free" ${q.onlyFree ? 'checked' : ''}>Free rooms only</label>
       </form>
     </div>
+    ${S.server ? '' : `<div class="srv-note" role="status"><span class="netdot"></span><span><strong>Can't reach the hotel server. Rooms are read-only.</strong>Showing rooms as of ${hhmm(S.serverLostAt)}. Booking, check-in and advances are paused so no room is booked twice. They come back on their own when the server is back.</span></div>`}
+    ${arrivalsUI}
     <div class="rgrid">
       ${shown.length ? '' : '<div class="empty">No room is free for these dates. Try other dates or fewer guests.</div>'}
-      ${shown.map(({r, state, pill, note}) => `<button class="room ${state}" data-act="book" data-id="${r.id}" ${state !== 'free' ? 'disabled' : ''}>
+      ${shown.map(({r, state, pill, note}) => `<button class="room ${state}" data-act="book" data-id="${r.id}" ${state !== 'free' || !S.server ? 'disabled' : ''}>
         <span class="room-top"><span class="rno">${r.id}</span><span class="tpill">${pill}</span></span>
         <span class="rtype">${ROOM_TYPES[r.type]}</span>
         <span class="rmeta">${r.beds}, up to ${r.cap} guests</span>
@@ -1404,8 +1482,8 @@ function roomsView() {
 /* ---------- kitchen & bar display ---------- */
 function kitchenView() {
   const st = S.kds;
-  const live = s => S.tickets.filter(t => t.station === s && t.status !== 'served').length;
-  const list = S.tickets.filter(t => t.station === st && t.status !== 'served').sort((a,b) => a.createdAt - b.createdAt);
+  const live = s => S.tickets.filter(t => t.station === s && t.status !== 'served' && !t.queued).length;
+  const list = S.tickets.filter(t => t.station === st && t.status !== 'served' && !t.queued).sort((a,b) => a.createdAt - b.createdAt);
   const cols = [['new','New'],['preparing','Preparing'],['ready','Ready to serve']];
   const p = PRINTERS[st];
   return `<section class="kds-view">
@@ -1438,7 +1516,7 @@ function kdsCard(t) {
 function cashupView() {
   const sh = S.shift;
   if (!sh) return `<section class="pane empty" style="flex:1;justify-content:center"><h1>No shift is open</h1><p>Lock the terminal and sign in as a cashier to open a new shift.</p><button class="btn primary" data-act="lock">Lock terminal</button></section>`;
-  const sum = shiftSummary(sh), C = S.cash, u = STAFF.find(x => x.id === sh.userId);
+  const sum = shiftSummary(sh), C = S.cash, u = STAFF.find(x => x.id === sh.userId), desk = sh.drawer === 'desk';
   const counted = DENOMS.reduce((a,d) => a + d * (C.counts[d] || 0), 0);
   const variance = r2(counted - sum.expected);
   const varCls = Math.abs(variance) < 1 ? 'ok' : variance < 0 ? 'short' : 'over';
@@ -1464,7 +1542,19 @@ function cashupView() {
       <div class="count-total"><span>Counted in drawer</span><b>${money2(counted)}</b></div>
     </div>
     <div class="pane sum-pane">
-      <div class="ttl"><h1>Shift summary</h1><p class="muted">${esc(u.short)}, opened ${hhmm(sh.openedAt)}, ${sh.receipts} receipts</p></div>
+      ${desk ? `<div class="ttl"><h1>Front desk shift</h1><p class="muted">${esc(u.short)}, opened ${hhmm(sh.openedAt)}, ${sum.advCount} room advance${sum.advCount === 1 ? '' : 's'}</p></div>
+      <dl class="sum">
+        ${row('Opening float', num2(sh.float))}${row('Cash room advances, net', num2(sum.advCashNet))}${sum.cash ? row('Cash from room bills', num2(sum.cash)) : ''}
+        ${row('Expected in drawer', num2(sum.expected), 'strong')}${row('Counted', num2(counted), 'strong')}
+        <dt>Difference</dt><dd><span class="var ${varCls}">${varTxt}</span></dd>
+        <div class="sep"></div>
+        ${row(`Room advances taken (${sum.advCount})`, num2(sum.advIn), 'strong')}
+        ${RES_METHODS.map(m => row(PAY_LABEL[m], num2(sum.advBy[m] || 0))).join('')}
+        <div class="sep"></div>
+        ${row('Room bills paid at check-out', num2(sum.total))}
+      </dl>
+      <p class="hint left">Room advances are money held for guests. They come off the room bill at check-out.</p>` :
+      `<div class="ttl"><h1>Shift summary</h1><p class="muted">${esc(u.short)}, opened ${hhmm(sh.openedAt)}, ${sh.receipts} receipts</p></div>
       <dl class="sum">
         ${row('Opening float', num2(sh.float))}${row('Cash sales', num2(sum.cash))}
         ${sum.advCashNet ? row('Cash table advances, net', num2(sum.advCashNet)) : ''}
@@ -1480,7 +1570,7 @@ function cashupView() {
         ${row('Discounts given', num2(sh.discAmt))}${row(`Voids (${sh.voids})`, num2(sh.voidAmt))}
         ${row(`Orders still open (${openN.length})`, num2(openN.reduce((a,o) => a + totals(o).total, 0)))}
       </dl>
-      <p class="hint left">Open orders stay open and move to the next shift.</p>
+      <p class="hint left">Open orders stay open and move to the next shift.</p>`}
       <div class="sum-actions">
         <button class="btn" data-act="xreport">Print X report</button>
         <button class="btn primary" data-act="zclose" ${counted > 0 ? '' : 'disabled'} title="${counted > 0 ? 'Close the shift and print the Z report' : 'Count the drawer first'}">Close shift</button>
@@ -1506,7 +1596,7 @@ function paperTicket(t) {
     ${t.orderNote ? `<hr><div><b>NOTE:</b> ${esc(t.orderNote)}</div>` : ''}
     <hr>
     <div class="p-c">${t.items.reduce((a,i) => a + i.qty, 0)} item(s)</div>
-  </div><div class="printed-to">Printed on ${PRINTERS[t.station].name}, ${PRINTERS[t.station].ip}</div></div>`;
+  </div><div class="printed-to">Printed on ${printerFor(t.station).name}, ${printerFor(t.station).ip}</div></div>`;
 }
 function paperBill(o, receiptNo, tenders, change, part) {
   const t = totals(o), row = (a, b, cls = '') => `<div class="p-row ${cls}"><span>${a}</span><span>${b}</span></div>`;
@@ -1536,17 +1626,18 @@ function paperBill(o, receiptNo, tenders, change, part) {
 }
 function paperReport(kind, sh, counted, variance, by) {
   const s = shiftSummary(sh), u = STAFF.find(x => x.id === sh.userId), row = (a, b) => `<div class="p-row"><span>${a}</span><span>${b}</span></div>`;
+  const D = DRAWERS[sh.drawer || 'pos'], desk = sh.drawer === 'desk';
   return `<div class="paper">
     <div class="p-c">${LOGO_FULL}</div>
     <div class="p-c">${kind === 'Z' ? 'Z REPORT, END OF SHIFT' : 'X REPORT, MID-SHIFT'}</div>
     <div class="p-c">${kind}-${pad(seq.z, 4)}</div>
     <hr>
-    ${row('Terminal', 'POS-01')}${row('Cashier', esc(u.short))}${row('Opened', hhmm(sh.openedAt))}${row(kind === 'Z' ? 'Closed' : 'Printed', hhmm(Date.now()))}${row('Receipts', sh.receipts)}
+    ${row('Terminal', D.terminal)}${row(D.staff, esc(u.short))}${row('Opened', hhmm(sh.openedAt))}${row(kind === 'Z' ? 'Closed' : 'Printed', hhmm(Date.now()))}${row('Receipts', sh.receipts)}
     <hr><div><b>SALES BY PAYMENT</b></div>
     ${['cash','visa','master','amex','bank','cheque','voucher','room'].filter(m => s.by[m]).map(m => row(PAY_LABEL[m], num2(s.by[m]))).join('')}
     ${row('<b>TOTAL</b>', '<b>' + num2(s.total) + '</b>')}
     <hr>${row('Discounts', num2(sh.discAmt))}${row(`Voids (${sh.voids})`, num2(sh.voidAmt))}
-    <hr><div><b>TABLE ADVANCES</b></div>${row(`Taken (${s.advCount})`, num2(s.advIn))}${row('Used on bills', num2(sh.advUsed || 0))}${row('Refunded', num2(s.advOut))}${row('Kept', num2(sh.advKept || 0))}
+    <hr><div><b>${desk ? 'ROOM ADVANCES' : 'TABLE ADVANCES'}</b></div>${row(`Taken (${s.advCount})`, num2(s.advIn))}${desk ? RES_METHODS.filter(m => s.advBy[m]).map(m => row('  ' + PAY_LABEL[m], num2(s.advBy[m]))).join('') : row('Used on bills', num2(sh.advUsed || 0)) + row('Refunded', num2(s.advOut)) + row('Kept', num2(sh.advKept || 0))}
     <hr>${row('Opening float', num2(sh.float))}${row('Cash sales', num2(s.cash))}${row('Cash advances, net', num2(s.advCashNet))}${row('Expected cash', num2(s.expected))}
     ${counted != null ? row('Counted cash', num2(counted)) + row('Difference', (variance >= 0 ? '+' : '-') + num2(Math.abs(variance))) : ''}
     ${by ? `<hr><div>Closed with approval of ${esc(by)}</div>` : ''}
@@ -1686,14 +1777,17 @@ function payHTML() {
   const left = r2(c.due - paidSum(c));
   const entry = c.buf ? Number(c.buf) : Math.max(0, left);
   const part = c.part != null ? o.split.parts[c.part] : null;
-  const canAdd = left > 0 && entry > 0 && (c.method !== 'room' || !!c.booking);
+  const canAdd = left > 0 && entry > 0 && (c.method !== 'room' || (!!c.booking && S.server));
   const done = left <= 0 || (canAdd && entry >= left);
   const addAmt = c.method === 'cash' ? entry : Math.min(entry, left);
   const rooms = S.bookings.filter(b => b.status === 'checked-in');
   const quick = [left, Math.ceil(left / 1000) * 1000, Math.ceil(left / 5000) * 5000, 20000].filter((v, i, a) => v >= left && a.indexOf(v) === i).slice(0, 4);
-  const entryUI = c.method === 'room'
+  const entryUI = c.method === 'room' && !S.server
+    ? `<p class="srv-note"><span class="netdot"></span><span><strong>Charge to room is paused</strong>It needs the hotel server to check the guest is in-house. Take another payment method, or keep the bill open until the server is back.</span></p>`
+    : c.method === 'room'
     ? `<div class="pick-list">${rooms.map(b => `<button class="pick ${c.booking === b.id ? 'on' : ''}" data-act="room-pick" data-id="${b.id}"><span><strong>Room ${b.roomId}</strong>, ${esc(b.guest)}<small>Checked in, leaves ${fmtDay(b.checkOut)}</small></span><span>${c.booking === b.id ? 'Selected' : 'Choose'}</span></button>`).join('')}</div>
-       <p class="hint left">The amount goes on the room bill and is settled at check-out.</p>`
+       ${rooms.length ? '' : '<p class="muted">No guest is checked in right now.</p>'}
+       <p class="hint left">The amount goes on the room bill and is settled at check-out. Room not listed? Reception must check the guest in first; it then appears here.</p>`
     : `<div class="np-display">${num2(entry)}<small>${c.buf ? 'keyed' : 'to pay'}</small></div>
        ${c.method === 'cash' && left > 0 ? `<div class="quick">${quick.map(v => `<button class="btn sm" data-act="pquick" data-v="${v}">${v === left ? 'Exact' : fmt0(v)}</button>`).join('')}</div>` : ''}
        <div class="keypad">${keypadKeys('pkey', ['00','0','b'])}</div>
@@ -1708,7 +1802,7 @@ function payHTML() {
         <div class="change ${left < 0 ? 'give' : ''}"><span>${left > 0 ? 'Still to pay' : left < 0 ? 'Change to give' : 'Fully paid'}</span><span>${money2(Math.abs(left))}</span></div>
       </div>
       <div class="paycol">
-        <div class="chips">${Object.entries(PAY_LABEL).map(([k,l]) => `<button class="optchip sm ${c.method === k ? 'on' : ''}" data-act="method" data-m="${k}">${l}</button>`).join('')}</div>
+        <div class="chips">${Object.entries(PAY_LABEL).filter(([k]) => k !== 'room' || MOD.rooms).map(([k,l]) => `<button class="optchip sm ${c.method === k ? 'on' : ''}" data-act="method" data-m="${k}">${l}</button>`).join('')}</div>
         ${entryUI}
         <button class="btn" data-act="tender-add" ${canAdd ? '' : 'disabled'}>${left > 0 ? `Add ${money2(addAmt)} as ${PAY_LABEL[c.method].toLowerCase()}` : 'Nothing left to pay'}</button>
       </div>
@@ -1751,11 +1845,33 @@ function bookHTML() {
         <label class="field">Guest name<input type="text" data-bk="name" value="${esc(c.name)}" placeholder="e.g. N. Rajapaksha" id="bk-name" aria-label="Guest name"></label>
         <label class="field">Phone<input type="tel" data-bk="phone" value="${esc(c.phone)}" placeholder="07X XXX XXXX" id="bk-phone" aria-label="Phone"></label>
         <label class="field">NIC or passport no.<input type="text" data-bk="idno" value="${esc(c.idno)}" placeholder="e.g. 199012345678" id="bk-id" aria-label="NIC or passport number"></label>
-        <label class="field">Advance payment<select data-bk="advance" id="bk-adv"><option>None</option><option>50% now</option><option>Full amount now</option></select></label>
+        <label class="field">Advance payment<select data-bk="advance" id="bk-adv">${['None','50% now','Full amount now'].map(v => `<option ${c.advance === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       </div>
+      ${c.advance !== 'None' ? `<div class="field">Advance of ${money(bookAdvance(c))}, paid by<div class="mchips">${RES_METHODS.map(m => `<button class="optchip ${c.method === m ? 'on' : ''}" data-act="bk-method" data-m="${m}">${PAY_LABEL[m]}</button>`).join('')}</div></div>` : ''}
+      ${c.today ? `<label class="checkline"><input type="checkbox" data-bk="checkin" id="bk-checkin" ${c.checkin ? 'checked' : ''}><span>Guest is here: check in now<small>The room can take charges from the POS straight away, for example a dinner bill. Needs the NIC or passport number.</small></span></label>` : ''}
       <div class="err" role="alert">${c.err || ''}</div>
     </div>
-    <div class="m-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="book-do">Confirm booking</button></div>`;
+    <div class="m-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="book-do">${c.today && c.checkin ? 'Book and check in' : 'Confirm booking'}</button></div>`;
+}
+/* Room advance: half or all of rate × nights. It goes into the drawer of whoever takes it (the front desk drawer for reception). */
+function bookAdvance(c) {
+  const r = ROOMS.find(x => x.id === c.roomId), total = r.rate * nights(S.rq.in, S.rq.out);
+  return c.advance === '50% now' ? r2(total / 2) : c.advance === 'Full amount now' ? total : 0;
+}
+function checkinHTML() {
+  const c = S.mctx, b = S.bookings.find(x => x.id === c.bookingId), r = ROOMS.find(x => x.id === b.roomId), n = nights(b.checkIn, b.checkOut);
+  return `${head(`Check in ${esc(b.guest)}`, `Room ${r.id}, ${ROOM_TYPES[r.type]}, booking ${b.id}`)}
+    <div class="m-body">
+      <dl class="summary">
+        <dt>Arrives</dt><dd>${fmtDay(b.checkIn)}</dd>
+        <dt>Leaves</dt><dd>${fmtDay(b.checkOut)}, by 12:00</dd>
+        <dt>Nights</dt><dd>${n}</dd>
+      </dl>
+      <label class="field">NIC or passport no.<input type="text" data-bk="idno" value="${esc(c.idno)}" placeholder="e.g. 199012345678" id="ci-id" aria-label="NIC or passport number"></label>
+      <p class="hint left">Check the guest's ID card or passport. After check-in the POS can charge meals and drinks to room ${r.id}.</p>
+      <div class="err" role="alert">${c.err || ''}</div>
+    </div>
+    <div class="m-foot"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="checkin-do">Check in</button></div>`;
 }
 /* Reserve a table: guest, time, table and an advance taken now. */
 const RES_METHODS = ['cash','visa','master','bank'];
@@ -1835,6 +1951,106 @@ function paperAdvance(r) {
   </div>`;
 }
 
+/* [demo only] Try the "after Send / Print bill / Pay" settings. The real POS takes them from the admin panel. */
+function setupHTML() {
+  const steps = [
+    ['send', 'After Send to kitchen & bar', ['stay', 'clear', 'tables']],
+    ['bill', 'After Print bill', ['stay', 'clear', 'tables']],
+    ['pay', 'After payment', ['clear', 'tables']]
+  ];
+  return `${head('Demo setup', 'Try what the real system sets elsewhere: the edition in the installer, the rest in the admin panel.')}
+    <div class="m-body">
+      <fieldset><legend>Edition (set by the IT company at install, not by the hotel)</legend>
+        <div class="chips">${Object.entries(EDITIONS).map(([k, e]) => `<button class="optchip ${EDITION === k ? 'on' : ''}" aria-pressed="${EDITION === k}" data-act="set-edition" data-v="${k}" title="${e.note}">${e.label}</button>`).join('')}</div>
+        <p class="hint left">${EDITIONS[EDITION].note}.</p>
+      </fieldset>
+      ${steps.map(([k, label, opts]) => `<fieldset><legend>${label}</legend><div class="chips">${opts.filter(v => v !== 'tables' || MOD.tables).map(v => `<button class="optchip ${AFTER[k] === v ? 'on' : ''}" aria-pressed="${AFTER[k] === v}" data-act="set-after" data-step="${k}" data-v="${v}">${AFTER_LABEL[v]}</button>`).join('')}</div></fieldset>`).join('')}
+      <p class="hint left">The order is never lost: it stays open on its table and under Open orders until it is paid. “Floor plan” applies to Dine-in; other order types simply clear. A split bill stays on screen until every part is paid.</p>
+      <fieldset><legend>Change made from outside the hotel</legend>
+        <p class="hint left">The owner edits the menu in the cloud admin panel. It reaches this terminal through the hotel server${S.server && S.online ? ' within seconds' : ', as soon as the internet and the hotel server are reachable'}.</p>
+        <button class="btn" data-act="remote-menu" ${S.remote ? 'disabled' : ''}>${S.remote === 'waiting' ? 'Waiting in the cloud…' : S.remote === 'done' ? 'Owner’s change applied' : 'Owner changes the menu now'}</button>
+      </fieldset>
+      <fieldset><legend>Refresh from the admin panel</legend>
+        <p class="hint left">Admin panel → Terminals → <b>Refresh</b> (one terminal or all). The terminal reloads its menu and settings without losing the open order.</p>
+        <button class="btn" data-act="admin-refresh" ${S.server ? '' : 'disabled'}>Manager refreshes all terminals</button>
+      </fieldset>
+    </div>
+    <div class="m-foot"><span class="spacer"></span><button class="btn primary" data-act="close">Done</button></div>`;
+}
+/* [demo only] A menu change the owner makes in the cloud admin panel. In the real system the hotel server pulls it, saves it,
+   and broadcasts MenuChanged; each terminal refreshes its cached menu. Lines already in orders keep the price they were added at. */
+const REMOTE_MENU = {by:'Ruwan Silva', prices:[['b1',1300],['h2',800]], add:{id:'c6', cat:'chi', name:'Devilled Prawns', price:2800, mods:[SPICE], station:'kitchen'}};
+let remoteLog = [];
+function applyRemoteMenu() {
+  const R = REMOTE_MENU;
+  remoteLog = R.prices.map(([id, p]) => { const it = ITEM[id], was = it.price; it.price = p; return {kind:'price', name:it.name, was, now:p}; });
+  const n = {...R.add}; codeCount[n.cat] = (codeCount[n.cat] || 0) + 1; n.code = String(CODE_BASE[n.cat] + codeCount[n.cat]);
+  ITEMS.push(n); ITEM[n.id] = n; BY_CODE[n.code] = n;
+  remoteLog.push({kind:'new', name:n.name, cat:CATS.find(c => c.id === n.cat).name, now:n.price, code:n.code});
+  S.remote = 'done';
+  S.ver.menu++; S.ver.menuAt = S.ver.checkedAt = Date.now();
+  render();
+  toast(`Menu updated by ${R.by} from outside the hotel: ${R.prices.length} prices changed, 1 dish added. Dishes already in orders keep their price.`, {label:'See changes', act:'menu-changes'});
+}
+/* Terminal status: connection, cached menu and settings versions, and a manual reload for rare cases (a missed update). */
+const when = t => { const d = new Date(t), today = new Date(); return d.toDateString() === today.toDateString() ? hhmm(t) : `${fmtDay(iso(d))}, ${hhmm(t)}`; };
+function statusHTML() {
+  const V = S.ver, row = (a, b) => `<dt>${a}</dt><dd>${b}</dd>`;
+  return `${head('Terminal status', 'POS-01, front counter')}
+    <div class="m-body">
+      <dl class="summary">
+        ${row('Hotel server', S.server ? 'Connected' : "Can't reach it")}
+        ${row('Internet', S.online ? 'Online, synced to the cloud copy' : 'Down. The local network keeps working.')}
+        ${row('Menu', `Version ${V.menu}, updated ${when(V.menuAt)}`)}
+        ${row('Settings', `Version ${V.settings}, updated ${when(V.settingsAt)}`)}
+        ${row('Last check', `${hhmm(V.checkedAt)}. Checks on its own every 5 minutes.`)}
+        ${waiting().length ? row('Saved on this terminal', `${waiting().length} ticket${waiting().length === 1 ? '' : 's'}, printed when the server is back`) : ''}
+      </dl>
+      <p class="hint left">Menu and settings changes arrive on their own within seconds. Reload only if something looks out of date. Your open order stays as it is.</p>
+      <fieldset><legend>Demo only: simulate an outage</legend>
+        <div class="chips">${[['ok','All working'],['internet','Internet down'],['server','Hotel server down']].map(([k, l]) => `<button class="optchip ${netState() === k ? 'on' : ''}" data-act="net-set" data-v="${k}">${l}</button>`).join('')}</div>
+      </fieldset>
+    </div>
+    <div class="m-foot"><button class="btn" data-act="reload" ${S.server ? '' : 'disabled title="Needs the hotel server"'}>Reload menu and settings</button><span class="spacer"></span><button class="btn primary" data-act="close">Done</button></div>`;
+}
+const netState = () => !S.server ? 'server' : S.online ? 'ok' : 'internet';
+/* [demo only] Move the simulated connection straight to ok / internet (down) / server (unreachable). */
+function setNet(v) {
+  const was = netState(); if (v === was) return;
+  const msgs = [];
+  if (was === 'server') {
+    const sent = waiting();
+    sent.forEach(t => { t.queued = false; t.createdAt = Date.now(); });
+    S.server = true; S.serverLostAt = null;
+    msgs.push(sent.length ? `The hotel server is back. ${sent.length} saved ticket${sent.length === 1 ? '' : 's'} printed: ${sent.map(t => t.no).join(', ')}.` : 'The hotel server is back. Everything is up to date.');
+  }
+  if (v === 'internet') { S.online = false; msgs.push('Internet is down. Orders, printing and kitchen screens keep working on the local network.'); }
+  else if (v === 'server') {
+    S.server = false; S.serverLostAt = Date.now();
+    msgs.push(can('pos') ? "Can't reach the hotel server. Keep taking orders: they are saved on this terminal and print when it's back."
+                         : "Can't reach the hotel server. Rooms are read-only until it's back.");
+  } else {
+    if (!S.online) { S.online = true; if (was === 'internet') msgs.push('Internet is back. Sales are syncing to the cloud copy.'); }
+  }
+  render();
+  msgs.forEach(m => toast(m));
+  if (netState() === 'ok' && S.remote === 'waiting') applyRemoteMenu();
+}
+/* A manual reload (Terminal status) or one pushed from Admin panel → Terminals → Refresh. The open order is never touched. */
+function reloadTerminal(by) {
+  if (!S.server) { toast("Reloading needs the hotel server. Try again when it's back."); return; }
+  S.ver.checkedAt = Date.now();
+  closeModal(); render();
+  toast(`${by ? `${by} refreshed this terminal from the admin panel. ` : ''}Menu and settings reloaded: menu version ${S.ver.menu}, settings version ${S.ver.settings}. Your open order is unchanged.`);
+}
+function menuChangesHTML() {
+  return `${head('Menu changes', `Made by ${REMOTE_MENU.by} in the admin panel, applied at ${hhmm(Date.now())}`)}
+    <div class="m-body"><dl class="summary">${remoteLog.map(c => c.kind === 'price'
+      ? `<dt>${esc(c.name)}</dt><dd>${money(c.was)} → ${money(c.now)}</dd>`
+      : `<dt>New: ${esc(c.name)}</dt><dd>${esc(c.cat)}, ${money(c.now)}, code ${c.code}</dd>`).join('')}</dl>
+      <p class="hint left">New prices apply to dishes added from now on. Dishes already in an order keep the price they were added at.</p></div>
+    <div class="m-foot"><span class="spacer"></span><button class="btn primary" data-act="close">Done</button></div>`;
+}
 function openOrdersHTML() {
   const list = openOrders(), res = upcomingRes();
   return `${head('Open orders', `${list.length} orders not yet paid, ${res.length} table reservation${res.length === 1 ? '' : 's'}`)}
@@ -1933,6 +2149,14 @@ function newDraft(type) {
   if (!d) d = mkOrder(type);
   S.activeId = d.id;
 }
+/* Apply the "after Send / Print bill" setting. The order itself stays open under Open orders and on its table. */
+function afterStep(o, step) {
+  const v = AFTER[step];
+  if (v === 'stay' || S.activeId !== o.id) return '';
+  if (o.type === 'dine' && MOD.tables) S.activeId = null; else newDraft(o.type);
+  if (v === 'tables' && o.type === 'dine' && MOD.tables) { S.pick = null; go('tables'); }
+  return ` ${orderLabel(o)} is under Open orders.`;
+}
 function seat(t, guests) {
   const o = mkOrder('dine', {tableIds:[t.id], guests: guests || Math.min(2, t.seats)});
   S.activeId = o.id; S.orderType = 'dine';
@@ -1985,8 +2209,43 @@ function addAndShow(o, it, qty, mods = [], note = '') {
   if (o.lines.length > before && sent) toast(`${it.name} × ${sent} already sent. Added × ${l.qty} as a new round.`);
   S.selLine = l.id; S.flashLine = l.id; render();
 }
+/* A barcode scan adds one of that item exactly like a tile tap. */
+function scanned(code) {
+  const it = BY_BARCODE[code];
+  if (!it) { toast(`No item has the barcode ${code}. Add it with 123 and its item code, or ask a manager to add this barcode.`, {label:'Add by code', act:'code-open'}); return; }
+  addItem(it, 1);
+}
+/* A scanner types digits a few ms apart and ends with Enter; a person types far slower. */
+const SCAN_GAP = 35, scan = {buf:'', last:0, timer:0};
+function typedByHand() {
+  clearTimeout(scan.timer);
+  const digits = scan.buf; scan.buf = '';
+  for (const k of digits) {
+    if ($('#modal-root').innerHTML && S.mctx && S.mctx.type === 'code') A.ckey({dataset:{k}});
+    else A['code-open'](null, null, k);
+  }
+}
+function scanKey(e) {
+  const now = performance.now();
+  if (/^[0-9]$/.test(e.key)) {
+    if (now - scan.last > SCAN_GAP && scan.buf) typedByHand();
+    scan.buf += e.key; scan.last = now;
+    clearTimeout(scan.timer); scan.timer = setTimeout(typedByHand, SCAN_GAP + 5);
+    return true;
+  }
+  if (e.key === 'Enter' && scan.buf.length >= 8 && now - scan.last <= SCAN_GAP * 2) {
+    e.preventDefault(); clearTimeout(scan.timer);
+    const code = scan.buf; scan.buf = '';
+    if ($('#modal-root').innerHTML) closeModal();
+    scanned(code); return true;
+  }
+  if (scan.buf) typedByHand();
+  return false;
+}
 function searchEnter() {
   const q = S.q.trim().toLowerCase(); if (!q) return;
+  /* A scanner aimed while the search box has focus types the barcode there. */
+  if (/^[0-9]{8,}$/.test(q)) { S.q = ''; render(); scanned(q); return; }
   const list = ITEMS.filter(i => i.name.toLowerCase().includes(q) || i.code.startsWith(q));
   if (list.length === 1) { S.q = ''; addItem(list[0], 1); if (!$('#modal-root').innerHTML) render(); }
   else toast(list.length ? `${list.length} dishes match. Tap the one you want.` : 'No dish matches.');
@@ -1994,12 +2253,13 @@ function searchEnter() {
 function signIn() {
   const u = STAFF.find(s => s.id === S.login.userId);
   S.user = u; S.login.entered = '';
-  if (!S.shift && u.role !== 'waiter') { S.login.step = 'float'; S.login.float = '10000'; render(); return; }
+  /* Only roles that handle the cash drawer open a shift; waiters and reception go straight in. */
+  if (!S.shift && can('drawer')) { S.login.step = 'float'; S.login.float = '10000'; render(); return; }
   enterApp();
 }
 function enterApp() {
-  let v = S.next && S.next !== 'login' ? S.next : 'order';
-  if (v === 'cashup' && !can('cashup')) v = 'order';
+  let v = S.next && S.next !== 'login' ? S.next : homeView();
+  if (!canSee(v)) v = homeView();
   S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; S.next = null;
   go(v);
   toast(`Signed in as ${S.user.short}.`);
@@ -2025,8 +2285,38 @@ function setLineDisc(l, vals, note) {
 }
 
 const A = {
-  net() { S.online = !S.online; renderRail(); toast(S.online ? 'Internet is back. Sales are syncing to the cloud copy.' : 'Internet is down. Orders, printing and kitchen screens keep working on the local network.'); },
+  /* [demo only] Cycles Online → internet down → hotel server down → Online. */
+  /* [demo only] Steps Online → internet down → hotel server down → Online (used by the sign-in screen's demo link). */
+  net() { setNet({ok:'internet', internet:'server', server:'ok'}[netState()]); },
   kbd() { S.osk = !S.osk; if (!S.osk) closeOsk(); renderRail(); toast(S.osk ? 'On-screen keyboard on. It opens when you tap a text field.' : 'On-screen keyboard off. Use a physical keyboard.'); },
+  /* [demo only] In the real POS these are admin settings (Filament, POS settings, Orders tab), per outlet or per terminal. */
+  setup() { showModal(setupHTML()); },
+  'remote-menu'() {
+    if (S.server && S.online) { closeModal(); applyRemoteMenu(); return; }
+    S.remote = 'waiting'; refreshModal(setupHTML); renderRail();
+    toast("The owner's menu change is waiting in the cloud. It reaches this hotel when the internet and the hotel server are back.");
+  },
+  'menu-changes'() { showModal(menuChangesHTML()); },
+  status() { showModal(statusHTML()); },
+  /* [demo only] Step the simulated connection until it reaches the chosen state (same messages as a real outage). */
+  'net-set'(el) { closeModal(); setNet(el.dataset.v); },
+  reload() { reloadTerminal(); },
+  'admin-refresh'() { reloadTerminal('Ruwan Silva'); },
+  /* [demo only] Switch the installation profile. In the real system this is the licence + POS_MODULE_* flags, set by the installer. */
+  'set-edition'(el) {
+    EDITION = el.dataset.v; Object.assign(MOD, EDITIONS[EDITION]);
+    if (S.orderType === 'room' && !MOD.rooms) S.orderType = 'dine';
+    const o = activeOrder();
+    /* A demo table order on screen would not exist in a Lite installation: start a fresh Dine-in order instead. */
+    if (S.orderType === 'dine' && !MOD.tables && (!o || o.tableIds.length)) newDraft('dine');
+    /* Back to an edition with tables: Dine-in starts from a table again; a table-less order stays under Open orders. */
+    if (MOD.tables && o && o.type === 'dine' && !o.tableIds.length) S.activeId = null;
+    refreshModal(setupHTML);
+    if (!canSee(S.view)) go(homeView()); else render();
+    const off = [!MOD.tables && 'Tables', !MOD.rooms && 'Rooms', !MOD.kds && 'kitchen screens'].filter(Boolean);
+    toast(`Edition: ${EDITIONS[EDITION].label}. ${off.length ? off.join(', ') + ' are off.' : 'All modules are on.'}${MOD.onePrinter ? ' Kitchen tickets print on the counter printer.' : ''}`);
+  },
+  'set-after'(el) { AFTER[el.dataset.step] = el.dataset.v; refreshModal(setupHTML); render(); },
   lock() { closeModal(); closeOsk(); S.next = S.view === 'login' ? 'order' : S.view; S.user = null; S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; go('login'); },
   staff(el) { S.login = {...S.login, step:'pin', userId:el.dataset.id, entered:'', err:''}; render(); },
   lback() { S.user = null; S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; render(); },
@@ -2034,6 +2324,8 @@ const A = {
     const L = S.login, k = el.dataset.k;
     L.err = '';
     if (k === 'c') L.entered = ''; else if (k === 'b') L.entered = L.entered.slice(0, -1); else if (L.entered.length < 4) L.entered += k;
+    /* PINs are checked by the server and never stored on the terminal, so sign-in waits for the server. */
+    if (L.entered.length === 4 && !S.server) { L.err = "Can't reach the hotel server to check your PIN. Try again when it's back."; L.entered = ''; render(); return; }
     if (L.entered.length === 4) { if (L.entered !== '1234') { L.err = 'That PIN is not right. Try again.'; L.entered = ''; } else { signIn(); return; } }
     render();
   },
@@ -2041,14 +2333,14 @@ const A = {
   'float-quick'(el) { S.login.float = el.dataset.v; render(); },
   'shift-open'() {
     const fl = Number(S.login.float) || 0;
-    S.shift = {userId:S.user.id, openedAt:Date.now(), float:fl, pays:[], voids:0, voidAmt:0, discAmt:0, receipts:0, advances:[], advUsed:0, advKept:0};
+    S.shift = {drawer:curDrawer(), userId:S.user.id, openedAt:Date.now(), float:fl, pays:[], voids:0, voidAmt:0, discAmt:0, receipts:0, advances:[], advUsed:0, advKept:0};
     S.cash = {counts:{}, sel:5000, buf:''};
     enterApp(); toast(`Shift opened with a float of ${money(fl)}.`);
   },
   otype(el) {
     const t = el.dataset.type; S.orderType = t;
     const cur = activeOrder();
-    if (!(cur && cur.type === t)) { if (t === 'dine') S.activeId = null; else newDraft(t); }
+    if (!(cur && cur.type === t)) { if (t === 'dine' && MOD.tables) S.activeId = null; else newDraft(t); }
     if (t === 'buffet') { S.cat = 'buf'; S.q = ''; }
     render();
   },
@@ -2103,6 +2395,7 @@ const A = {
     S.mctx = {type:'code', buf:first, qty:1, added:''};
     showModal(codeHTML());
   },
+  'scan-demo'() { const code = SCAN_DEMO[S.scanDemo = ((S.scanDemo ?? -1) + 1) % SCAN_DEMO.length]; scanned(code); },
   ckey(el) { const c = S.mctx; c.buf = editBuf(c.buf, el.dataset.k, 3); refreshModal(codeHTML); },
   cqty(el) { S.mctx.qty = Math.min(99, Math.max(1, S.mctx.qty + +el.dataset.d)); refreshModal(codeHTML); },
   'code-add'(el) {
@@ -2172,26 +2465,34 @@ const A = {
   send() {
     const o = activeOrder(); const ts = sendOrder(o);
     S.lastSent = ts.map(t => t.id);
+    /* In the real POS the cart clears only after the server confirms the Send, so nothing is lost if it fails. */
+    const left = afterStep(o, 'send');
     render();
-    toast(`Sent: ${ts.map(t => `${t.no} to the ${t.station}`).join(', ')}.`, {label:'View tickets', act:'view-tickets'});
+    if (!S.server) { toast(`Saved on this terminal: ${ts.map(t => `${t.no} for the ${t.station}`).join(', ')}. It prints as soon as the hotel server is back (${waiting().length} waiting).${left}`); return; }
+    toast(`Sent: ${ts.map(t => `${t.no} to the ${t.station}`).join(', ')}.${left}`, {label:'View tickets', act:'view-tickets'});
   },
   'view-tickets'() {
     const ts = S.lastSent.map(id => S.tickets.find(t => t.id === id)).filter(Boolean);
     if (!ts.length) return;
-    showModal(`${head('Tickets sent', S.online ? 'Printed over the local network and shown on the kitchen and bar screens.' : 'The internet is down, but the tickets still printed over the local network.')}
+    const sub = MOD.onePrinter ? 'Printed on the counter printer, one slip per station. Hand each slip to the kitchen or the bar.'
+      : S.online ? `Printed over the local network${MOD.kds ? ' and shown on the kitchen and bar screens' : ''}.` : 'The internet is down, but the tickets still printed over the local network.';
+    showModal(`${head('Tickets sent', sub)}
       <div class="m-body"><div class="tickets">${ts.map(paperTicket).join('')}</div></div>
-      <div class="m-foot"><button class="btn" data-act="go-kds" data-st="${ts[0].station}">Open the ${ts[0].station} screen</button><button class="btn primary" data-act="close">Done</button></div>`, 'wide');
+      <div class="m-foot">${MOD.kds ? `<button class="btn" data-act="go-kds" data-st="${ts[0].station}">Open the ${ts[0].station} screen</button>` : '<span class="spacer"></span>'}<button class="btn primary" data-act="close">Done</button></div>`, 'wide');
   },
   'go-kds'(el) { S.kds = el.dataset.st; closeModal(); go('kitchen'); },
   bill() {
     const o = activeOrder();
     if (unsentCount(o)) sendOrder(o);
     o.status = 'billed'; o.billedAt = Date.now();
+    const left = afterStep(o, 'bill');
     render();
-    showModal(`${head('Bill printed', 'Printed on the counter printer. The table now shows “Bill printed”.')}<div class="m-body"><div class="tickets">${paperBill(o)}</div></div>
-      <div class="m-foot"><button class="btn" data-act="close">Close</button>${can('pay') ? '<button class="btn go" data-act="pay">Take payment</button>' : ''}</div>`);
+    showModal(`${head('Bill printed', `Printed on the counter printer. The table now shows “Bill printed”.${left}`)}<div class="m-body"><div class="tickets">${paperBill(o)}</div></div>
+      <div class="m-foot"><button class="btn" data-act="close">Close</button>${can('pay') ? `<button class="btn go" data-act="pay" data-id="${o.id}">Take payment</button>` : ''}</div>`);
   },
-  pay() {
+  pay(el) {
+    /* "Take payment" on the printed bill names its order, which may no longer be in the cart. */
+    if (el && el.dataset && el.dataset.id && S.orders[el.dataset.id]) { const b = S.orders[el.dataset.id]; S.activeId = b.id; S.orderType = b.type; if (S.view !== 'order') go('order'); else render(); }
     const o = activeOrder(); if (!o) return;
     if (unsentCount(o)) sendOrder(o);
     closeModal();
@@ -2218,7 +2519,7 @@ const A = {
     let left = r2(c.due - paidSum(c));
     if (left > 0) {
       const entry = c.buf ? Number(c.buf) : left;
-      if (entry >= left && (c.method !== 'room' || c.booking)) c.tenders.push({method:c.method, amount: c.method === 'cash' ? entry : left, ref:c.ref, booking:c.booking});
+      if (entry >= left && (c.method !== 'room' || (c.booking && S.server))) c.tenders.push({method:c.method, amount: c.method === 'cash' ? entry : left, ref:c.ref, booking:c.booking});
       left = r2(c.due - paidSum(c));
     }
     if (left > 0) return;
@@ -2245,8 +2546,9 @@ const A = {
       }
       const ids = [...o.tableIds];
       o.tableIds.forEach(t => TBL(t).orderId = null);
-      if (o.type === 'dine') S.activeId = null; else newDraft(o.type);
-      msg = o.type === 'dine' ? `Paid. Table ${ids.join(' + ')} is free again.` : 'Paid. Ready for the next order.';
+      if (o.type === 'dine' && MOD.tables) S.activeId = null; else newDraft(o.type);
+      if (AFTER.pay === 'tables' && o.type === 'dine' && MOD.tables) { S.pick = null; go('tables'); }
+      msg = o.type === 'dine' && ids.length ? `Paid. Table ${ids.join(' + ')} is free again.` : 'Paid. Ready for the next order.';
     } else msg = `${part.label} paid. ${o.split.parts.filter(p => !p.paid).length} still to pay.`;
     closeModal(); render();
     showModal(`${head('Payment complete', `${how}. Receipt ${receipt}.`)}<div class="m-body"><div class="tickets">${paperBill(o, receipt, tenders, change, part)}</div></div>
@@ -2526,15 +2828,41 @@ const A = {
     toast(`${freed.join(', ')} free again. All items stay on ${o.tableIds[0]}.`);
   },
   /* rooms */
-  book(el) { S.mctx = {type:'book', roomId:el.dataset.id, name:'', phone:'', idno:'', advance:'None', err:''}; showModal(bookHTML()); },
+  book(el) {
+    /* "Check in now" is offered only when the stay starts today; it is on by default because a same-day booking at the desk is usually a walk-in. */
+    const today = S.rq.in === T0 && can('checkin');
+    S.mctx = {type:'book', roomId:el.dataset.id, name:'', phone:'', idno:'', advance:'None', method:'cash', err:'', today, checkin:today};
+    showModal(bookHTML());
+  },
   'book-do'() {
-    const c = S.mctx, q = S.rq;
+    const c = S.mctx, q = S.rq, now = c.today && c.checkin;
+    if (!S.server) { c.err = "Can't reach the hotel server. The booking was not saved. Try again when it's back."; refreshModal(bookHTML); return; }
     if (!c.name.trim() || !c.phone.trim()) { c.err = 'Enter the guest name and phone number to confirm.'; refreshModal(bookHTML); return; }
+    if (now && !c.idno.trim()) { c.err = 'Enter the NIC or passport number to check the guest in.'; refreshModal(bookHTML); return; }
+    const amt = bookAdvance(c);
+    if (amt && !S.shift) { c.err = 'Open a shift before taking an advance. Lock the terminal and sign in again.'; refreshModal(bookHTML); return; }
     if (overlapping(c.roomId, q.in, q.out).length) { c.err = 'Someone just booked this room for these dates. Choose another room.'; refreshModal(bookHTML); return; }
-    const b = {id:'BK-' + pad(++seq.booking), roomId:c.roomId, checkIn:q.in, checkOut:q.out, guest:c.name.trim(), status:'confirmed', fresh:true};
+    const b = {id:'BK-' + pad(++seq.booking), roomId:c.roomId, checkIn:q.in, checkOut:q.out, guest:c.name.trim(), phone:c.phone.trim(), idno:c.idno.trim(), status: now ? 'checked-in' : 'confirmed', fresh:true};
+    if (amt) {
+      b.advance = {amount:amt, method:c.method, receipt:'ADV-' + pad(++seq.adv, 6)};
+      S.shift.advances.push({kind:'in', src:'room', method:c.method, amount:amt, bookingId:b.id, at:Date.now()});
+    }
     S.bookings.push(b);
     closeModal(); render();
-    toast(`Booking ${b.id} confirmed: room ${b.roomId}, ${fmtDay(b.checkIn)} to ${fmtDay(b.checkOut)}.`);
+    const advTxt = amt ? ` Advance ${money(amt)} by ${PAY_LABEL[c.method].toLowerCase()}, receipt ${b.advance.receipt}.` : '';
+    toast((now ? `Booking ${b.id} confirmed and room ${b.roomId} checked in for ${b.guest} until ${fmtDay(b.checkOut)}. The POS can now charge to this room.`
+              : `Booking ${b.id} confirmed: room ${b.roomId}, ${fmtDay(b.checkIn)} to ${fmtDay(b.checkOut)}.`) + advTxt);
+  },
+  'bk-method'(el) { S.mctx.method = el.dataset.m; refreshModal(bookHTML); },
+  checkin(el) { const b = S.bookings.find(x => x.id === el.dataset.id); S.mctx = {type:'checkin', bookingId:b.id, idno:b.idno || '', err:''}; showModal(checkinHTML()); },
+  'checkin-do'() {
+    const c = S.mctx, b = S.bookings.find(x => x.id === c.bookingId);
+    if (!S.server) { c.err = "Can't reach the hotel server. The guest is not checked in yet. Try again when it's back."; refreshModal(checkinHTML); return; }
+    if (!c.idno.trim()) { c.err = 'Enter the NIC or passport number to check the guest in.'; refreshModal(checkinHTML); return; }
+    if (b.status !== 'confirmed') { c.err = 'This booking is no longer waiting for check-in.'; refreshModal(checkinHTML); return; }
+    b.idno = c.idno.trim(); b.status = 'checked-in';
+    closeModal(); render();
+    toast(`Room ${b.roomId} checked in for ${b.guest} until ${fmtDay(b.checkOut)}. The POS can now charge to this room.`);
   },
   /* kitchen */
   kds(el) { S.kds = el.dataset.st; render(); },
@@ -2557,24 +2885,28 @@ const A = {
   },
   xreport() { showModal(`${head('X report', 'A reading of the shift so far. The shift stays open.')}<div class="m-body"><div class="tickets">${paperReport('X', S.shift)}</div></div><div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`); },
   zclose() {
+    if (!S.server) { toast("Closing a shift needs the hotel server. Count again when it's back."); return; }
     const sh = S.shift, sum = shiftSummary(sh);
     const counted = DENOMS.reduce((a,d) => a + d * (S.cash.counts[d] || 0), 0), variance = r2(counted - sum.expected);
     approval({title:'Close the shift', sub:`Counted ${money2(counted)}, expected ${money2(sum.expected)}. Closing prints the Z report and signs everyone out.`,
       reasons:['End of day','Shift change','Drawer swap'],
       onOk: by => {
         seq.z++;
-        const paper = paperReport('Z', sh, counted, variance, by);
+        const paper = paperReport('Z', sh, counted, variance, by), who = DRAWERS[sh.drawer || 'pos'].staff.toLowerCase();
         S.shift = null; S.cash = {counts:{}, sel:5000, buf:''};
-        S.user = null; S.next = 'order'; S.login = {step:'pick', userId:null, entered:'', err:'', float:''};
+        S.user = null; S.next = null; S.login = {step:'pick', userId:null, entered:'', err:'', float:''};
         go('login');
-        showModal(`${head('Shift closed', `Z report ${seq.z} printed. The next cashier opens a new shift.`)}<div class="m-body"><div class="tickets">${paper}</div></div><div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`);
+        showModal(`${head('Shift closed', `Z report ${seq.z} printed. The next ${who} opens a new shift.`)}<div class="m-body"><div class="tickets">${paper}</div></div><div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`);
       }});
   }
 };
 
 /* ================= events ================= */
+/* A tap closes a dialog from the backdrop only when it also started on the backdrop, so a tap that slides off a button never closes the dialog. */
+let downTarget = null;
+document.addEventListener('pointerdown', e => { downTarget = e.target; }, true);
 document.addEventListener('click', e => {
-  if (e.target.matches('[data-backdrop]')) { closeModal(); return; }
+  if (e.target.matches('[data-backdrop]')) { if (downTarget === e.target) closeModal(); return; }
   const blocked = e.target.closest('a[aria-disabled="true"]');
   if (blocked) { e.preventDefault(); toast(blocked.title); return; }
   const el = e.target.closest('[data-act]');
@@ -2590,7 +2922,7 @@ document.addEventListener('input', e => {
   if (t.id === 'note-text' && S.mctx) { S.mctx.note = t.value; return; }
   if (t.id === 'payref' && S.mctx) { S.mctx.ref = t.value; return; }
   if (t.dataset.rs && S.mctx) { S.mctx[t.dataset.rs] = t.value; return; }
-  if (t.dataset.bk && S.mctx) { S.mctx[t.dataset.bk] = t.value; return; }
+  if (t.dataset.bk && S.mctx) { if (t.tagName === 'SELECT') { S.mctx[t.dataset.bk] = t.value; refreshModal(bookHTML); } else if (t.type === 'checkbox') { S.mctx[t.dataset.bk] = t.checked; S.mctx.err = ''; refreshModal(bookHTML); } else S.mctx[t.dataset.bk] = t.value; return; }
 });
 document.addEventListener('change', e => {
   const t = e.target, q = S.rq;
@@ -2609,6 +2941,7 @@ document.addEventListener('keydown', e => {
   if (e.target.id === 'menu-search' && e.key === 'Enter') { e.preventDefault(); searchEnter(); return; }
   if (isText(e.target) || e.target.tagName === 'SELECT' || e.ctrlKey || e.metaKey || e.altKey) return;
   if (S.view === 'login' && !modalOpen && S.login.step === 'pin' && /^[0-9]$/.test(e.key)) { A.lpin({dataset:{k:e.key}}); return; }
+  if (S.view === 'order' && (!modalOpen || (S.mctx && S.mctx.type === 'code')) && scanKey(e)) return;
   if (modalOpen && S.mctx && S.mctx.type === 'code') {
     if (/^[0-9]$/.test(e.key)) { A.ckey({dataset:{k:e.key}}); return; }
     if (e.key === 'Backspace') { e.preventDefault(); A.ckey({dataset:{k:'b'}}); return; }
@@ -2622,17 +2955,22 @@ document.addEventListener('keydown', e => {
 document.addEventListener('focusin', e => {
   if (!S.osk) return;
   if (isText(e.target)) openOsk(e.target);
-  else if (!e.target.closest('#osk')) closeOsk();
+  else if (!e.target.closest('#osk')) { if (pointerDown) oskClosePending = true; else closeOsk(); }
 });
-document.addEventListener('focusout', () => setTimeout(() => { if (oskTarget && document.activeElement !== oskTarget && !isText(document.activeElement)) closeOsk(); }, 0));
+/* Close the keyboard only after the tap that moved focus has finished: closing it mid-tap moves the dialog, and the tap would miss its button. */
+let pointerDown = false, oskClosePending = false;
+const oskCloseIfLeft = () => { if (oskTarget && document.activeElement !== oskTarget && !isText(document.activeElement)) closeOsk(); };
+document.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+document.addEventListener('pointerup', () => setTimeout(() => { pointerDown = false; if (oskClosePending) { oskClosePending = false; oskCloseIfLeft(); } }, 0), true);
+document.addEventListener('focusout', () => setTimeout(() => { if (pointerDown) oskClosePending = true; else oskCloseIfLeft(); }, 0));
 $('#osk').addEventListener('pointerdown', e => { const b = e.target.closest('[data-k]'); if (!b) return; e.preventDefault(); oskKey(b.dataset.k); });
 
 function fromHash() {
   let v = location.hash.slice(1);
   if (!VIEWS[v]) v = 'order';
   if (!S.user) { if (v !== 'login') S.next = v; v = 'login'; }
-  else if (v === 'login') v = 'order';
-  else if (v === 'cashup' && !can('cashup')) { toast('Cash-up needs a cashier or a manager.'); v = 'order'; }
+  else if (v === 'login') v = homeView();
+  else if (!canSee(v)) { toast(navOn(navOf(v)) ? NAV_DENY[navOf(v)[3]] : `${navOf(v)[1]} is not part of this installation (${EDITIONS[EDITION].label} edition).`); v = homeView(); }
   S.view = v;
   if (v !== 'tables') { S.tableMode = null; S.mergeSel = []; S.pick = null; }
   render();
@@ -2644,6 +2982,8 @@ setInterval(() => {
     if (el.hasAttribute('data-kds')) { const card = el.closest('.kt'); if (card && !card.classList.contains('void')) { card.classList.toggle('late', m >= 15); card.classList.toggle('warn', m >= 10 && m < 15); } }
   });
   const c = $('#clock'); if (c) c.textContent = hhmm(Date.now());
+  /* Safety net: compare versions with the server every 5 minutes (setting device.version_check_minutes), in case an update message was missed. */
+  if (S.server && Date.now() - S.ver.checkedAt >= 5 * 60e3) S.ver.checkedAt = Date.now();
 }, 15000);
 fromHash();
 })();

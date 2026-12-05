@@ -12,7 +12,7 @@ class RolesAndPermissionsSeeder extends Seeder
      * Base staff roles. Permissions are added per module as features are built
      * (e.g. "orders.void", "billing.discount", "rooms.book").
      */
-    public const ROLES = ['admin', 'manager', 'cashier', 'waiter', 'kitchen', 'bar'];
+    public const ROLES = ['admin', 'manager', 'cashier', 'waiter', 'reception', 'kitchen', 'bar'];
 
     public function run(): void
     {
