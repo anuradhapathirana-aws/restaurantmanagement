@@ -13,7 +13,9 @@ use Illuminate\Support\ServiceProvider;
  *   - Database/Migrations/        loaded automatically
  *   - Routes/api.php              mounted under /api with the "api" middleware
  *
- * Optional modules listed in config/pos.php "modules" are skipped when disabled.
+ * Optional modules listed in config/pos.php "modules" are skipped when disabled,
+ * except for their migrations: every module's tables always exist, so an edition
+ * upgrade (switching a module on) never needs database work.
  */
 class ModuleServiceProvider extends ServiceProvider
 {
@@ -35,12 +37,16 @@ class ModuleServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        foreach ($this->discoverModules() as $module) {
+            $migrations = app_path("Modules/{$module}/Database/Migrations");
+
+            if (is_dir($migrations)) {
+                $this->loadMigrationsFrom($migrations);
+            }
+        }
+
         foreach ($this->enabled as $module) {
             $path = app_path("Modules/{$module}");
-
-            if (is_dir("{$path}/Database/Migrations")) {
-                $this->loadMigrationsFrom("{$path}/Database/Migrations");
-            }
 
             if (is_file("{$path}/Routes/api.php")) {
                 Route::prefix('api')
@@ -55,26 +61,34 @@ class ModuleServiceProvider extends ServiceProvider
      */
     protected function discoverEnabledModules(): array
     {
+        $toggles = config('pos.modules', []);
+
+        // Not listed in config = core module, always on.
+        return array_values(array_filter(
+            $this->discoverModules(),
+            fn (string $module): bool => ! array_key_exists($module, $toggles) || (bool) $toggles[$module],
+        ));
+    }
+
+    /**
+     * Every module folder in app/Modules, enabled or not.
+     *
+     * @return list<string>
+     */
+    protected function discoverModules(): array
+    {
         $base = app_path('Modules');
 
         if (! is_dir($base)) {
             return [];
         }
 
-        $toggles = config('pos.modules', []);
         $modules = [];
 
         foreach (scandir($base) ?: [] as $entry) {
-            if ($entry[0] === '.' || ! is_dir("{$base}/{$entry}")) {
-                continue;
+            if ($entry[0] !== '.' && is_dir("{$base}/{$entry}")) {
+                $modules[] = $entry;
             }
-
-            // Not listed in config = core module, always on.
-            if (array_key_exists($entry, $toggles) && ! $toggles[$entry]) {
-                continue;
-            }
-
-            $modules[] = $entry;
         }
 
         return $modules;

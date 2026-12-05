@@ -18,6 +18,10 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
 - The client's on-premise LAN server (`APP_MODE=edge`, Linux preferred in production) is the main system.
 - An optional cloud node that the client owns (`APP_MODE=cloud`) can be added for remote reports and Uber/PickMe webhooks.
 - One codebase for all clients. Per-client differences come from `config/pos.php` module flags, settings, or plugin modules. **Never fork the code per client.**
+- **Two separate setting levels:**
+  - The **installation profile** (edition Hotel / Restaurant / POS Lite, module flags, licence, install type) is set only by the IT company through the installer. It's the same standard keys for every client: `docs/installation-profile.md`.
+  - **Client settings** are edited by the client's admin: `docs/configuration-plan.md`.
+  - Never put an installation-profile key in the client settings, or the other way round.
 
 ## Stack
 - `backend/`: Laravel 13 on PHP 8.5 (`config.platform.php` is pinned to 8.5.0 in `composer.json`). Pest 4 / PHPUnit 12. Move to PHP 8.6 only after Laravel 13 and Filament officially support it.
@@ -34,7 +38,8 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
 ## Backend conventions
 - **Modular monolith.** Each feature lives in `backend/app/Modules/<Name>/`, using `Models/`, `Actions/`, `Http/Controllers/`, `Http/Requests/`, `Http/Resources/`, `Events/`, `Policies/`, `Database/Migrations/`, `Routes/api.php`, and an optional `<Name>ServiceProvider.php`.
   - `App\Core\Providers\ModuleServiceProvider` loads these automatically. Module routes are mounted under `/api`.
-  - Optional modules (Rooms, Aggregators, Kds, Inventory, Loyalty, Sync) can be switched off in `config/pos.php` or `.env` (`POS_MODULE_*`). Any other module is core and always on.
+  - Optional modules (Tables, Rooms, Aggregators, Kds, Inventory, Loyalty, Sync) can be switched off in `config/pos.php` or `.env` (`POS_MODULE_*`). Any other module is core and always on.
+  - A disabled module's routes and providers don't load, but **its migrations always run**, so switching it on later needs no database work. Gate code with the module flag and the licence, and never with a client name.
   - Modules: Auth, Menu, Orders, Tables, Kitchen, Printing, Billing, Rooms, Aggregators, Reports, Sync.
 - **Domain models** extend `App\Core\Models\BaseModel`, which gives ULID keys, soft deletes and `$guarded = ['id']`. Migrations use `$table->ulid('id')->primary()`, `foreignUlid(...)`, `ulidMorphs(...)`, `timestamps()` and `softDeletes()`. **Never use auto-increment IDs or `morphs()` for domain data.**
   - `App\Models\User` also uses ULIDs (it stays in `app/Models` for Laravel auth).
@@ -42,7 +47,7 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
 - **Money:** `decimal(12,2)` columns, never floats. Copy price and tax onto order lines at the time of sale.
 - **Concurrency:** check room availability and change table state inside `DB::transaction` with `lockForUpdate()`.
 - **Audit:** log voids, discounts, refunds, merges and price changes with activitylog. Manager PIN approval is needed for voids, discounts and refunds.
-- **Permissions** use the format `module.action`, e.g. `orders.void`, `rooms.book`. Roles are admin, manager, cashier, waiter, kitchen and bar (`RolesAndPermissionsSeeder`). Only admin and manager can open `/admin` (`User::canAccessPanel`).
+- **Permissions** use the format `module.action`, e.g. `orders.void`, `rooms.book`. Roles are admin, manager, cashier, waiter, reception, kitchen and bar (`RolesAndPermissionsSeeder`). Each role sees only its own screens: reception gets Rooms and its own front desk cash drawer and cash-up, and cashiers and waiters get the POS screens (`docs/prototype-spec.md` §0.7). Only admin and manager can open `/admin` (`User::canAccessPanel`).
 - Timezone comes from `APP_TIMEZONE` (default `Asia/Colombo`).
 
 ## Key domain rules
@@ -127,9 +132,20 @@ composer audit                    # known vulnerabilities in PHP packages
 ## Workflow
 - Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13). Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
 - Write a plan for each feature before building it, in `docs/features/fNN.md`. The same file holds the session log, so the next chat session can continue.
+- **Keep the planning documents up to date.** Whenever a chat session makes or changes a plan, or the code changes a design decision, update the affected documents in the same branch, so future sessions start from current information:
+  - architecture: `docs/architecture-plan.md`
+  - database: `docs/database-plan.md` and `docs/database/schema.dbml` (tables, columns, relationships, ERD)
+  - configuration: `docs/configuration-plan.md` (every setting, its default and level, rounding rules)
+  - installation profile: `docs/installation-profile.md` (editions, module flags, licence, installer; IT company only)
+  - testing: `docs/testing-plan.md` (create it when the first tests are planned)
+  - UI and rules: `docs/prototype-spec.md`
+  - this `CLAUDE.md`, if a convention or command changes
+  - any other document the change affects
 - A feature is done when it passes the §14 acceptance checks in `docs/prototype-spec.md`, compared side by side with the prototype at 1366×768, light and dark.
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
 - Run `/code-review` before merging and `/security-review` on auth, payment, sync and webhook code.
 - Run the `qa-security-reviewer` agent before merging and before every client release.
 - The full architecture plan is in `docs/architecture-plan.md`. Read it before planning a new module.
+- The database plan (tables, relationships, ERD) is in `docs/database-plan.md`, with every column in `docs/database/schema.dbml`. Read both before writing migrations or models.
+- POS settings (decimals, rounding, tax-inclusive prices, touch mode, receipts, shifts and so on) are listed in `docs/configuration-plan.md`. Never hard-code a value that is listed there; read it through `SettingsRepository`.
 - The clickable UI prototype approved by the client is `docs/prototype/demo-bistro-pos.html` (single file, open it in a browser; images in `docs/prototype/assets/`). Its written spec is `docs/prototype-spec.md`.

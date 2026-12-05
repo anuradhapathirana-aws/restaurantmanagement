@@ -138,12 +138,51 @@ Modules:
 - The local server works on its own, so being "offline" only means losing the internet. The LAN keeps working.
 - Use ULID primary keys and keep an outbox table from day 1. Then adding the client's own cloud node later is easy: push transactions, pull menu and settings changes.
 - Bill numbers: per-terminal prefix + sequence.
+- **Hotel server unreachable** (power cut, hardware fault; rare). Screens and messages: prototype-spec §13.
+  - **POS terminals keep selling** from their cache (menu, prices, tables and settings in IndexedDB). Send and Pay go into a terminal outbox with their Idempotency-Key, and replay in order when the server is back. Tickets print then.
+  - **Paused:** charge to room, cash-up close and sign-in. PINs are never stored on terminals.
+  - **Reception is read-only:** room booking, check-in and advances need the server's row lock, so they're never done from a cache.
+  - Protect the server with a UPS on the server and network switch, plus nightly backups (installer).
+- **Menu and settings changed from outside the hotel** (the owner at home):
+  - **With the cloud node (recommended):** the owner edits in the cloud admin panel.
+    1. The cloud stores the change with a sequence number.
+    2. The hotel server **pulls** it every `sync.pull_interval_seconds` (10 s) while online, into `sync_inbox`.
+    3. It applies each change once and in order, through the normal Actions (validation, audit with `origin = cloud`), and bumps `catalog_versions`.
+    4. After commit it broadcasts `MenuChanged` / `SettingsChanged` over Reverb.
+    5. Every terminal reloads its cached menu or settings and shows "Menu updated by Ruwan Silva from outside the hotel: 2 prices changed, 1 dish added…" with **See changes**.
+    - With the internet down, the change waits in the cloud and arrives when the connection is back. The hotel keeps selling on the current menu.
+  - **Without a cloud node:** the owner uses a VPN (Tailscale or WireGuard) to reach the hotel server's own `/admin`. Changes are live at once. The server is never opened directly to the internet.
+  - **Rules:**
+    - Lines already in an order keep their price and tax (copied at the time of sale). New prices apply to items added afterwards.
+    - The server always prices from its own data. A terminal sends its `catalog_versions` number, so a stale cache is detected and refreshed.
+    - Which copy wins:
+      - menu and settings: the latest `updated_at`; on an exact tie, the cloud;
+      - sales, payments, rooms and shifts: written only on the hotel server; the cloud gets a copy.
+    - **Apply from:** any menu or setting change can be scheduled (`scheduled_changes`, for example new prices from 06:00 tomorrow). The hotel server's scheduler applies it on time even with no internet.
+    - Pulling and applying run as queued jobs, never inside a request or an open transaction.
+  - **Keeping every terminal current** (with or without the cloud node). There is no Refresh button on the order screen. Terminals update themselves in four ways:
+    1. **Push:** `MenuChanged` / `SettingsChanged` over Reverb → reload in seconds.
+    2. **Reconnect:** after any Reverb or LAN drop, the terminal compares its `catalog_versions` with the server's and downloads only what changed (`GET /api/terminal/catalog?since={version}`).
+    3. **Every Send and Pay:** the request carries the terminal's version. The server always prices from its own data and, when the terminal is behind, answers with a "refresh" hint.
+    4. **Timer:** every `device.version_check_minutes` (5).
+  - **Manual reload, rarely needed:**
+    - **On the terminal:** tap the connection dot → **Terminal status** (hotel server, internet, menu version and time, settings version, last check) → **Reload menu and settings**. The open order is never touched.
+    - **Admin panel → Terminals:** each terminal shows its reported `menu_version` / `settings_version` ("Up to date" / "Behind") and last seen. **Refresh** (one terminal or all) broadcasts `TerminalRefreshRequested`; the terminal reloads and shows "{manager} refreshed this terminal from the admin panel…".
+- **Editions** (one codebase, presets of module flags, set by the IT company; details in [`installation-profile.md`](installation-profile.md)):
+  - **Hotel:** Tables, Rooms, KDS on.
+  - **Restaurant:** no Rooms.
+  - **POS Lite:** no Tables, Rooms or KDS, and one counter printer for receipts and kitchen tickets; usually a single PC.
+  - Add-ons: Aggregators, Sync and later Inventory and Loyalty.
+  - Every module's migrations always run, so an edition upgrade is a new licence plus `pos:edition`, with no data migration.
+- **Install options:**
+  - **Standard:** one server on the hotel LAN, plus terminals, printers and KDS screens on the same network. Wired or Wi-Fi both count.
+  - **Single PC, no network:** server and POS on one Windows PC. The POS talks to `localhost`, and the receipt and kitchen printers connect by USB. There are no waiter tablets, KDS screens or second terminal (front desk), because each extra device needs a network, even a small Wi-Fi router with no internet.
 - Aggregator orders: received through a webhook on the client's cloud node and pushed to the local server. Without a cloud node, staff enter them manually or use the aggregator tablet.
 
 ### 3.4 Security essentials
 - Each client has an isolated server and database. A unique `APP_KEY` and DB credentials are generated at install time.
 - HTTPS on the LAN (local CA installed by the installer). Device registration plus Sanctum tokens.
-- Roles/permissions. Manager PIN for voids, discounts and refunds. Audit log (`spatie/laravel-activitylog`).
+- Roles/permissions: admin, manager, cashier, waiter, **reception**, kitchen, bar. Each role sees only its screens (prototype-spec §0.7). Reception has Rooms and its own **front desk cash drawer, shift and cash-up** (a `desk` terminal, FD-01) for room advances and, later, check-out payments; cashiers and waiters have the POS screens and no Rooms. A cashier can still charge a bill to a checked-in room. Manager PIN for voids, discounts and refunds. Audit log (`spatie/laravel-activitylog`).
 - Encrypted automatic backups (local disk + USB, or the client's own cloud storage).
 - Verify webhook signatures. Rate limiting. Form Request validation. Signed license file.
 
@@ -168,6 +207,9 @@ Modules:
 - A server-connection indicator that is always visible.
 - Friendly for busy hours and new staff:
   - **Send is non-blocking.** It shows a toast with *View tickets*, not a modal the cashier must close.
+  - **Ready for the next guest:** a setting per outlet or terminal decides what the cart does after Send, Print bill and payment: keep the order, clear the cart, or clear and open the floor plan.
+    - The order always stays open on its table and under Open orders until it is paid.
+    - Details are in `prototype-spec.md` §2.8 and `configuration-plan.md` (orders).
   - **Undo instead of confirm** for removing or clearing items not yet sent (5 s). Sent items still need a manager PIN to void.
   - **Disabled buttons explain why** (helper line under the cart actions, tooltip on function keys).
   - A **step guide** in the cart (Type › Table/Customer › Items › Send › Pay) highlights the current step.
@@ -233,6 +275,14 @@ The stack is fast enough. Rush-hour speed comes from these rules, built in from 
   - Items marked **[demo only]** in the spec are not built (demo PIN hints, outage simulation, "Fill with expected").
 - **One feature per branch** (`feature/f05-kitchen-display`), built over one or more chat sessions with the `pos-feature` skill. A feature is done when it passes the spec's §14 acceptance checks.
 - **Prototype changes** are made in the prototype and the spec first. Then the feature is built or updated to match.
+
+### 3.8 Configuration (settings)
+- Every per-client value lives in the `settings` table at three levels: **installation → outlet → terminal**. The lowest level that has a value wins.
+- Each setting is declared once in code (type, default, allowed scopes), so adding one needs no migration, and an optional module brings its own settings group.
+- Terminals get their settings through `GET /api/terminal/config`, cache them offline, and refresh them on a Reverb `SettingsChanged` event.
+- Money uses configurable decimals and a rounding mode, an optional cash rounding, and tax rounded per bill or per line. Prices can be tax-exclusive (default) or tax-inclusive.
+- **Touch and non-touch terminals:** `device.input_mode` is set per terminal. Only the touch screen from the approved prototype is built now. A separate **compact screen for non-touch (mouse and keyboard) terminals** will be designed later, in the prototype and spec first.
+- Full catalogue and rules: [`configuration-plan.md`](configuration-plan.md).
 
 ---
 

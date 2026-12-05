@@ -39,6 +39,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 ### 0.1 Target device and layout
 - Built first for a **1366×768 touch terminal**. Nothing may scroll the page itself: every screen fits 1366×768, and only inner lists scroll.
 - At **600px wide**, the screen must not scroll sideways.
+- This touch layout is the only one built now (`device.input_mode = touch`). A compact screen for non-touch terminals will be designed later, here and in the prototype first ([`configuration-plan.md`](configuration-plan.md)).
 - **App shell:**
   - Grid of a 78px **left rail** + main area, 6px gaps and 6px outer padding (respect `safe-area-inset`).
   - On the sign-in screen the rail is hidden and the padding is 0.
@@ -97,10 +98,17 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 ### 0.4 Shared components (build once in F0, reuse everywhere)
 - **Left rail**, from top to bottom:
   - Hotel emblem logo.
-  - Navigation: **Order**, **Tables** (badge: occupied tables), **Rooms**, **Kitchen** (badge: tickets not served), **Cash-up**. Cash-up is greyed for waiters; tapping it shows "Cash-up needs a cashier or a manager."
+  - Navigation: **Order**, **Tables** (badge: occupied tables), **Rooms**, **Kitchen** (badge: tickets not served), **Cash-up**.
+    - Each role sees **only its own screens** (§0.7); the others are hidden, not greyed. For example, a cashier has no Rooms button and a receptionist sees only Rooms.
+    - Opening a hidden screen by link goes to the role's first screen, with a toast:
+      - "The order screens are for cashiers, waiters and managers."
+      - "Room booking is for reception and managers."
+      - "Cash-up needs a cashier or a manager."
+  - The Setup button **[demo only]** is shown only to roles with the order screens.
   - Spacer.
-  - **Online/Offline** dot.
+  - **Connection** dot: Online / Offline / No server. Tapping it opens **Terminal status** (§13).
   - **Keys on/off** (on-screen keyboard toggle).
+  - **Setup** **[demo only]**: tries the "after Send / Print bill / payment" settings (§2.8). It's not built in the real POS; those are admin settings.
   - Current user: avatar + short name. Tapping it **locks** the terminal and goes to sign-in.
   - Clock (HH:MM, 24-hour, refreshes every 15 s).
 - **Pop-up keypad:**
@@ -111,7 +119,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 - **Dialog (modal):**
   - Title + one-line subtitle + × close at the top.
   - The body, then a footer: secondary buttons on the left, primary on the right.
-  - Tapping the backdrop or pressing Esc closes it.
+  - Tapping the backdrop or pressing Esc closes it. A backdrop tap counts only when it **starts** on the backdrop, so a tap that slides off a button never closes the dialog.
   - Opening it focuses the primary button.
   - Sizes: normal, `wide` and `xwide` (reservation).
 - **Manager approval dialog:**
@@ -129,6 +137,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
     - Symbols.
     - A **phone pad** for `tel` fields: 1–9, `:`, `0`, `+`, ⌫, ABC, Done.
   - A bar on top of the keys shows the field name and its current value, so a covered field is still readable.
+  - When a tap moves focus out of the field, for example onto a dialog's **Check in** or **Confirm** button, the keyboard closes only **after** the tap ends. Closing it mid-tap moves the dialog, and the tap would miss its button.
   - Esc or Done closes it. Done in menu search behaves like Enter.
 - **Printed-paper preview:**
   - Every print (KOT/BOT, bill, receipt, advance receipt, X/Z report) is shown in a dialog as an 80mm paper slip, using the `paper`/`ink` colours and a monospace font.
@@ -146,21 +155,70 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
   - Tiles and lists show whole rupees (`LKR 1,650`).
   - Totals, payments and reports show 2 decimals (`LKR 12,084.38`).
 - Money arrives from the API as decimal strings. `lib/money.ts` adds them up, and the server recalculates every total.
+- Currency, separators, decimal places, rounding mode, cash rounding and tax-inclusive pricing are **settings**. The values above are their defaults. See [`configuration-plan.md`](configuration-plan.md) §4–5.
 - Times use 24-hour HH:MM. Dates look like "Mon 30 Nov".
 
 ### 0.7 Roles (server-enforced; the UI hides or disables)
 
-| Role | Send / Print bill | Take payment | Drawer, Cash-up | Approve (PIN) |
-|---|---|---|---|---|
-| Waiter | yes | no ("Waiters send orders and print bills. A cashier takes payment.") | no | no |
-| Cashier | yes | yes | yes | no |
-| Manager | yes | yes | yes | yes |
+**Screens per role.** The rail shows only these; the server rejects API calls from other roles.
+
+| Role | Screens (lands on the first) | Permission |
+|---|---|---|
+| Cashier | Order, Tables, Kitchen, Cash-up | `pos.use`, `cashup.close` |
+| Waiter | Order, Tables, Kitchen | `pos.use` |
+| Receptionist | Rooms, Cash-up (front desk drawer, §11) | `rooms.book`, `rooms.checkin`, `cashup.close` |
+| Manager | all | all |
+
+**Actions per role.**
+
+| Role | Send / Print bill | Take payment | Drawer, Cash-up | Approve (PIN) | Book rooms, check in |
+|---|---|---|---|---|---|
+| Waiter | yes | no ("Waiters send orders and print bills. A cashier takes payment.") | no | no | no |
+| Cashier | yes | yes | yes | no | no |
+| Receptionist | no | no | yes (front desk drawer) | no | yes |
+| Manager | yes | yes | yes | yes | yes |
+
+- A cashier can still **charge a bill to a checked-in room** (§10). It reads the in-house guest list but can't open Rooms.
+- Kitchen and Bar roles use the KDS screens only (`/kds`).
+- The admin sets each user's role in the admin panel. Permissions are `module.action` (spatie/laravel-permission).
 
 - **Settings (admin panel, not hard-coded):**
   - Service charge **10%**: Dine-in, Buffet and Room service only.
   - VAT **18%**.
   - Cashier discount limit **10%**.
   - Opening-float quick amounts 5,000 / 10,000 / 15,000 / 20,000.
+  - Every setting, its default and its level (installation, outlet or terminal) is listed in [`configuration-plan.md`](configuration-plan.md) §4. Service charge rates are per outlet and order type.
+
+### 0.8 Editions and optional modules (set by the IT company)
+The edition and module flags come from the **installation profile** ([`installation-profile.md`](installation-profile.md)), not from client settings. The POS reads `modules` from `/api/terminal/config` and hides what's off. A screen of a module that's off is **hidden, not greyed**.
+
+| Edition | Tables | Rooms | KDS | Printing |
+|---|---|---|---|---|
+| Hotel | on | on | on | Counter, kitchen and bar printers |
+| Restaurant | on | off | on | Counter, kitchen and bar printers |
+| POS Lite | off | off | off | One **Counter printer** for receipts and all tickets |
+
+- **Tables off:**
+  - Rail: no **Tables**. The order screen has no free-tables bar, Select table or Move table.
+  - **Dine-in** opens a new order straight away, like Takeaway. The context row has a **Table no. or name** field (placeholder "e.g. 5 or Kasun") and a **Guests** stepper.
+  - The cart title is "Dine-in 5", or "Dine-in A-0127" with no name. The steps read Type → **Customer** → Items → Send → Pay.
+  - No table reservations: Open orders lists orders only.
+  - After payment the cart opens a new Dine-in order. Payment says "Paid. Ready for the next order." The "Clear and open the floor plan" options of §2.8 are hidden.
+  - The sign-in status line drops ", N tables in use".
+- **Rooms off:**
+  - No **Rooms** in the rail, no **Room service** tab, and no **Charge to room** in payment.
+  - The Receptionist isn't on the sign-in screen, and there's no front desk drawer.
+- **KDS off:**
+  - No **Kitchen** in the rail. Send only prints.
+  - View tickets has no "Open the kitchen screen" button, and its subtitle drops "and shown on the kitchen and bar screens".
+- **One printer:**
+  - Each ticket prints "Printed on Counter printer".
+  - The View tickets subtitle is "Printed on the counter printer, one slip per station. Hand each slip to the kitchen or the bar."
+  - A combined slip is optional (`kitchen.combine_station_tickets`).
+- **Opening a hidden screen by link:** "Tables is not part of this installation (POS Lite edition)." It then goes to the role's first screen.
+- **[demo only]** Setup → "Edition (set by the IT company at install, not by the hotel)": **Hotel / Restaurant / POS Lite**, with a one-line note.
+  - Toast: "Edition: POS Lite. Tables, Rooms, kitchen screens are off. Kitchen tickets print on the counter printer."
+  - The Setup dialog is now titled "Demo setup" / "Try what the real system sets elsewhere: the edition in the installer, the rest in the admin panel."
 
 ---
 
@@ -189,7 +247,8 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
    - Signs in automatically on the 4th digit.
    - A physical keyboard's digit keys also work.
    - Wrong PIN: "That PIN is not right. Try again."
-3. **Open a shift**, only for a cashier or manager when no shift is open on this terminal:
+3. **Open a shift**, for a cashier, manager or receptionist (roles with a cash drawer) when their drawer has no open shift. Waiters go straight in. Reception sees "No shift is open at the front desk. Count the cash in the front desk drawer and enter it as the opening float."
+   - Everyone else:
    - "Count the cash in the drawer and enter it as the opening float."
    - Amount display, quick chips, keypad.
    - **Open shift with LKR 10,000** (green; disabled at 0). The default is 10,000.
@@ -221,6 +280,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 3. **Search row:**
    - A search box: "Search dishes by name or code", with a × clear button.
    - A **123** button (Add by code).
+   - **[demo only]** A **Test scan** button (§2.3).
    - A legend: kitchen icon "Kitchen", bar icon "Bar".
 4. **Dish grid**, scrollable. Each tile shows:
    - Top line: the 3-digit **code**. On the right, either a station icon (kitchen or bar) or a badge:
@@ -249,6 +309,17 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
   - Buttons: **Done**, **Add & next** (stays open and shows "Added: 2 × Ceylon Tea"), and **Add 2 × {name}**.
   - Physical Enter = Add, Backspace = delete.
   - A dish with options opens the options dialog instead.
+- **Barcode scan** (added Dec 2026):
+  - Bought-in items (sold as they are) can have an optional barcode, set in the admin panel.
+    - Prototype seed in Juices & mocktails, sent to the bar: **606 Bottled water (500 ml)** LKR 200, **607 Cola can (330 ml)** LKR 350, **608 Fresh milk packet (180 ml)** LKR 180.
+    - Their demo barcodes are 4792024000105, 4792024000211 and 4796004520031.
+  - A USB or Bluetooth scanner types the digits a few ms apart and then Enter.
+    - **8 or more digits, each within 35 ms of the last, ending with Enter = a scan.** Slower typing is a person, so the digits go to Add by code as before.
+    - A scan works on the Order screen with no dialog open, or while Add by code is open (that dialog closes).
+    - If the search box has focus, an Enter on 8 or more digits is also treated as a scan.
+  - A scan **adds 1 of the item exactly like a tile tap**: the same repeat-tap rules (§2.4), flash, and "Select a table first" for Dine-in. There is no toast on success.
+  - **Unknown barcode:** the toast "No item has the barcode 4790000000017. Add it with 123 and its item code, or ask a manager to add this barcode." with the action **Add by code**.
+  - **[demo only]** A dashed **Test scan** button after **123** acts as if the next sample barcode was scanned, and the 4th tap is the unknown one. The real POS has no button; the scanner works on its own.
 
 ### 2.4 Adding dishes: the repeat-tap rules (important)
 - **Tap a tile = add 1.** Tapping the same tile again **adds to the same line**. The quantity goes up; no new line.
@@ -344,6 +415,24 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
   - Buttons: Save note / Clear note.
   - Toasts: "Order note saved." / "Order note cleared."
 - Lines, quantities, options and notes change **locally and instantly**. Only Send, Bill, Pay and Void call the server (performance rules).
+
+### 2.8 What the cart does after Send, Print bill and payment (setting)
+- **Settings:** `orders.after_send`, `orders.after_bill` and `orders.after_payment` (`configuration-plan.md`, orders). They can be set per outlet or per terminal.
+
+  | Value | Label in admin | What happens |
+  |---|---|---|
+  | `stay` | Keep the order on screen | The order stays in the cart |
+  | `clear` | Clear the cart | Dine-in shows no order. Other types open a new empty order of the same type |
+  | `tables` | Clear and open the floor plan | Clears, then opens the floor plan. Dine-in only; other types just clear |
+
+- **Defaults** are the prototype's behaviour: Send = stay, Print bill = stay, payment = clear.
+- **The order is never lost.** It stays open on its table (Occupied, or Bill printed) and under **Open orders** until it is paid. Tapping the table or the Open orders entry brings it back.
+- **After Send with clear:** the Send toast ends with "Table T2 is under Open orders." and keeps its **View tickets** button.
+- **After Print bill with clear:** the bill dialog's subtitle ends the same way.
+  - Its **Take payment** button reopens that order and starts payment, even though the cart was cleared.
+- **After payment:** no `stay` option, because a paid order is finished. A partly paid split bill stays until every part is paid.
+- The real POS clears only after the server confirms the Send or Print bill. On an error the order stays on screen with the message.
+- **[demo only]** The rail's **Setup** button opens "What the cart does next" to try the three settings. In the real POS they are set in the admin panel (Filament, POS settings, Orders tab).
 
 ---
 
@@ -597,7 +686,10 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
     - **Cash:** amount display, quick chips (**Exact**, next 1,000, next 5,000, 20,000), money keypad.
     - **Cards:** "Ask the guest to tap or insert their card on the card machine."
     - **Bank, cheque, voucher:** a reference field (Transfer reference / Cheque number and bank / Voucher code).
-    - **Charge to room:** a list of checked-in rooms; "The amount goes on the room bill and is settled at check-out". A Room service order defaults to its room.
+    - **Charge to room:** a list of **checked-in** rooms ("Room 103, N. de Silva / Checked in, leaves Mon 7 Dec"). A Room service order defaults to its room.
+      - Hint: "The amount goes on the room bill and is settled at check-out. Room not listed? Reception must check the guest in first; it then appears here."
+      - With nobody in house: "No guest is checked in right now."
+      - Example: a dine-in guest books a room after dinner. Reception books and checks in the room (§12), then the cashier opens the table → Pay → Charge to room → that room.
     - **Add LKR x as cash** adds a part payment.
   - Footer: **Cancel**, **Complete payment** (green).
 - **Rules:**
@@ -625,6 +717,7 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - "Receipt B01-…" or "Bill, order A-…", time, order label + guests, "Cashier: Nimali, POS-01".
   - Lines with options and line discounts.
   - Subtotal, item discounts, order discount, service charge 10%, VAT 18%, **TOTAL LKR**.
+  - **Rounding** line, only when cash rounding is switched on and the amount is not zero (off by default, so the prototype shows none).
   - With an advance, also "Advance paid ADV-…" and **BALANCE LKR**.
   - Split part, tenders and change.
   - "Thank you. Come again!"
@@ -634,7 +727,24 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
 
 ## 11. Cash-up, X and Z reports (F11)
 
-- Rail → **Cash-up** (cashier and manager). With no shift open: "No shift is open" + **Lock terminal**.
+- Rail → **Cash-up** (cashier, receptionist and manager). With no shift open: "No shift is open" + **Lock terminal**.
+- **Two drawers, each with its own shift, float, count and Z report:**
+
+  | Drawer | Terminal | Who opens the shift | What goes in |
+  |---|---|---|---|
+  | Restaurant drawer | POS-01 | cashier (or manager) | sales, table advances |
+  | Front desk drawer | FD-01 | receptionist | room advances; later, room bills paid at check-out |
+
+  - Charge to room is not cash: it shows on the restaurant shift as "Charged to rooms", and the guest pays it at the front desk at check-out.
+  - The sign-in screen's status line shows the shift of **this terminal's** drawer.
+  - In the prototype, both drawers live on one demo terminal; reception's sign-in uses the front desk drawer.
+- **Front desk variant of the right pane:** "Front desk shift" / "Sachini, opened 11:24, 1 room advance".
+  - Opening float, "Cash room advances, net", ("Cash from room bills" once check-out exists), **Expected in drawer**, Counted, Difference.
+  - **Room advances taken (n)**, then one row each for Cash, Visa, Mastercard, Bank transfer.
+  - "Room bills paid at check-out".
+  - Hint: "Room advances are money held for guests. They come off the room bill at check-out."
+  - X/Z paper: Terminal **FD-01**, "Receptionist", and **ROOM ADVANCES** (taken, by method) instead of TABLE ADVANCES.
+  - Close shift message: "Z report N printed. The next receptionist opens a new shift."
 - **Left pane, Count the drawer:** "Tap a note or coin, then key how many. Or use − and +."
   - One row per denomination: 5000, 2000, 1000, 500, 100, 50, 20 (notes), then 10, 5, 2, 1 (coins).
   - Each row shows the value, a −/+ stepper, and the amount.
@@ -657,6 +767,7 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - Terminal, cashier, opened, closed/printed, receipts.
   - SALES BY PAYMENT, TOTAL.
   - Discounts, voids.
+  - Rounding total, only when cash rounding is on and the total is not zero.
   - TABLE ADVANCES (taken, used, refunded, kept).
   - Float, cash sales, cash advances net, expected, counted, difference.
   - "Closed with approval of Ruwan".
@@ -670,6 +781,18 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
 - **Toolbar:**
   - "Room booking" with "6 of 8 rooms free from Mon 30 Nov to Wed 2 Dec, 2 nights, 2 guests".
   - Search fields: Check-in (today or later), Check-out (after check-in), Guests 1–5, Room type (All / Standard Double / Standard Twin / Deluxe Garden View / Family Suite), and a **Free rooms only** checkbox.
+- Only **Receptionist** and **Manager** roles see this screen (§0.7).
+- **Arriving today** panel, under the toolbar:
+  - Heading "Arriving today" with "N to check in", or "Everyone booked for today is checked in."
+  - One row per **confirmed** booking starting today: "**Room 103**, N. de Silva / BK-0238, 2 nights, leaves Mon 7 Dec", and a **Check in** button (primary, small).
+- **Check-in dialog** ("Check in N. de Silva" / "Room 103, Standard Twin, booking BK-0238"):
+  - Arrives, Leaves ("by 12:00"), Nights.
+  - **NIC or passport no.** (prefilled if taken at booking). Hint: "Check the guest's ID card or passport. After check-in the POS can charge meals and drinks to room 103."
+  - **Cancel** / **Check in**. Errors:
+    - "Enter the NIC or passport number to check the guest in."
+    - "This booking is no longer waiting for check-in."
+  - Toast: "Room 103 checked in for N. de Silva until Mon 7 Dec. The POS can now charge to this room."
+  - The server sets `status = checked_in` and `checked_in_at` and stores the ID number encrypted (database-plan §2). It's audited.
 - **Room cards:**
   - Number, status pill, type, beds, "up to N guests", the rate "LKR 18,000 per night".
   - States:
@@ -685,10 +808,18 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
 - **Book dialog:**
   - Check-in "from 14:00", Check-out "by 12:00", guests, rate × nights, total.
   - Guest name, Phone, NIC or passport no., Advance payment (None / 50% now / Full amount now).
-  - **Confirm booking**. Errors:
+  - When **Advance payment** is not None: "Advance of LKR 18,000, paid by" with method chips **Cash / Visa / Mastercard / Bank transfer** (Cash by default). 50% = half of rate × nights.
+    - The advance goes into the shift of the person taking it (the front desk drawer for reception), with an `ADV-000234` receipt.
+    - With no shift open: "Open a shift before taking an advance. Lock the terminal and sign in again."
+    - The toast ends with "Advance LKR 18,000 by cash, receipt ADV-000234."
+  - **Check in now**, only when the stay starts today: a checkbox row "Guest is here: check in now / The room can take charges from the POS straight away, for example a dinner bill. Needs the NIC or passport number." It's **ticked by default**, because a same-day booking at the desk is usually a walk-in. Unticking keeps the typed fields.
+  - Button: **Book and check in** when ticked, otherwise **Confirm booking**. Errors:
     - "Enter the guest name and phone number to confirm."
+    - "Enter the NIC or passport number to check the guest in." (ticked only)
     - "Someone just booked this room for these dates. Choose another room." (overlap rule + row lock)
-  - Toast: "Booking BK-0230 confirmed: room 202, Tue 1 Dec to Fri 4 Dec."
+  - Toasts:
+    - "Booking BK-0230 confirmed: room 202, Tue 1 Dec to Fri 4 Dec."
+    - "Booking BK-0239 confirmed and room 102 checked in for P. Gamage until Mon 7 Dec. The POS can now charge to this room."
 - Checked-in rooms feed Room service (§3) and Charge to room (§10).
 
 ---
@@ -704,12 +835,56 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - Parks the current order (it stays open), and the cashier starts another.
   - Dine-in clears the cart; other types open a new draft.
   - Toast: "Takeaway Kasun held with 2 items not sent. Find it under Open orders."
-- **Connection dot** (rail):
-  - Green **Online**: "Internet is back. Sales are syncing to the cloud copy."
-  - Red **Offline**: "Internet is down. Orders, printing and kitchen screens keep working on the local network."
-  - In the real app the dot reflects (a) the internet / cloud-sync state and (b) whether the LAN server can be reached.
-  - **[demo only]** tapping the dot to simulate an outage.
-- The offline-operation design (IndexedDB safety buffer when the LAN server is briefly unreachable) is still being planned. See `architecture-plan.md` §3.3.
+- **Connection dot** (rail). It has three states, from two checks: can the terminal reach the **hotel server** over the LAN, and can the server reach the **internet**?
+
+  | State | Dot, label | What works |
+  |---|---|---|
+  | Online | green, **Online** | everything |
+  | Internet down | grey, **Offline** | everything on the LAN: orders, KOT/BOT, KDS, payments, rooms, cash-up. Only the cloud copy, Uber/PickMe and remote reports wait. |
+  | Server unreachable | red, **No server**, with a badge of saved tickets | the cashier keeps working from the terminal cache; reception is read-only (below) |
+
+  - Toasts:
+    - "Internet is down. Orders, printing and kitchen screens keep working on the local network."
+    - Cashier: "Can't reach the hotel server. Keep taking orders: they are saved on this terminal and print when it's back."
+    - Reception: "Can't reach the hotel server. Rooms are read-only until it's back."
+    - Back: "The hotel server is back. 2 saved tickets printed: KOT-0046, BOT-0016." or "The hotel server is back. Everything is up to date."
+  - **[demo only]** the Terminal status dialog has "Demo only: simulate an outage" chips: **All working / Internet down / Hotel server down**. With no server on the sign-in screen: "Bring the server back (demo)".
+- **Terminal status** dialog (tap the connection dot), "Terminal status" / "POS-01, front counter":
+  - Rows:
+    - Hotel server: Connected / Can't reach it.
+    - Internet: "Online, synced to the cloud copy" / "Down. The local network keeps working."
+    - Menu: "Version 42, updated 12:40". Settings: "Version 17, updated Fri 4 Dec, 06:40". A date is shown when it's not today.
+    - Last check: "12:40. Checks on its own every 5 minutes." (`device.version_check_minutes`).
+    - "Saved on this terminal: 2 tickets, printed when the server is back", only when some are waiting.
+  - Hint: "Menu and settings changes arrive on their own within seconds. Reload only if something looks out of date. Your open order stays as it is."
+  - Footer: **Reload menu and settings** (secondary, left; disabled with no server) and **Done**.
+  - Reload toast: "Menu and settings reloaded: menu version 42, settings version 17. Your open order is unchanged."
+  - With no server: "Reloading needs the hotel server. Try again when it's back."
+  - There is deliberately **no Refresh button on the order screen**; terminals update by push, on reconnect, on every Send/Pay and every 5 minutes (architecture-plan §3.3).
+- **Refresh from the admin panel** (Admin → Terminals → **Refresh**, one or all): the terminal reloads and shows "Ruwan Silva refreshed this terminal from the admin panel. Menu and settings reloaded: …". **[demo only]** Setup → "Manager refreshes all terminals".
+- **Server unreachable, cashier (order screens):**
+  - The menu, prices, tables and settings come from the terminal's cache (IndexedDB), so adding items works as normal.
+  - **Send** saves the tickets on the terminal (outbox, with the Idempotency-Key): "Saved on this terminal: KOT-0046 for the kitchen. It prints as soon as the hotel server is back (1 waiting)." There's no View tickets action. The kitchen screens get the tickets only when the server is back.
+  - **Pay** works for cash, card, bank, cheque and voucher. Receipt numbers use the per-terminal prefix, so they stay unique; the payment syncs when the server is back.
+  - **Charge to room is paused**: "It needs the hotel server to check the guest is in-house. Take another payment method, or keep the bill open until the server is back." Room service orders, which default to their room, can't be completed either.
+  - **Close shift**: "Closing a shift needs the hotel server. Count again when it's back."
+  - **Sign-in:** PINs are checked by the server and never stored on the terminal, so a locked terminal can't sign in: "Can't reach the hotel server to check your PIN. Try again when it's back." The sign-in status line reads "Can't reach the hotel server. Sign-in needs it to check PINs."
+- **Server unreachable, reception (Rooms):** read-only.
+  - A red notice under the toolbar: "**Can't reach the hotel server. Rooms are read-only.** Showing rooms as of 11:43. Booking, check-in and advances are paused so no room is booked twice. They come back on their own when the server is back."
+  - Room cards can't be tapped, and the **Check in** buttons are disabled. The timeline still shows the last known bookings.
+  - A booking or check-in dialog that was already open shows "Can't reach the hotel server. The booking was not saved. Try again when it's back." (or "…The guest is not checked in yet…").
+  - Why: only the server holds the row lock that stops two people booking the same room (overlap rule), so rooms are never booked from a cache.
+- **Menu or settings changed from outside the hotel** (owner in the cloud admin panel, or over VPN):
+  - The terminal refreshes its cached menu in the background. The open cart stays as it is, and **lines already in an order keep their price**.
+  - Toast (with action **See changes**): "Menu updated by Ruwan Silva from outside the hotel: 2 prices changed, 1 dish added. Dishes already in orders keep their price."
+  - **See changes** dialog, "Menu changes" / "Made by Ruwan Silva in the admin panel, applied at 18:05":
+    - One row per change: "Lion Lager (625 ml): LKR 1,200 → LKR 1,300" and "New: Devilled Prawns: Chinese, LKR 2,800, code 306".
+    - Hint: "New prices apply to dishes added from now on. Dishes already in an order keep the price they were added at."
+    - **Done**.
+  - The setting `sync.notify_menu_changes` (configuration-plan §4) turns the toast off.
+  - Scheduled changes ("Apply from") show the same toast when they are applied.
+  - **[demo only]** Setup → "Change made from outside the hotel" → **Owner changes the menu now**. While Offline or with No server, the button shows "Waiting in the cloud…" with the toast "The owner's menu change is waiting in the cloud. It reaches this hotel when the internet and the hotel server are back." The change applies when the dot is back to Online.
+- Detail: `architecture-plan.md` §3.3.
 
 ---
 
