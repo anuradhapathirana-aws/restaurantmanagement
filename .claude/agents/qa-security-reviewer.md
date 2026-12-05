@@ -56,7 +56,7 @@ Review against the "Frontend conventions" in CLAUDE.md.
 - **Token storage:**
   - Where the Sanctum device token lives.
   - Flag `localStorage`/`sessionStorage` tokens in the Tauri build, where the secure store is available.
-  - Flag any token, PIN or card data written to IndexedDB, logs or the service-worker cache.
+  - Flag any token, PIN or card data written to the terminal database (IndexedDB or the Tauri SQLite file), logs or the service-worker cache.
 - **XSS:** `dangerouslySetInnerHTML`, `innerHTML`, `eval`, `new Function` or unsanitised HTML from menu, notes or customer fields.
 - **Secrets in the bundle:**
   - Grep `pos-app` for `VITE_` variables and hard-coded keys or URLs with credentials.
@@ -86,7 +86,7 @@ Review against the "Frontend conventions" in CLAUDE.md.
 - **Config:** optional modules are switched through `config/pos.php` flags. Never per-client forks or `if (client === ...)` branches.
 - **Frontend structure** (when `pos-app/` exists):
   - Feature folders mirror the backend modules.
-  - Server data only goes through TanStack Query, local state through Zustand, offline cache through Dexie, with no duplicates.
+  - Server data only goes through TanStack Query, local state through Zustand, offline cache through `lib/db.ts` (SQLite in Tauri, Dexie elsewhere), with no duplicates.
   - shadcn components stay in `components/ui/`.
   - Money uses `lib/money.ts`, never float sums sent to the API.
 - **Matches the approved prototype** (when the branch touches `pos-app/`): check the changed screens against the feature's section of `docs/prototype-spec.md`.

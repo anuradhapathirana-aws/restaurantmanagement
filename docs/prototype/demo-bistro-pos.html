@@ -109,6 +109,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .srv-note{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;margin-bottom:6px;border:1px solid var(--danger);border-radius:var(--r-sm);background:var(--danger-soft);color:var(--fg);font-size:13px}
 .srv-note strong{display:block;color:var(--danger)}
 .srv-note .netdot{flex:none;margin-top:4px;background:var(--danger)}
+.login-note{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid rgba(255,255,255,.34);border-radius:var(--r-sm);background:rgba(12,20,34,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.login-note p{margin:0;flex:1;color:rgba(255,255,255,.86)}
+.login-note strong{display:block;color:#FFFFFF}
+.login-note .btn{flex:none}
 .avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--rail-active);color:var(--on-rail);font-weight:700;font-size:12px}
 @media (max-width:999px){
   .rail{flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;padding:4px}
@@ -649,6 +653,7 @@ body.osk-open #toasts{bottom:calc(272px + env(safe-area-inset-bottom,0px))}
 /* ================= helpers ================= */
 const $ = s => document.querySelector(s);
 const pad = (n, w = 4) => String(n).padStart(w, '0');
+const TERMINAL_CODE = 'P1';   /* this terminal's short code (POS-01), used for numbers it makes offline */
 const r2 = n => Math.round(n * 100) / 100;
 const num2 = n => n.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2});
 const fmt0 = n => Math.round(n).toLocaleString('en-US');
@@ -831,9 +836,9 @@ const COUNTER_PRINTER = {name:'Counter printer', ip:'USB'};
 /* Installation profile, set by the IT company at install (licence + config/pos.php), never by the client's admin.
    One codebase, three editions: the same keys for every client. */
 const EDITIONS = {
-  hotel:      {label:'Hotel', tables:true, rooms:true, kds:true, onePrinter:false, note:'Restaurant + rooms, front desk drawer, charge to room'},
-  restaurant: {label:'Restaurant', tables:true, rooms:false, kds:true, onePrinter:false, note:'Floor plan, reservations, kitchen and bar screens; no rooms'},
-  lite:       {label:'POS Lite', tables:false, rooms:false, kds:false, onePrinter:true, note:'One cashier point and one printer for receipts and kitchen tickets'}
+  hotel:      {label:'Hotel', tables:true, rooms:true, kds:true, onePrinter:false, singlePc:false, note:'Restaurant + rooms, front desk drawer, charge to room'},
+  restaurant: {label:'Restaurant', tables:true, rooms:false, kds:true, onePrinter:false, singlePc:false, note:'Floor plan, reservations, kitchen and bar screens; no rooms'},
+  lite:       {label:'POS Lite', tables:false, rooms:false, kds:false, onePrinter:true, singlePc:true, note:'One cashier point and one printer for receipts and kitchen tickets'}
 };
 let EDITION = 'hotel';
 const MOD = {...EDITIONS.hotel};
@@ -844,9 +849,9 @@ const REF_LABEL = {bank:'Transfer reference', cheque:'Cheque number and bank', v
 const DENOMS = [5000,2000,1000,500,100,50,20,10,5,2,1];
 
 /* ================= state ================= */
-const seq = {oid:0, order:118, line:0, ticket:0, kot:37, bot:14, bill:1086, booking:229, z:41, res:11, adv:230};
+const seq = {oid:0, order:118, line:0, ticket:0, kot:37, bot:14, offKot:0, offBot:0, bill:1086, booking:229, z:41, res:11, adv:230};
 const S = {
-  view:'login', next:'order', user:null, online:true, server:true, serverLostAt:null, remote:null, osk:true,
+  view:'login', next:'order', user:null, online:true, server:true, serverLostAt:null, remote:null, lastUser:null, resumed:false, restart:null, osk:true,
   /* What this terminal has cached (catalog_versions). The terminal also checks on its own every 5 minutes. */
   ver:{menu:41, menuAt:Date.now() - 9 * 3600e3, settings:17, settingsAt:Date.now() - 30 * 3600e3, checkedAt:Date.now()},
   orderType:'dine', activeId:null, orders:{}, tickets:[], bookings:[],
@@ -863,7 +868,8 @@ const drawerOf = u => u && u.role === 'reception' ? 'desk' : 'pos';
 const curDrawer = () => drawerOf(S.user || STAFF.find(s => s.id === S.login.userId));
 Object.defineProperty(S, 'shift', {get: () => S.shifts[curDrawer()], set: v => { S.shifts[curDrawer()] = v; }});
 const shiftOf = u => Object.values(S.shifts).find(sh => sh && sh.userId === u.id);
-const can = p => !!S.user && PERMS[S.user.role].includes(p);
+/* Carried on without a PIN check (server down): no manager approvals until the server is back. */
+const can = p => !!S.user && PERMS[S.user.role].includes(p) && !(p === 'approve' && S.resumed && !S.server);
 const activeOrder = () => { const o = S.orders[S.activeId]; return o && (o.status === 'open' || o.status === 'billed') ? o : null; };
 const openOrders = () => Object.values(S.orders).filter(o => (o.status === 'open' || o.status === 'billed') && (o.lines.length || o.tableIds.length));
 
@@ -929,9 +935,14 @@ function totals(o) {
 }
 function makeTicket(o, station, items, at, isVoid = false) {
   const kind = station === 'kitchen' ? 'KOT' : 'BOT';
-  const t = {id:'t' + (++seq.ticket), no: kind + '-' + pad(station === 'kitchen' ? ++seq.kot : ++seq.bot), kind, station, orderId:o.id,
+  /* Server down on a LAN install: the terminal numbers the ticket itself, with its own code (P1 = POS-01), so two
+     terminals printing during the same outage never share a number. A single-PC install keeps the normal sequence. */
+  const offline = !S.server && !MOD.singlePc, k = station === 'kitchen';
+  const no = offline ? `${kind}-${TERMINAL_CODE}-${pad(k ? ++seq.offKot : ++seq.offBot)}` : `${kind}-${pad(k ? ++seq.kot : ++seq.bot)}`;
+  const t = {id:'t' + (++seq.ticket), no, kind, station, orderId:o.id,
     label:orderLabel(o), typeLabel:TYPE_LABEL[o.type], guests:o.guests, items, createdAt:at || Date.now(), status:'new', isVoid};
-  /* With the hotel server down, the ticket waits on this terminal and prints when the server is back. */
+  /* With the hotel server down, the terminal prints the ticket straight to the station printer and keeps it in its own
+     database (outbox) until the server is back; kitchen screens get it then. */
   if (!S.server) t.queued = true;
   S.tickets.push(t);
   return t;
@@ -1128,6 +1139,11 @@ const dots = n => `<div class="pin-dots" aria-label="${n} of 4 digits entered">$
 function loginView() {
   const L = S.login, u = L.userId && STAFF.find(s => s.id === L.userId);
   const tsh = S.shifts.pos, sh = tsh && STAFF.find(s => s.id === tsh.userId);   /* this terminal's own drawer */
+  const lastU = STAFF.find(s => s.id === S.lastUser);
+  /* After a restart, the terminal reads its own database and says what it kept. */
+  const restartNote = S.restart ? `<div class="login-note" role="status"><p><strong>This terminal restarted at ${hhmm(S.restart.at)}. Nothing was lost.</strong>${S.restart.waiting ? `${S.restart.waiting} ticket${S.restart.waiting === 1 ? '' : 's'} still waiting to upload` : 'No tickets waiting to upload'}${S.restart.lines ? `, and the unsent order (${S.restart.lines} item${S.restart.lines === 1 ? '' : 's'}) is kept` : ''}.</p></div>` : '';
+  /* Server down: PINs can't be checked, so only the person signed in here last may carry on (device secure store, no PIN). */
+  const resumeNote = !S.server && lastU ? `<div class="login-note" role="status">${avatar(lastU, 'lg')}<p><strong>The hotel server can't check PINs right now.</strong>${esc(lastU.short)} was signed in here last and can carry on. Everything is recorded under ${esc(lastU.short)}'s name.</p><button class="btn go" data-act="resume">Carry on as ${esc(lastU.short)}</button></div>` : '';
   let right;
   if (L.step === 'pin' && u) right = `<button class="btn ghost sm back" data-act="lback">${SI.back}All staff</button>
       <div class="who-head">${avatar(u, 'xxl')}<div><h1>${esc(u.name)}</h1><p class="muted">${ROLE_LABEL[u.role]}. Enter your 4-digit PIN.</p></div></div>
@@ -1138,14 +1154,14 @@ function loginView() {
         <div class="chips">${[5000,10000,15000,20000].map(v => `<button class="optchip" data-act="float-quick" data-v="${v}">${fmt0(v)}</button>`).join('')}</div>
         <div class="keypad big">${keypadKeys('float-key')}</div>
         <button class="btn go wide" data-act="shift-open" ${Number(L.float) > 0 ? '' : 'disabled'}>Open shift with ${money(Number(L.float) || 0)}</button></div>`;
-  else right = `<h1>Who is using this terminal?</h1><p class="muted">Tap your name, then enter your PIN.</p>
+  else right = `${restartNote}${resumeNote}<h1>Who is using this terminal?</h1><p class="muted">Tap your name, then enter your PIN.</p>
       <div class="staff">${STAFF.filter(s => s.role !== 'reception' || MOD.rooms).map(s => `<button class="staff-tile" data-act="staff" data-id="${s.id}">${avatar(s, 'xl')}<span><strong>${esc(s.name)}</strong><small>${ROLE_LABEL[s.role]}${shiftOf(s) ? `, on shift since ${hhmm(shiftOf(s).openedAt)}` : ''}</small></span></button>`).join('')}</div>`;
   return `<section class="login">
     <div class="login-side">
       <div class="login-brand">${BRAND(56)}<div><strong>Lavinia Bay Beach Hotel</strong><span>POS-01, front counter</span></div></div>
       <div class="login-spacer" role="img" aria-label="The hotel entrance at dusk"></div>
       <ul class="login-status">
-        <li><i class="${S.server && S.online ? '' : 'bad'}"></i>${!S.server ? `Can't reach the hotel server. Sign-in needs it to check PINs. <button class="linkish" data-act="net" title="Demo only">Bring the server back (demo)</button>` : S.online ? 'Online and synced to the cloud copy' : 'Internet down. The local network keeps working.'}</li>
+        <li><i class="${S.server && S.online ? '' : 'bad'}"></i>${!S.server ? `Can't reach the hotel server. ${lastU ? `Only ${esc(lastU.short)}, signed in here last, can carry on without a PIN.` : 'Sign-in needs it to check PINs.'} <button class="linkish" data-act="net" title="Demo only">Bring the server back (demo)</button>` : S.online ? 'Online and synced to the cloud copy' : 'Internet down. The local network keeps working.'}</li>
         <li><i></i>Kitchen and bar printers ready</li>
         <li><i></i>${openOrders().length} open orders${MOD.tables ? `, ${TABLES.filter(t => t.orderId).length} tables in use` : ''}</li>
         <li><i class="${tsh ? '' : 'warn'}"></i>${tsh ? `Shift open since ${hhmm(tsh.openedAt)} (${sh.short})` : 'No shift open on this terminal'}</li>
@@ -2004,11 +2020,12 @@ function statusHTML() {
         ${row('Menu', `Version ${V.menu}, updated ${when(V.menuAt)}`)}
         ${row('Settings', `Version ${V.settings}, updated ${when(V.settingsAt)}`)}
         ${row('Last check', `${hhmm(V.checkedAt)}. Checks on its own every 5 minutes.`)}
-        ${waiting().length ? row('Saved on this terminal', `${waiting().length} ticket${waiting().length === 1 ? '' : 's'}, printed when the server is back`) : ''}
+        ${row('Terminal database', `Saved on this PC's disk. Kept if the PC restarts or the power goes.`)}
+        ${waiting().length ? row('Waiting to upload', `${waiting().length} ticket${waiting().length === 1 ? '' : 's'}, already printed. Uploads when the server is back.`) : ''}
       </dl>
       <p class="hint left">Menu and settings changes arrive on their own within seconds. Reload only if something looks out of date. Your open order stays as it is.</p>
       <fieldset><legend>Demo only: simulate an outage</legend>
-        <div class="chips">${[['ok','All working'],['internet','Internet down'],['server','Hotel server down']].map(([k, l]) => `<button class="optchip ${netState() === k ? 'on' : ''}" data-act="net-set" data-v="${k}">${l}</button>`).join('')}</div>
+        <div class="chips">${[['ok','All working'],['internet','Internet down'],['server','Hotel server down']].map(([k, l]) => `<button class="optchip ${netState() === k ? 'on' : ''}" data-act="net-set" data-v="${k}">${l}</button>`).join('')}<button class="optchip" data-act="restart">Restart this PC</button></div>
       </fieldset>
     </div>
     <div class="m-foot"><button class="btn" data-act="reload" ${S.server ? '' : 'disabled title="Needs the hotel server"'}>Reload menu and settings</button><span class="spacer"></span><button class="btn primary" data-act="close">Done</button></div>`;
@@ -2020,14 +2037,15 @@ function setNet(v) {
   const msgs = [];
   if (was === 'server') {
     const sent = waiting();
-    sent.forEach(t => { t.queued = false; t.createdAt = Date.now(); });
+    /* Already printed in the kitchen: the ticket keeps its own time, so the kitchen screen shows how long it has waited. */
+    sent.forEach(t => { t.queued = false; });
     S.server = true; S.serverLostAt = null;
-    msgs.push(sent.length ? `The hotel server is back. ${sent.length} saved ticket${sent.length === 1 ? '' : 's'} printed: ${sent.map(t => t.no).join(', ')}.` : 'The hotel server is back. Everything is up to date.');
+    msgs.push(sent.length ? `The hotel server is back. ${sent.length} saved ticket${sent.length === 1 ? '' : 's'} uploaded: ${sent.map(t => t.no).join(', ')}.${MOD.kds ? ' Kitchen screens show them now.' : ''}` : 'The hotel server is back. Everything is up to date.');
   }
   if (v === 'internet') { S.online = false; msgs.push('Internet is down. Orders, printing and kitchen screens keep working on the local network.'); }
   else if (v === 'server') {
     S.server = false; S.serverLostAt = Date.now();
-    msgs.push(can('pos') ? "Can't reach the hotel server. Keep taking orders: they are saved on this terminal and print when it's back."
+    msgs.push(can('pos') ? "Can't reach the hotel server. Keep taking orders: tickets print straight to the printers and are saved on this terminal."
                          : "Can't reach the hotel server. Rooms are read-only until it's back.");
   } else {
     if (!S.online) { S.online = true; if (was === 'internet') msgs.push('Internet is back. Sales are syncing to the cloud copy.'); }
@@ -2253,6 +2271,7 @@ function searchEnter() {
 function signIn() {
   const u = STAFF.find(s => s.id === S.login.userId);
   S.user = u; S.login.entered = '';
+  S.lastUser = u.id; S.restart = null; S.resumed = !S.server;
   /* Only roles that handle the cash drawer open a shift; waiters and reception go straight in. */
   if (!S.shift && can('drawer')) { S.login.step = 'float'; S.login.float = '10000'; render(); return; }
   enterApp();
@@ -2262,7 +2281,7 @@ function enterApp() {
   if (!canSee(v)) v = homeView();
   S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; S.next = null;
   go(v);
-  toast(`Signed in as ${S.user.short}.`);
+  toast(S.resumed && !S.server ? `Carrying on as ${S.user.short} without a PIN check. Manager approvals, cash-up and room changes wait for the hotel server.` : `Signed in as ${S.user.short}.`);
 }
 function lineVoid(o, l) {
   approval({sub:`“${esc(l.name)}” was already sent on ${l.ticket}. Voiding it prints a VOID ticket at the ${l.station}.`,
@@ -2319,13 +2338,25 @@ const A = {
   'set-after'(el) { AFTER[el.dataset.step] = el.dataset.v; refreshModal(setupHTML); render(); },
   lock() { closeModal(); closeOsk(); S.next = S.view === 'login' ? 'order' : S.view; S.user = null; S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; go('login'); },
   staff(el) { S.login = {...S.login, step:'pin', userId:el.dataset.id, entered:'', err:''}; render(); },
+  resume() {
+    if (S.server || !S.lastUser) return;
+    S.login = {...S.login, userId:S.lastUser, entered:'', err:''};
+    signIn();
+  },
+  /* [demo only] Simulate the PC restarting: the terminal database keeps the outbox and the unsent order. */
+  restart() {
+    const o = activeOrder();
+    S.restart = {at:Date.now(), waiting:waiting().length, lines: o ? o.lines.filter(l => !l.ticket).length : 0};
+    closeModal(); closeOsk(); S.next = S.view === 'login' ? 'order' : S.view; S.user = null;
+    S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; go('login');
+  },
   lback() { S.user = null; S.login = {step:'pick', userId:null, entered:'', err:'', float:''}; render(); },
   lpin(el) {
     const L = S.login, k = el.dataset.k;
     L.err = '';
     if (k === 'c') L.entered = ''; else if (k === 'b') L.entered = L.entered.slice(0, -1); else if (L.entered.length < 4) L.entered += k;
     /* PINs are checked by the server and never stored on the terminal, so sign-in waits for the server. */
-    if (L.entered.length === 4 && !S.server) { L.err = "Can't reach the hotel server to check your PIN. Try again when it's back."; L.entered = ''; render(); return; }
+    if (L.entered.length === 4 && !S.server) { L.err = `Can't reach the hotel server to check your PIN. Try again when it's back.${S.lastUser && S.lastUser !== L.userId ? ` Only ${STAFF.find(s => s.id === S.lastUser).short}, signed in here last, can carry on.` : ''}`; L.entered = ''; render(); return; }
     if (L.entered.length === 4) { if (L.entered !== '1234') { L.err = 'That PIN is not right. Try again.'; L.entered = ''; } else { signIn(); return; } }
     render();
   },
@@ -2454,6 +2485,7 @@ const A = {
     const c = S.mctx, k = el.dataset.k;
     c.err = '';
     if (k === 'c') c.entered = ''; else if (k === 'b') c.entered = c.entered.slice(0, -1); else if (c.entered.length < 4) c.entered += k;
+    if (c.entered.length === 4 && !S.server) { c.err = "Can't reach the hotel server to check the manager PIN. Try again when it's back."; c.entered = ''; refreshModal(pinHTML); return; }
     if (c.entered.length === 4) {
       if (c.entered !== MANAGER_PIN) { c.err = 'That PIN is not right. Try again.'; c.entered = ''; }
       else { closeModal(); c.onOk('Ruwan (manager)', c.reason); return; }
@@ -2468,7 +2500,7 @@ const A = {
     /* In the real POS the cart clears only after the server confirms the Send, so nothing is lost if it fails. */
     const left = afterStep(o, 'send');
     render();
-    if (!S.server) { toast(`Saved on this terminal: ${ts.map(t => `${t.no} for the ${t.station}`).join(', ')}. It prints as soon as the hotel server is back (${waiting().length} waiting).${left}`); return; }
+    if (!S.server) { toast(`Printed straight to the printer: ${ts.map(t => `${t.no} on the ${printerFor(t.station).name.toLowerCase()}`).join(', ')}. Saved on this terminal until the hotel server is back (${waiting().length} waiting).${left}`); return; }
     toast(`Sent: ${ts.map(t => `${t.no} to the ${t.station}`).join(', ')}.${left}`, {label:'View tickets', act:'view-tickets'});
   },
   'view-tickets'() {

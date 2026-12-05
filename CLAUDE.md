@@ -73,11 +73,12 @@ Full detail and budgets: `docs/architecture-plan.md` §3.6.
     features/<name> one folder per domain, mirroring backend modules: orders, tables, menu, kitchen, billing, rooms
                     each holds components/, hooks/, api.ts (TanStack Query hooks), types.ts
     components/ui/  shadcn components (generated; style via tokens, don't fork per screen)
-    lib/            api client (Sanctum token + Idempotency-Key), db.ts (Dexie), echo.ts (Reverb), money.ts
+    lib/            api client (Sanctum token + Idempotency-Key), db.ts (terminal database: SQLite in Tauri, Dexie elsewhere), echo.ts (Reverb), money.ts
     stores/         Zustand stores for local-only state (cart, current terminal, UI)
     styles/         Tailwind @theme tokens taken from the prototype (compact density, light/dark)
   ```
-- **State:** server data through TanStack Query, local working state (cart, open order) in Zustand, offline cache in IndexedDB (Dexie). Never keep the same data in two of these.
+- **State:** server data through TanStack Query, local working state (cart, open order) in Zustand, offline cache and outbox in the terminal database (`lib/db.ts`: SQLite in Tauri, IndexedDB/Dexie on browsers). Never keep the same data in two of these.
+- **Terminal database:** save an action there before the screen confirms it, so a restart or power cut loses nothing. Never store PINs, card data or approvals in it (`docs/architecture-plan.md` §3.3a).
 - **UI:** match the prototype exactly, using `docs/prototype-spec.md` §0 for tokens, layout and touch sizes:
   - 13px base font, IBM Plex Sans/Mono;
   - order-type tabs 52px, categories, Send and Pay 48px, keys 40px, inputs 36px, minor controls 32px;

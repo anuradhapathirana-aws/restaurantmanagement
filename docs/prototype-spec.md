@@ -845,17 +845,18 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
 
   - Toasts:
     - "Internet is down. Orders, printing and kitchen screens keep working on the local network."
-    - Cashier: "Can't reach the hotel server. Keep taking orders: they are saved on this terminal and print when it's back."
+    - Cashier: "Can't reach the hotel server. Keep taking orders: tickets print straight to the printers and are saved on this terminal."
     - Reception: "Can't reach the hotel server. Rooms are read-only until it's back."
-    - Back: "The hotel server is back. 2 saved tickets printed: KOT-0046, BOT-0016." or "The hotel server is back. Everything is up to date."
-  - **[demo only]** the Terminal status dialog has "Demo only: simulate an outage" chips: **All working / Internet down / Hotel server down**. With no server on the sign-in screen: "Bring the server back (demo)".
+    - Back: "The hotel server is back. 2 saved tickets uploaded: KOT-P1-0001, BOT-P1-0001. Kitchen screens show them now." (the last sentence only with KDS on) or "The hotel server is back. Everything is up to date."
+  - **[demo only]** the Terminal status dialog has "Demo only: simulate an outage" chips: **All working / Internet down / Hotel server down / Restart this PC**. With no server on the sign-in screen: "Bring the server back (demo)".
 - **Terminal status** dialog (tap the connection dot), "Terminal status" / "POS-01, front counter":
   - Rows:
     - Hotel server: Connected / Can't reach it.
     - Internet: "Online, synced to the cloud copy" / "Down. The local network keeps working."
     - Menu: "Version 42, updated 12:40". Settings: "Version 17, updated Fri 4 Dec, 06:40". A date is shown when it's not today.
     - Last check: "12:40. Checks on its own every 5 minutes." (`device.version_check_minutes`).
-    - "Saved on this terminal: 2 tickets, printed when the server is back", only when some are waiting.
+    - Terminal database: "Saved on this PC's disk. Kept if the PC restarts or the power goes."
+    - Waiting to upload: "2 tickets, already printed. Uploads when the server is back.", only when some are waiting.
   - Hint: "Menu and settings changes arrive on their own within seconds. Reload only if something looks out of date. Your open order stays as it is."
   - Footer: **Reload menu and settings** (secondary, left; disabled with no server) and **Done**.
   - Reload toast: "Menu and settings reloaded: menu version 42, settings version 17. Your open order is unchanged."
@@ -863,12 +864,22 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - There is deliberately **no Refresh button on the order screen**; terminals update by push, on reconnect, on every Send/Pay and every 5 minutes (architecture-plan §3.3).
 - **Refresh from the admin panel** (Admin → Terminals → **Refresh**, one or all): the terminal reloads and shows "Ruwan Silva refreshed this terminal from the admin panel. Menu and settings reloaded: …". **[demo only]** Setup → "Manager refreshes all terminals".
 - **Server unreachable, cashier (order screens):**
-  - The menu, prices, tables and settings come from the terminal's cache (IndexedDB), so adding items works as normal.
-  - **Send** saves the tickets on the terminal (outbox, with the Idempotency-Key): "Saved on this terminal: KOT-0046 for the kitchen. It prints as soon as the hotel server is back (1 waiting)." There's no View tickets action. The kitchen screens get the tickets only when the server is back.
+  - The menu, prices, tables and settings come from the **terminal database** (SQLite on the Tauri POS, IndexedDB on tablets; architecture-plan §3.3a), so adding items works as normal.
+  - **Send** prints the tickets **straight to the station printers** and saves them in the terminal's outbox (with the Idempotency-Key), so the kitchen keeps cooking: "Printed straight to the printer: KOT-0046 on the kitchen printer. Saved on this terminal until the hotel server is back (1 waiting)." There's no View tickets action. Kitchen screens get the tickets when the server is back, and the server never prints them again.
+    - A browser or PWA tablet can't reach the printers: its tickets wait in its outbox and print when the server is back.
+    - **Ticket numbers made offline** carry the terminal's code, so two terminals printing during the same outage never share a number: **KOT-P1-0001**, KOT-P1-0002, BOT-P1-0001 (P1 = POS-01, P2 = POS-02; `terminals.ticket_prefix`). Each terminal keeps its own offline sequence per station in its terminal database; it never resets. Once the server is back, numbering continues from the server's sequence (KOT-0046…). Uploaded tickets keep their offline number and their original time on the kitchen screen.
+    - A **single-PC** install (`POS_INSTALL_TYPE=single_pc`) has only one terminal, so it keeps the normal sequence.
   - **Pay** works for cash, card, bank, cheque and voucher. Receipt numbers use the per-terminal prefix, so they stay unique; the payment syncs when the server is back.
   - **Charge to room is paused**: "It needs the hotel server to check the guest is in-house. Take another payment method, or keep the bill open until the server is back." Room service orders, which default to their room, can't be completed either.
   - **Close shift**: "Closing a shift needs the hotel server. Count again when it's back."
-  - **Sign-in:** PINs are checked by the server and never stored on the terminal, so a locked terminal can't sign in: "Can't reach the hotel server to check your PIN. Try again when it's back." The sign-in status line reads "Can't reach the hotel server. Sign-in needs it to check PINs."
+  - **Manager approvals** (voids, discounts above the limit, refunds) are paused, because the server checks the manager PIN: "Can't reach the hotel server to check the manager PIN. Try again when it's back."
+  - **Sign-in:** PINs are checked by the server and never stored on the terminal, so nobody new can sign in: "Can't reach the hotel server to check your PIN. Try again when it's back. Only Nimali, signed in here last, can carry on." With nobody signed in here before, the status line reads "Can't reach the hotel server. Sign-in needs it to check PINs."
+  - **Carry on without a PIN:** the person signed in last on this terminal (after a lock or a restart) can carry on, from the device's secure store. Setting `device.offline_resume` (default on).
+    - Sign-in screen, above "Who is using this terminal?": a note with their photo, "**The hotel server can't check PINs right now.** Nimali was signed in here last and can carry on. Everything is recorded under Nimali's name." and a green **Carry on as Nimali** button.
+    - The status line reads "Can't reach the hotel server. Only Nimali, signed in here last, can carry on without a PIN."
+    - Toast: "Carrying on as Nimali without a PIN check. Manager approvals, cash-up and room changes wait for the hotel server."
+    - Until the server is back, this person has **no manager approval rights**, even a manager: approvals go to the manager PIN pad, which needs the server. The server logs the session as "resumed offline".
+- **After a restart** (power cut or Windows update), the terminal reads its database and the sign-in screen shows: "**This terminal restarted at 18:41. Nothing was lost.** 1 ticket still waiting to upload, and the unsent order (2 items) is kept." (or "No tickets waiting to upload"). It goes away after the next sign-in. Waiting tickets upload, and the unsent order is back in the cart.
 - **Server unreachable, reception (Rooms):** read-only.
   - A red notice under the toolbar: "**Can't reach the hotel server. Rooms are read-only.** Showing rooms as of 11:43. Booking, check-in and advances are paused so no room is booked twice. They come back on their own when the server is back."
   - Room cards can't be tapped, and the **Check in** buttons are disabled. The timeline still shows the last known bookings.
