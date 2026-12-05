@@ -151,6 +151,20 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `kitchen_ticket_lines` links a ticket to order lines, with a copied text.
 - `printers` (TCP 9100) are referenced by `stations.printer_id` and `terminals.receipt_printer_id`.
 - `print_jobs` (morph to whatever is printed) gives the retry, failure alert and "COPY" history.
+- `kitchen_tickets.printed_offline_at`: the Tauri POS printed this ticket itself while the hotel server was unreachable. When it uploads, the server creates no print job for it (architecture-plan §3.3a).
+
+### 5.7a Terminal database (on each device, not in MySQL)
+Each terminal keeps a small local database: SQLite in the Tauri POS, IndexedDB on tablets and KDS screens (architecture-plan §3.3a). It is a **copy and a queue**, never a second source of truth.
+
+| Local store | Holds | Cleared when |
+|---|---|---|
+| `catalog` | menu, prices, modifiers, tax rates, tables, settings, with their `catalog_versions` number | replaced on every reload |
+| `outbox` | Send, Pay, Void, Merge in order, each with its Idempotency-Key and payload; `printed_offline` flag for tickets | the server confirms it |
+| `sequences` | the per-terminal bill / receipt sequence, and the offline KOT/BOT sequence per station (`KOT-P1-0001`) | never (it only goes up) |
+| `cart` | the unsent order on screen | it is sent, held or cleared |
+| `session` | the last signed-in user and open shift id (for **Carry on**), the device token lives in the OS secure store | sign-out or shift close |
+
+Never stored: PINs, card data, manager approvals.
 
 ### 5.8 Billing (F9, F10)
 - `payment_methods`, `reasons` (chip lists for each dialog), `approvals` (manager PIN decisions).
@@ -381,3 +395,4 @@ Foreign keys that point to a table created **later** (for example `orders.room_b
 5. **Non-touch compact screen**: when is it designed? Until then `device.input_mode` only allows `touch`.
 6. **Minibar entry**: is the Room service order screen enough for posting minibar items, or does housekeeping need its own quick screen (pick a room, tap the used items)? Either way it is designed in the prototype first.
 7. ~~Barcode scanning~~: done. The prototype and spec §2.3 now show scanning and the unknown-barcode message (Dec 2026).
+8. ~~Ticket numbers made offline~~: decided (Dec 2026). Offline tickets carry the terminal's code, `KOT-P1-0001` (`terminals.ticket_prefix`), from a per-terminal sequence in the terminal database, so `(station_id, number)` stays unique. Single-PC installs keep the normal sequence. Spec §13.

@@ -73,6 +73,7 @@ Table terminals {
   name varchar(100) [not null, note: 'front counter']
   kind varchar(20) [not null, note: 'TerminalKind: pos|desk|waiter|kds. desk = front desk (reception, FD-01) with its own cash drawer, shift and cash-up']
   bill_prefix char(3) [unique, not null, note: 'B01, makes receipt numbers unique offline']
+  ticket_prefix varchar(3) [unique, not null, note: 'P1, used only in KOT/BOT numbers the terminal makes while the hotel server is unreachable (KOT-P1-0001)']
   receipt_printer_id ulid [ref: > printers.id]
   has_cash_drawer boolean [default: true]
   last_seen_at timestamp
@@ -649,7 +650,7 @@ Table kitchen_tickets {
   outlet_id ulid [not null, ref: > outlets.id]
   station_id ulid [not null, ref: > stations.id]
   order_id ulid [not null, ref: > orders.id]
-  number varchar(20) [not null, note: 'KOT-0038 (sequence per station)']
+  number varchar(20) [not null, note: 'KOT-0038 (server sequence per station); made offline by a terminal: KOT-P1-0001 (ticket_prefix + its own sequence)']
   kind varchar(10) [not null, note: 'order|void']
   status varchar(15) [not null, note: 'TicketStatus: new|preparing|ready|served|acknowledged']
   sent_by ulid [not null, ref: > users.id]
@@ -659,6 +660,7 @@ Table kitchen_tickets {
   ready_at timestamp
   served_at timestamp
   reprint_count smallint [default: 0]
+  printed_offline_at timestamp [note: 'set when the Tauri POS printed it directly while the hotel server was unreachable; the server never prints it again']
   Indexes {
     (station_id, status, sent_at)
     order_id

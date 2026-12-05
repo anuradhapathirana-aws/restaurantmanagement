@@ -80,7 +80,7 @@ Rules for third-party skills: read every `SKILL.md` and bundled script before in
 | Admin panel | **Filament 5** (Laravel) | Menus, users, rooms, printers, reports |
 | Printing | Server print service using **ESC/POS** over TCP 9100 (`mike42/escpos-php`) | KOT/BOT sent to network printers by station |
 | Auth | **Sanctum** device tokens + cashier PIN + `spatie/laravel-permission` | Fast cashier switching with control over who can do what |
-| Terminal safety buffer | IndexedDB (Dexie) | Holds orders for a short time if the local server is briefly unreachable |
+| Terminal database | **SQLite** in the Tauri app (`tauri-plugin-sql`); **IndexedDB (Dexie)** on browser and PWA devices | Menu and settings cache, the outbox of unsent actions, the bill sequence and the unsent cart. Survives a restart or power cut (§3.3a) |
 | Testing | Pest, Vitest, Playwright | |
 | Packaging | Linux server image / Docker for the local server (Windows bundle as a fallback) + backup scheduler | One-click client setup |
 
@@ -139,8 +139,10 @@ Modules:
 - Use ULID primary keys and keep an outbox table from day 1. Then adding the client's own cloud node later is easy: push transactions, pull menu and settings changes.
 - Bill numbers: per-terminal prefix + sequence.
 - **Hotel server unreachable** (power cut, hardware fault; rare). Screens and messages: prototype-spec §13.
-  - **POS terminals keep selling** from their cache (menu, prices, tables and settings in IndexedDB). Send and Pay go into a terminal outbox with their Idempotency-Key, and replay in order when the server is back. Tickets print then.
-  - **Paused:** charge to room, cash-up close and sign-in. PINs are never stored on terminals.
+  - **POS terminals keep selling** from their terminal database (§3.3a). Send and Pay go into the terminal outbox with their Idempotency-Key, and replay in order when the server is back.
+  - **Kitchen tickets print straight away.** The Tauri POS prints KOT/BOT directly to the station printers (ESC/POS over TCP 9100, or USB for the POS Lite counter printer), so the kitchen keeps cooking. Kitchen screens get the tickets when the server is back. Browser and PWA tablets can't reach printers, so their tickets wait for the server.
+  - **Paused:** charge to room, cash-up close, manager approvals (the PIN is checked by the server) and new sign-ins. PINs are never stored on terminals.
+  - **Carry on without a PIN:** only the person signed in last on this terminal can carry on (after a lock or a restart), using the device's secure store. They get no manager approval rights until the server is back, and the server logs the session as "resumed offline".
   - **Reception is read-only:** room booking, check-in and advances need the server's row lock, so they're never done from a cache.
   - Protect the server with a UPS on the server and network switch, plus nightly backups (installer).
 - **Menu and settings changed from outside the hotel** (the owner at home):
@@ -178,6 +180,22 @@ Modules:
   - **Standard:** one server on the hotel LAN, plus terminals, printers and KDS screens on the same network. Wired or Wi-Fi both count.
   - **Single PC, no network:** server and POS on one Windows PC. The POS talks to `localhost`, and the receipt and kitchen printers connect by USB. There are no waiter tablets, KDS screens or second terminal (front desk), because each extra device needs a network, even a small Wi-Fi router with no internet.
 - Aggregator orders: received through a webhook on the client's cloud node and pushed to the local server. Without a cloud node, staff enter them manually or use the aggregator tablet.
+
+### 3.3a Terminal database (what each terminal keeps)
+Laravel and MySQL on the hotel server stay the only source of truth. Each terminal keeps a small database of its own so a restart, power cut or server outage never loses work. It works the same way as Toast, Square and Oracle Simphony offline modes.
+
+| Device | Storage | How it stays safe |
+|---|---|---|
+| Windows touch POS (Tauri) | **SQLite** file in the app data folder (`tauri-plugin-sql`) | WAL mode with `synchronous=FULL`: every outbox write is on disk before the screen says "Saved" |
+| Waiter tablet, KDS (browser / PWA) | **IndexedDB (Dexie)** | Outbox writes use `durability: 'strict'`; the app asks for persistent storage (`navigator.storage.persist()`) so the browser never clears it |
+
+- **What it stores:** the menu, prices, modifiers, tables and settings cache (with `catalog_versions`), the **outbox** (Send, Pay and Void with their Idempotency-Key, in order), the per-terminal bill sequence, the unsent cart, and the last open-orders list.
+- **Never stored:** PINs, card data or a manager's approval. The device token is kept in the OS secure store (Tauri), not in this database.
+- **Save first, then confirm:** an action is written to the terminal database before the screen confirms it. The server answer then marks it done. A repeat after a crash is harmless because of the Idempotency-Key.
+- **On start-up:** the app opens its database, tells the person what it kept ("This terminal restarted at 18:41. Nothing was lost: 1 ticket still waiting to upload…") and sends the outbox as soon as the server answers.
+- **One interface:** `pos-app/src/lib/db.ts` hides the difference: SQLite under Tauri, Dexie elsewhere. Feature code never talks to either directly.
+- Tickets printed directly while offline are flagged `printed_offline` in the outbox, so the server never prints them a second time.
+- **Offline ticket numbers** carry the terminal's code (`terminals.ticket_prefix`, e.g. `KOT-P1-0001`), from the terminal's own sequence, so two terminals never print the same number during an outage. Bill numbers already work this way. A single-PC install keeps the normal sequence.
 
 ### 3.4 Security essentials
 - Each client has an isolated server and database. A unique `APP_KEY` and DB credentials are generated at install time.
@@ -240,7 +258,7 @@ Modules:
 ### 3.6 Performance (busy-hour speed)
 The stack is fast enough. Rush-hour speed comes from these rules, built in from the start.
 - **POS front end (local-first)**
-  - Menu, prices, modifiers, tables and settings live in memory and IndexedDB (Dexie), refreshed by Reverb events.
+  - Menu, prices, modifiers, tables and settings live in memory and the terminal database (SQLite in Tauri, IndexedDB elsewhere; §3.3a), refreshed by Reverb events.
   - Adding items, quantities, modifiers and notes are instant local changes. Only Send, Bill, Pay and Void call the server.
   - Optimistic updates (TanStack Query), rolled back if the server rejects.
   - The POS screen is never server-rendered (Blade, Livewire or Filament). Filament is for admin only.

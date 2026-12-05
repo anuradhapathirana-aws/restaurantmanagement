@@ -78,7 +78,7 @@ backend/app/Core/Settings/
 - **Reading:** modules always use `SettingsRepository`, never raw rows. Example: `$settings->for($terminal)->money('reservations.advance_per_guest')`.
 - **Module-owned settings:** an optional module (Rooms, Kds, Aggregators…) registers its own group in its ServiceProvider. When the module is off, its settings don't appear.
 - **API:** `GET /api/terminal/config` returns `{ version, values }` for the calling terminal (only `pos`-visible keys).
-  - `pos-app` keeps them in Dexie (offline) and reloads them when the `SettingsChanged` event arrives.
+  - `pos-app` keeps them in the terminal database (SQLite in Tauri, Dexie elsewhere; architecture-plan §3.3a) and reloads them when the `SettingsChanged` event arrives.
   - The POS never reads settings on each tap.
 - **Filament:** a **POS settings** page.
   - One tab per group, with a scope switcher (Installation / Outlet ▾ / Terminal ▾).
@@ -264,6 +264,8 @@ Rules:
 | `onscreen_keyboard` | bool | true | T | the starting state of the rail's **Keys on/off** button |
 | `theme` | enum system / light / dark | system | T | spec §0.2 |
 | `sounds` | bool | true | T | |
+| `offline_direct_print` | bool | true | G/T | hotel server unreachable: the Tauri POS prints KOT/BOT straight to the station printers so the kitchen keeps cooking. Off = tickets wait until the server is back. Browser tablets always wait. |
+| `offline_resume` | bool | true | G | hotel server unreachable: the person signed in last on a terminal can carry on without a PIN check, with no manager approval rights until the server is back. Off = nobody can sign in until the server is back. |
 | `version_check_minutes` | int 1–60 | 5 | G/T | safety net: the terminal compares its menu and settings versions with the hotel server this often, in case a `MenuChanged` / `SettingsChanged` message was missed. It works with or without the cloud node. |
 
 ---
