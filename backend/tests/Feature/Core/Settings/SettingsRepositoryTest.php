@@ -40,6 +40,17 @@ it('returns the prototype value when nothing is stored', function (string $key, 
     'version check every 5 min' => ['device.version_check_minutes', 5],
 ]);
 
+it('keeps a setting cleared at an outlet empty there instead of inheriting', function (): void {
+    $key = 'business.logo_emblem';
+    $this->update->handle($key, 'branding/logo-emblem.png', SettingScope::Global);
+
+    $this->update->handle($key, null, SettingScope::Outlet, $this->outlet->id);
+
+    expect($this->settings->for($this->terminal)->get($key))->toBeNull()
+        ->and($this->settings->for($this->terminal)->source($key))->toBe(SettingScope::Outlet)
+        ->and($this->settings->for()->get($key))->toBe('branding/logo-emblem.png');
+});
+
 it('resolves terminal over outlet over installation', function (): void {
     $key = 'orders.after_send';
 

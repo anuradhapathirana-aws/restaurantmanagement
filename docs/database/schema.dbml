@@ -29,9 +29,6 @@ Table outlets {
   code varchar(20) [unique, not null, note: 'e.g. MAIN, POOL']
   name varchar(100) [not null]
   kind varchar(20) [not null, note: 'OutletKind: restaurant|bar|room_service|other']
-  address text
-  phone varchar(30)
-  receipt_footer varchar(255)
   default_stock_location_id ulid [ref: > stock_locations.id, note: 'Inventory: stock for lines with no station (counter retail). Added by F14.']
   sort smallint [default: 0]
   is_active boolean [default: true]

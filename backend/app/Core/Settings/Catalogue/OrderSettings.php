@@ -26,13 +26,14 @@ final class OrderSettings extends SettingGroup
     protected function settings(): array
     {
         $after = ['stay', 'clear', 'tables'];
+        $labels = ['stay' => 'Stay on the order', 'clear' => 'Start a new order', 'tables' => 'Go to Tables'];
 
         return [
             $this->define('default_guests', T::Int, 2, self::go(), 'Guests on a new table', min: 1, max: 30, help: 'Capped at the table\'s seats.'),
             $this->define('undo_seconds', T::Int, 6, self::go(), 'Undo time (seconds)', min: 0, max: 30),
-            $this->define('after_send', T::Enum, 'stay', self::got(), 'After Send', options: $after),
-            $this->define('after_bill', T::Enum, 'stay', self::got(), 'After Print bill', options: $after),
-            $this->define('after_payment', T::Enum, 'clear', self::got(), 'After payment', options: ['clear', 'tables']),
+            $this->define('after_send', T::Enum, 'stay', self::got(), 'After Send', options: $after, optionLabels: $labels),
+            $this->define('after_bill', T::Enum, 'stay', self::got(), 'After Print bill', options: $after, optionLabels: $labels),
+            $this->define('after_payment', T::Enum, 'clear', self::got(), 'After payment', options: ['clear', 'tables'], optionLabels: $labels),
         ];
     }
 }

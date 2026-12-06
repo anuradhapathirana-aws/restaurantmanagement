@@ -24,6 +24,9 @@ class User extends Authenticatable implements FilamentUser
      */
     public const ADMIN_PANEL_ROLES = ['admin', 'manager'];
 
+    /** Same default as the migration, so a new model is right before it is reloaded. */
+    protected $attributes = ['is_active' => true];
+
     /**
      * @var list<string>
      */

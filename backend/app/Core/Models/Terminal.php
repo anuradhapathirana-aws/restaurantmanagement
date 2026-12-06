@@ -41,6 +41,17 @@ class Terminal extends BaseModel implements AuthenticatableContract
         ];
     }
 
+    /**
+     * The settings version this terminal now holds (Admin → Terminals shows "Up to date" or "Behind").
+     * Written only when it changes, so a routine version check costs no write.
+     */
+    public function recordSettingsVersion(int $version): void
+    {
+        if ($this->settings_version !== $version) {
+            $this->forceFill(['settings_version' => $version])->saveQuietly();
+        }
+    }
+
     /** @return BelongsTo<Outlet, $this> */
     public function outlet(): BelongsTo
     {

@@ -27,9 +27,10 @@ final class BusinessSettings extends SettingGroup
             $this->define('phone', T::String, null, self::go(), 'Phone', nullable: true),
             $this->define('email', T::String, null, self::go(), 'Email', nullable: true),
             $this->define('tax_reg_no', T::String, null, self::g(), 'VAT registration no.', nullable: true, help: 'Printed on receipts.'),
-            $this->define('logo_emblem', T::String, null, self::go(), 'Emblem logo', nullable: true, help: 'Rail and sign-in screen. Path on the public disk.'),
-            $this->define('logo_full', T::String, null, self::go(), 'Full logo', nullable: true, help: 'Bills, receipts and reports, printed in greyscale. Path on the public disk.'),
             $this->define('business_day_cutoff', T::Time, '04:00', self::g(), 'Business day ends at', help: 'Sales before this time count for the previous day (reports, Z report).'),
+            // Logos last: the two uploads sit side by side at the end of the Business tab.
+            $this->define('logo_emblem', T::String, null, self::go(), 'Emblem logo', nullable: true, help: 'Rail, sign-in screen and the admin panel.', image: true),
+            $this->define('logo_full', T::String, null, self::go(), 'Full logo', nullable: true, help: 'Bills, receipts and reports, printed in greyscale.', image: true),
         ];
     }
 }

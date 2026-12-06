@@ -36,13 +36,14 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
 - `installer/` (planned): client server setup, backups, updates.
 
 ## Backend conventions
-- **Modular monolith.** Each feature lives in `backend/app/Modules/<Name>/`, using `Models/`, `Actions/`, `Http/Controllers/`, `Http/Requests/`, `Http/Resources/`, `Events/`, `Policies/`, `Database/Migrations/`, `Routes/api.php`, and an optional `<Name>ServiceProvider.php`.
+- **Modular monolith.** Each feature lives in `backend/app/Modules/<Name>/`, using `Models/`, `Actions/`, `Http/Controllers/`, `Http/Requests/`, `Http/Resources/`, `Events/`, `Policies/`, `Filament/`, `Database/Migrations/`, `Routes/api.php`, and an optional `<Name>ServiceProvider.php`.
   - `App\Core\Providers\ModuleServiceProvider` loads these automatically. Module routes are mounted under `/api`.
   - Optional modules (Tables, Rooms, Aggregators, Kds, Inventory, Loyalty, Sync) can be switched off in `config/pos.php` or `.env` (`POS_MODULE_*`). Any other module is core and always on.
   - A disabled module's routes and providers don't load, but **its migrations always run**, so switching it on later needs no database work. Gate code with the module flag and the licence, and never with a client name.
   - Modules: Auth, Menu, Orders, Tables, Kitchen, Kds, Printing, Billing, Rooms, Aggregators, Reports, Sync, Inventory (`docs/inventory-plan.md`).
     - **Kitchen** (always on) makes KOT/BOT tickets and their numbers. **Kds** (optional) holds the kitchen and bar screens' endpoints and ticket status changes; with it off, tickets only print.
     - Licensing and settings are not modules: they live in `app/Core/Licensing` and `app/Core/Settings`, because every module check reads them.
+  - **Admin screens (Filament):** core screens live in `app/Core/Filament/{Resources,Pages}` (discovered by `AdminPanelProvider`). A module's screens go in `app/Modules/<Name>/Filament/{Resources,Pages}`; the panel discovers them only while the module is on, so a switched-off module shows none. Saves go through the same Actions as the API, never straight to the model.
 - **Domain models** extend `App\Core\Models\BaseModel`, which gives ULID keys, soft deletes and `$guarded = ['id']`. Migrations use `$table->ulid('id')->primary()`, `foreignUlid(...)`, `ulidMorphs(...)`, `timestamps()` and `softDeletes()`. **Never use auto-increment IDs or `morphs()` for domain data.**
   - `App\Models\User` also uses ULIDs (it stays in `app/Models` for Laravel auth).
 - **Business logic goes in single-purpose Action classes** (e.g. `FireOrderToKitchen`, `MergeTables`, `BookRoom`). Controllers stay thin. Validate with Form Requests and return API Resources.
@@ -51,6 +52,94 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
 - **Audit:** log voids, discounts, refunds, merges and price changes with activitylog. Manager PIN approval is needed for voids, discounts and refunds.
 - **Permissions** use the format `module.action`, e.g. `orders.void`, `rooms.book`. Roles are admin, manager, cashier, waiter, reception, kitchen and bar (`RolesAndPermissionsSeeder`), plus storekeeper when Inventory is built (F14). Each role sees only its own screens: reception gets Rooms and its own front desk cash drawer and cash-up, and cashiers and waiters get the POS screens (`docs/prototype-spec.md` §0.7). Only admin and manager can open `/admin` (`User::canAccessPanel`); with Inventory on, the storekeeper can too, but sees only the Inventory group.
 - Timezone comes from `APP_TIMEZONE` (default `Asia/Colombo`).
+
+## Admin panel UI (Filament, always follow)
+The POS screens copy the prototype. The admin panel has no prototype, so these rules (set by the client's IT owner) apply to **every admin screen in the whole application**: core screens and every module's `Filament/` screens in all features (F0–F25).
+- Most rules come for free from three places, so a new screen gets them without any code of its own:
+  - `AdminPanelProvider`: the panel settings, and in `boot()` the global defaults for tables (`Table::configureUsing`), sections, buttons and pop-ups (`Action`, `CreateAction`, `EditAction`), forms (`Form`), dropdowns (`Select`) and live validation (text, select and date fields);
+  - `App\Core\Filament\LiveValidation`: checking each field as the user leaves it;
+  - `public/css/admin.css`: the look.
+- New screens must not override them per screen.
+- A new look-and-feel or behaviour change for all screens goes into those places and into this section, never into one screen.
+- **Fit the screen (1366×768 first) and keep scrolling to a minimum.**
+  - Full content width (`AdminPanelProvider`).
+  - **No Filament top bar** (`topbar(false)`) and **no global search** (`globalSearch(false)`). The dark espresso-brown sidebar runs full height:
+    - its logo bar shows the hotel's emblem (`business.logo_emblem`) and the words "ADMIN PORTAL" (never the business name) on the left, and the collapse button at its end;
+    - the user menu sits in its footer.
+    - Collapsed, it shows icons only. Filament remembers the choice.
+  - **Header bar:** each page's header is a white bar, sticky at the top, beside the logo bar and the same height (3.75rem). It holds the title, breadcrumbs under it, and the page buttons on the right.
+  - Tight spacing: 1rem page padding and gaps, shorter table rows, compact sections (set for every section in `AdminPanelProvider::boot()`).
+  - Breadcrumbs sit in small text (12px) just under the page title.
+  - No long single-column forms.
+- **Filters sit in their own card above the table, at the top of the page.**
+  - The card is closed when the page loads. Its header bar ("Filters" as plain text, not a button, with the count of active filters right after it) opens and closes it on a click (`FiltersLayout::AboveContentCollapsible`).
+  - Reset sits at the end of the card, bottom right (`FiltersResetActionPosition::Footer`).
+  - Every table gets this from the global `Table::configureUsing`. The same call sets:
+    - filters in up to 6 columns, applied as you pick them;
+    - striped rows, 10 rows per page (10/25/50);
+    - filters kept in the session.
+  - **No search box on lists:** don't make columns `searchable()`. Filters narrow a list instead.
+  - Table rows are dense (about 36px).
+  - Give each list a filter for every field people narrow it by:
+    - outlet, kind or purpose, status, active;
+    - yes/no states such as paired, has errors or cash drawer;
+    - who did it;
+    - a date range (from / until, `columnSpan(2)`) for dated rows.
+  - Default a filter only when one view is clearly the common one (for example, Pending for scheduled changes).
+  - Lists that never pass about 10 rows (order types) get no filters.
+- **Look and spacing come from `public/css/admin.css`:**
+  - It is a plain CSS file, loaded by a `HEAD_END` render hook, with no Node build step, so client servers need no npm build.
+  - It styles, using Filament's `fi-*` classes only: spacing, the sidebar and logo bar, the header bar and breadcrumbs, the filter card, table rows and sub text, buttons, the pop-up header and footer bands, and validation errors.
+  - Never hide Filament controls or change its markup. Attributes (such as `novalidate`) are set only through Filament's own API in `AdminPanelProvider`.
+  - Never add a Vite theme.
+- **Fields sized to their content.**
+  - Forms use a 4- or 6-column grid, with `columnSpan` set by how long the value is: codes and numbers 1 column, names 2, addresses and notes full width.
+  - Keep Filament's standard input height; don't stretch short fields across the page.
+  - Every dropdown (`Select`) has a search box inside it (global `Select::configureUsing` in `AdminPanelProvider::boot()`); don't call `searchable()` per screen.
+  - Modals are `2xl` or `3xl`, never full screen, for short forms.
+- **Pop-ups (modals) get a header band and a footer band:**
+  - header: a 3px copper accent line on top, a soft copper wash, and a copper line under it;
+  - the button's own icon in a filled tile (copper, or the pop-up's colour, such as red for danger) with a white icon, then a bold 16px title and any description;
+  - the close button centred in the header band;
+  - footer: the buttons sit in their own grey band (page colour) with a line above it, so they are set apart from the fields.
+  - The body and buttons start at the window edge, laid out from the start.
+  - This comes from `Action::configureUsing` (`modalIcon` = the action's icon, `modalAlignment(Alignment::Start)`) and `admin.css`. Set `modalIcon()` on an action only when the pop-up needs a different icon.
+- **Validation shows as you go:**
+  - every text, select and date field is checked as soon as the user leaves it or picks a value, with the same rules and messages as Save; the error clears once the value is fixed;
+  - the error is small red text (11px) under the field, and the field gets a red outline and a light red fill.
+  - On Save the same messages show under every failing field: forms carry `novalidate`, so the browser's own "Please fill out this field" bubble never stops the submit.
+  - This comes from `App\Core\Filament\LiveValidation` (applied in `AdminPanelProvider::boot()`) and `admin.css`. Screens only declare rules on their fields; don't add `live()` or validation hooks per screen.
+  - Rules that need other data (licence counts, a locked bill prefix) stay in the Action and show on Save.
+- **Help goes in a tooltip** (`hintIcon(Heroicon::OutlinedInformationCircle, '…')`), not in helper text under the field. Use helper text only for something that blocks the user, such as a locked bill prefix.
+- **Long settings pages:**
+  - Save (Ctrl+S) and Undo changes go in the page header.
+  - The level and target pickers sit in one row.
+  - Groups are vertical tabs, with fields in 1 / 2 / 3 columns by screen width.
+- **Small child lists** (an outlet's order types and the like) go **inside the parent's form**, as a table `Repeater` (`->table([...])`, no add, delete or reorder) in its own section above the form buttons. They save with the parent's "Save changes", through the parent's Action, which calls the child's Action for each changed row.
+  - Never use auto-saving inline columns (`ToggleColumn` / `TextInputColumn`) or a relation manager below the form buttons: users don't see what is saved, and a bad value silently reverts.
+- **Make it easy to read at a glance:**
+  - colour-coded badges with icons for kind, status and state;
+  - sub text under the main column (`->description()`, e.g. an outlet's code under its name) instead of extra columns, shown small (12px) and grey;
+  - copyable codes and addresses;
+  - tooltips for long values;
+  - dashboard stat cards that link to their list.
+- **Colours come from the hotel logo:**
+  - primary is the logo's copper `#D69C6C`, as the hand-set `AdminPanelProvider::COPPER` palette;
+  - gray is Stone (warm greys);
+  - the sidebar is espresso brown `#241B15`, with copper for the active item.
+  - No blue.
+  - The status colours stay the POS prototype's: success `#127A4B`, warning `#A65A08`, danger `#B3261C`, info `#5A3FB3`.
+  - Use Filament's colour names (`primary`, `success`…), never raw hex in screens.
+- **Buttons:**
+  - Bold text, and every button has an icon.
+  - Filled buttons get a soft top light, a shadow and a 1px lift on hover. White buttons get a copper icon. Row actions are bold links with their icon.
+  - Default icons come from `AdminPanelProvider::boot()`:
+    - Add (`CreateAction`): plus-circle;
+    - Edit: pencil-square;
+    - Save / Create / submit: check-circle;
+    - Cancel: x-circle.
+  - Any other action sets an icon that says what it does: for example bolt for Apply now, link for Pair, link-slash for Unpair, arrow-uturn-left for Undo.
+- Wording: short, plain labels, with the action as a verb ("Add a terminal", "Pair a device"). Nothing is deleted; rows are switched off.
 
 ## Key domain rules
 - **Inventory:** stock changes only through posted documents and the append-only `stock_movements` ledger; sales take stock on Send in a queued job, never blocking the POS (`docs/inventory-plan.md`).

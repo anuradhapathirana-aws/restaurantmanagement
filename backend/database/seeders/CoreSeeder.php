@@ -2,7 +2,6 @@
 
 namespace Database\Seeders;
 
-use App\Core\Enums\OrderType;
 use App\Core\Enums\OutletKind;
 use App\Core\Enums\PrinterConnection;
 use App\Core\Enums\PrinterPurpose;
@@ -14,6 +13,7 @@ use App\Core\Models\Outlet;
 use App\Core\Models\Printer;
 use App\Core\Models\Terminal;
 use App\Core\Numbering\DocumentType;
+use App\Core\Outlets\Actions\AddOrderTypes;
 use App\Core\Settings\Actions\UpdateSetting;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\File;
@@ -27,9 +27,6 @@ use Illuminate\Support\Facades\Storage;
  */
 class CoreSeeder extends Seeder
 {
-    /** Service charge 10% on Dine-in, Buffet and Room service (prototype SERVICE_RATE). */
-    private const SERVICE_CHARGED = [OrderType::DineIn, OrderType::Buffet, OrderType::RoomService];
-
     public function run(UpdateSetting $updateSetting): void
     {
         $rooms = Modules::enabled('Rooms');
@@ -40,13 +37,7 @@ class CoreSeeder extends Seeder
             'kind' => OutletKind::Restaurant,
         ]);
 
-        foreach (OrderType::cases() as $sort => $type) {
-            $outlet->orderTypes()->firstOrCreate(['order_type' => $type], [
-                'is_enabled' => $type !== OrderType::RoomService || $rooms,
-                'service_charge_rate' => in_array($type, self::SERVICE_CHARGED, true) ? '10.00' : '0.00',
-                'sort' => $sort,
-            ]);
-        }
+        app(AddOrderTypes::class)->handle($outlet);
 
         if ($onePrinter) {
             $counter = $this->printer($outlet, 'Counter printer', PrinterConnection::Windows, 'Counter printer', PrinterPurpose::Receipt);

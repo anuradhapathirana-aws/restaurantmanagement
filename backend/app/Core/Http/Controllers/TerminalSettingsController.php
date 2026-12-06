@@ -18,6 +18,7 @@ final class TerminalSettingsController
     {
         $terminal = CurrentTerminal::of($request);
         $settings = $repository->for($terminal);
+        $terminal->recordSettingsVersion($settings->version);
 
         if ($request->filled('since') && $request->integer('since') === $settings->version) {
             return response()->noContent(304);

@@ -131,4 +131,19 @@ describe('settings', function (): void {
         $values = $this->getJson('api/terminal/settings?since=0')->assertOk()->json('data.values');
         expect($values['orders.after_send'])->toBe('clear');
     });
+
+    it('records the settings version the terminal now holds', function (): void {
+        $terminal = Terminal::factory()->create();
+        app(UpdateSetting::class)->handle('orders.after_send', 'clear', SettingScope::Terminal, $terminal->id);
+        Sanctum::actingAs($terminal);
+
+        expect($terminal->settings_version)->toBeNull();
+
+        $this->getJson('api/terminal/config')->assertOk();
+        expect($terminal->refresh()->settings_version)->toBe(1);
+
+        app(UpdateSetting::class)->handle('orders.after_send', 'tables', SettingScope::Terminal, $terminal->id);
+        $this->getJson('api/terminal/settings?since=1')->assertOk();
+        expect($terminal->refresh()->settings_version)->toBe(2);
+    });
 });

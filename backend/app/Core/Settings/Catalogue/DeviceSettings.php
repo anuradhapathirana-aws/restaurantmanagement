@@ -29,7 +29,7 @@ final class DeviceSettings extends SettingGroup
             // 'keyboard' is reserved for the compact non-touch screen, added when it is designed.
             $this->define('input_mode', T::Enum, 'touch', self::t(), 'Screen', options: ['touch']),
             $this->define('onscreen_keyboard', T::Bool, true, self::t(), 'On-screen keyboard starts on'),
-            $this->define('theme', T::Enum, 'system', self::t(), 'Theme', options: ['system', 'light', 'dark']),
+            $this->define('theme', T::Enum, 'system', self::t(), 'Theme', options: ['system', 'light', 'dark'], optionLabels: ['system' => 'Follow the device']),
             $this->define('sounds', T::Bool, true, self::t(), 'Sounds'),
             $this->define('offline_direct_print', T::Bool, true, self::gt(), 'Print straight to the printers when the server is unreachable'),
             $this->define('offline_resume', T::Bool, true, self::g(), 'The last person signed in can carry on when the server is unreachable'),

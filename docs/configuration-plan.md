@@ -82,8 +82,12 @@ backend/app/Core/Settings/
   - The POS never reads settings on each tap.
 - **Filament:** a **POS settings** page.
   - One tab per group, with a scope switcher (Installation / Outlet ▾ / Terminal ▾).
-  - Each field shows where its value comes from ("Inherited from Installation: 2") and has **Reset to inherited**.
-  - Fields that a scope doesn't allow are hidden at that scope.
+  - Each field shows where its value comes from ("Set here", "Inherited from Outlet", "Default") and, when set at this level, has **Reset to inherited**.
+  - Fields that a scope doesn't allow are hidden at that scope. Fields the user may not change at that scope are shown disabled.
+  - **Save** writes only the fields that changed, all or nothing, so an unchanged inherited value is never copied down a level. With **Apply from** filled, the same changes become scheduled changes instead.
+  - Managers open the page at the Outlet level (they can't change installation values).
+  - Logos are uploads (`image` on the definition, stored on the public disk under `branding/`). Enum options show labels from the definition (`optionLabels`).
+  - Built in F0: `app/Core/Filament/Pages/PosSettings.php`; who may change what is `App\Core\Settings\SettingsAccess`.
 - **Money maths** on the server uses `brick/math` `BigDecimal` (already a Laravel dependency), with the rounding mode from settings. `lib/money.ts` uses `money.decimals` only to format.
 
 ### 3.1 Security
@@ -122,8 +126,8 @@ Scopes: **G** installation, **O** outlet, **T** terminal. The defaults are the p
 | `legal_name` | string | – | G | printed on receipts if set |
 | `address`, `phone`, `email` | string | **[from the client]** | G/O | receipts |
 | `tax_reg_no` | string | – | G | VAT registration no. on receipts |
-| `logo_emblem`, `logo_full` | file path | seeded assets | G/O | spec §0.5 |
 | `business_day_cutoff` | time | 04:00 | G | sales before this time count for the previous day (reports, Z) |
+| `logo_emblem`, `logo_full` | file path | seeded assets | G/O | spec §0.5. The installation's emblem is also the admin panel's logo (sidebar and sign-in page). Clearing a logo at a level stores an empty value there (JSON null), which does not inherit. |
 
 ### locale
 | Key | Type | Default | Scope |

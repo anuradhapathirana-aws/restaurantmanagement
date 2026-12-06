@@ -20,6 +20,8 @@ final readonly class SettingDefinition
     /**
      * @param  list<SettingScope>  $scopes  where a value may be stored
      * @param  list<string|int>|null  $options  allowed values (enum, or a fixed list of ints / money)
+     * @param  bool  $image  a String holding the path of an uploaded image on the public disk (admin shows an upload)
+     * @param  array<string|int, string>  $optionLabels  how the admin panel names each option; missing ones are derived from the value
      */
     public function __construct(
         public string $group,
@@ -35,7 +37,20 @@ final readonly class SettingDefinition
         public ?SettingType $itemType = null,
         public bool $nullable = false,
         public ?string $help = null,
+        public bool $image = false,
+        public array $optionLabels = [],
     ) {}
+
+    /** @return array<string|int, string> option value => label, for the admin panel */
+    public function optionsWithLabels(): array
+    {
+        $labels = [];
+        foreach ($this->options ?? [] as $option) {
+            $labels[$option] = $this->optionLabels[$option] ?? ucfirst(str_replace('_', ' ', (string) $option));
+        }
+
+        return $labels;
+    }
 
     public function fullKey(): string
     {
