@@ -24,7 +24,7 @@
 - Every domain rule gets a test: totals and rounding, room overlap, merge/split, station splitting, permissions, idempotency.
 - Module-gated behaviour gets a test with the module on **and** off (installation-profile §5).
 - Name tests by their result: `it('returns 428 when the Idempotency-Key header is missing')`.
-- Every feature updates its user manual chapters and screenshots; `UserManualTest` fails on a missing screenshot, broken link or bad front matter (`docs/user-manual.md`).
+- `UserManualTest` fails on a missing screenshot, broken link or bad front matter. Feature sessions keep it passing; the manual itself is updated at the end, when the user asks (`docs/user-manual.md` §5).
 - Before merging a feature: `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`, then the `qa-security-reviewer` agent and `/code-review`.
 
 ## 3. Static analysis
