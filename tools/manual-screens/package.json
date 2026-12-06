@@ -1,0 +1,12 @@
+{
+  "name": "pos-manual-screens",
+  "private": true,
+  "description": "Takes the user manual's screenshots (backend/resources/manual/screens.json) from the running admin panel.",
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.57.0"
+  }
+}

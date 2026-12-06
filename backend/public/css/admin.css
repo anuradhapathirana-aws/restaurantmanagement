@@ -725,3 +725,745 @@ body.fi-body {
 .fi-body > .fi-layout-sidebar-toggle-btn-ctn {
     padding: 0.75rem 1rem 0;
 }
+
+/* ---------- User manual (Help → User manual, resources/manual) ---------- */
+/* The manual's own page (resources/views/filament/pages/user-manual.blade.php): its
+   pos-manual-* classes are its own markup, not Filament's. */
+.pos-manual {
+    --pos-manual-ink: var(--gray-800);
+    --pos-manual-muted: var(--gray-500);
+    --pos-manual-soft: var(--primary-50);
+    display: grid;
+    grid-template-columns: 15.5rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: start;
+}
+
+.dark .pos-manual {
+    --pos-manual-ink: var(--gray-100);
+    --pos-manual-muted: var(--gray-400);
+    --pos-manual-soft: rgb(214 156 108 / 0.08);
+}
+
+@media (max-width: 1023px) {
+    .pos-manual {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Contents: a card that stays in view under the header bar. */
+.pos-manual-toc {
+    position: sticky;
+    top: calc(var(--topbar-height) + 1rem);
+    max-height: calc(100vh - var(--topbar-height) - 2rem);
+    overflow-y: auto;
+    padding: 0.5rem;
+    background: var(--pos-card);
+    border: 1px solid var(--pos-line);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+}
+
+.pos-manual-toc ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pos-manual-toc-part {
+    margin: 0.75rem 0.5rem 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-toc-home,
+.pos-manual-toc-link {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.375rem 0.5rem;
+    border-radius: 0.5rem;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    color: var(--pos-manual-ink);
+}
+
+.pos-manual-toc-home:hover,
+.pos-manual-toc-link:hover {
+    background: var(--gray-100);
+}
+
+.dark .pos-manual-toc-home:hover,
+.dark .pos-manual-toc-link:hover {
+    background: rgb(255 255 255 / 0.05);
+}
+
+.pos-manual-toc-home.is-active,
+.pos-manual-toc-link.is-active {
+    background: var(--pos-manual-soft);
+    color: var(--primary-700);
+    font-weight: 600;
+    box-shadow: inset 3px 0 0 var(--pos-brand);
+}
+
+.dark .pos-manual-toc-home.is-active,
+.dark .pos-manual-toc-link.is-active {
+    color: var(--primary-300);
+}
+
+.pos-manual-toc-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    color: var(--primary-500);
+}
+
+.pos-manual-toc-sections {
+    margin: 0.125rem 0 0.375rem 1.0625rem !important;
+    padding-left: 0.875rem !important;
+    border-left: 1px solid var(--pos-line);
+}
+
+.pos-manual-toc-sections a {
+    display: block;
+    padding: 0.1875rem 0.25rem;
+    font-size: 0.75rem;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-toc-sections a:hover {
+    color: var(--primary-600);
+}
+
+/* Shared: the copper icon tile and the small capitals above a title. */
+.pos-manual-card-icon,
+.pos-manual-hero-icon {
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 0.625rem;
+    color: #fff;
+    background: linear-gradient(160deg, var(--primary-400), var(--primary-600));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.25), 0 2px 6px rgb(120 72 36 / 0.25);
+}
+
+.pos-manual-card-icon .fi-icon,
+.pos-manual-card-icon svg {
+    width: 1.375rem;
+    height: 1.375rem;
+}
+
+.pos-manual-eyebrow {
+    margin: 0;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--primary-600);
+}
+
+.dark .pos-manual-eyebrow {
+    color: var(--primary-400);
+}
+
+/* Manual home: a welcome band in the sidebar's espresso brown, then chapter cards by part. */
+.pos-manual-hero {
+    display: flex;
+    gap: 1.25rem;
+    align-items: center;
+    padding: 1.5rem 1.75rem;
+    border-radius: 0.875rem;
+    color: var(--pos-sidebar-text);
+    background:
+        radial-gradient(circle at 100% 0, rgb(214 156 108 / 0.35), transparent 55%),
+        linear-gradient(135deg, #2e2219, var(--pos-sidebar));
+    box-shadow: 0 6px 18px rgb(36 27 21 / 0.18);
+}
+
+.pos-manual-hero .pos-manual-eyebrow {
+    color: var(--pos-brand);
+}
+
+.pos-manual-hero-icon {
+    width: 3.5rem;
+    height: 3.5rem;
+    border-radius: 0.875rem;
+}
+
+.pos-manual-hero-icon svg {
+    width: 2rem;
+    height: 2rem;
+}
+
+.pos-manual-hero-title {
+    margin: 0.125rem 0 0.25rem;
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: #fff;
+}
+
+.pos-manual-hero-text {
+    margin: 0;
+    max-width: 46rem;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--pos-sidebar-muted);
+}
+
+.pos-manual-part {
+    margin-top: 1.25rem;
+}
+
+.pos-manual-part-title {
+    margin: 0 0 0.625rem;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+    gap: 0.75rem;
+}
+
+.pos-manual-card {
+    display: flex;
+    gap: 0.875rem;
+    padding: 1rem;
+    background: var(--pos-card);
+    border: 1px solid var(--pos-line);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s;
+}
+
+.pos-manual-card:hover {
+    border-color: var(--primary-300);
+    box-shadow: 0 6px 16px rgb(120 72 36 / 0.12);
+    transform: translateY(-1px);
+}
+
+.pos-manual-card-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+}
+
+.pos-manual-card-title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--pos-manual-ink);
+}
+
+.pos-manual-card-text {
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-card-roles {
+    margin-top: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--primary-600);
+}
+
+/* A chapter: one white card with a header band. */
+.pos-manual-article {
+    background: var(--pos-card);
+    border: 1px solid var(--pos-line);
+    border-radius: 0.75rem;
+    box-shadow: 0 1px 2px rgb(15 23 42 / 0.04);
+    overflow: hidden;
+}
+
+.pos-manual-article-head {
+    display: flex;
+    gap: 1rem;
+    align-items: flex-start;
+    padding: 1.25rem 1.75rem 1rem;
+    border-top: 3px solid var(--pos-brand);
+    border-bottom: 1px solid var(--pos-line);
+    background: linear-gradient(90deg, var(--pos-manual-soft), transparent 70%);
+}
+
+.pos-manual-article-icon {
+    width: 3rem;
+    height: 3rem;
+}
+
+.pos-manual-article-title {
+    margin: 0.125rem 0 0.25rem;
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: var(--pos-manual-ink);
+}
+
+.pos-manual-article-summary {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-article-meta {
+    margin: 0.5rem 0 0;
+    display: flex;
+    gap: 0.375rem;
+}
+
+/* "On this page": the chapter's sections as chips. */
+.pos-manual-onpage {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.625rem 1.75rem;
+    border-bottom: 1px solid var(--pos-line);
+    font-size: 0.75rem;
+}
+
+.pos-manual-onpage > span {
+    margin-right: 0.25rem;
+    font-weight: 700;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-onpage a {
+    padding: 0.1875rem 0.625rem;
+    border: 1px solid var(--pos-line);
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--pos-manual-ink);
+}
+
+.pos-manual-onpage a:hover {
+    border-color: var(--primary-300);
+    color: var(--primary-700);
+    background: var(--pos-manual-soft);
+}
+
+/* The chapter text. */
+.pos-manual-prose {
+    max-width: 62rem;
+    padding: 1.25rem 1.75rem 1.75rem;
+    font-size: 0.875rem;
+    line-height: 1.65;
+    color: var(--pos-manual-ink);
+}
+
+.pos-manual-prose > :first-child {
+    margin-top: 0;
+}
+
+.pos-manual-prose :is(h2, h3) {
+    scroll-margin-top: calc(var(--topbar-height) + 1rem);
+    font-weight: 700;
+    color: var(--pos-manual-ink);
+}
+
+.pos-manual-prose h2 {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 2rem 0 0.75rem;
+    padding-bottom: 0.375rem;
+    border-bottom: 1px solid var(--pos-line);
+    font-size: 1.125rem;
+}
+
+.pos-manual-prose h2::before {
+    content: "";
+    width: 0.375rem;
+    height: 1.125rem;
+    border-radius: 2px;
+    background: var(--pos-brand);
+}
+
+.pos-manual-prose h3 {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 0.9375rem;
+}
+
+.pos-manual-prose p {
+    margin: 0.625rem 0;
+}
+
+.pos-manual-prose a {
+    font-weight: 600;
+    color: var(--primary-600);
+    text-decoration: underline;
+    text-decoration-color: var(--primary-300);
+    text-underline-offset: 2px;
+}
+
+.dark .pos-manual-prose a {
+    color: var(--primary-400);
+}
+
+.pos-manual-prose strong {
+    font-weight: 700;
+}
+
+.pos-manual-prose ul {
+    margin: 0.625rem 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+}
+
+.pos-manual-prose ul li::marker {
+    color: var(--pos-brand);
+}
+
+.pos-manual-prose li {
+    margin: 0.25rem 0;
+}
+
+/* Numbered steps: each number in a copper circle, joined by a line. */
+.pos-manual-prose ol {
+    margin: 0.875rem 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: pos-step;
+}
+
+.pos-manual-prose ol > li {
+    position: relative;
+    margin: 0;
+    padding: 0.125rem 0 0.75rem 2.5rem;
+    counter-increment: pos-step;
+}
+
+.pos-manual-prose ol > li::before {
+    content: counter(pos-step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    display: grid;
+    place-items: center;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #fff;
+    background: var(--primary-600);
+    box-shadow: 0 0 0 3px var(--pos-manual-soft);
+}
+
+.pos-manual-prose ol > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    left: calc(0.8125rem - 1px);
+    top: 1.875rem;
+    bottom: 0.125rem;
+    width: 2px;
+    background: var(--primary-200);
+}
+
+.dark .pos-manual-prose ol > li:not(:last-child)::after {
+    background: rgb(214 156 108 / 0.25);
+}
+
+.pos-manual-prose code {
+    padding: 0.0625rem 0.375rem;
+    border-radius: 0.25rem;
+    font-size: 0.8125rem;
+    background: var(--gray-100);
+}
+
+.dark .pos-manual-prose code {
+    background: rgb(255 255 255 / 0.08);
+}
+
+.pos-manual-prose kbd {
+    display: inline-block;
+    padding: 0 0.375rem;
+    border: 1px solid var(--gray-300);
+    border-bottom-width: 2px;
+    border-radius: 0.3125rem;
+    font-family: ui-monospace, monospace;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    background: var(--pos-card);
+}
+
+/* Tables: field-by-field explanations. */
+.pos-manual-prose table {
+    width: 100%;
+    margin: 0.875rem 0;
+    border-collapse: separate;
+    border-spacing: 0;
+    border: 1px solid var(--pos-line);
+    border-radius: 0.5rem;
+    overflow: hidden;
+    font-size: 0.8125rem;
+}
+
+.pos-manual-prose th {
+    padding: 0.5rem 0.75rem;
+    text-align: left;
+    font-weight: 700;
+    background: var(--gray-50);
+    border-bottom: 1px solid var(--pos-line);
+}
+
+.dark .pos-manual-prose th {
+    background: rgb(255 255 255 / 0.04);
+}
+
+.pos-manual-prose td {
+    padding: 0.5rem 0.75rem;
+    vertical-align: top;
+    border-bottom: 1px solid var(--pos-line);
+}
+
+.pos-manual-prose tr:last-child td {
+    border-bottom: 0;
+}
+
+.pos-manual-prose td:first-child {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* Screenshots: framed like a browser window, with a caption. Click to open full size. */
+.pos-manual-figure {
+    margin: 1rem 0 1.25rem;
+}
+
+.pos-manual-figure {
+    text-align: center;
+}
+
+/* Natural size up to the column width: a small pop-up shot is not blown up. */
+.pos-manual-figure a {
+    display: inline-block;
+    max-width: 100%;
+    text-align: left;
+    padding-top: 1.25rem;
+    border: 1px solid var(--gray-300);
+    border-radius: 0.625rem;
+    overflow: hidden;
+    background:
+        radial-gradient(circle at 0.75rem 0.625rem, #e8695f 0.25rem, transparent 0.27rem),
+        radial-gradient(circle at 1.5rem 0.625rem, #e9b44c 0.25rem, transparent 0.27rem),
+        radial-gradient(circle at 2.25rem 0.625rem, #5fb76a 0.25rem, transparent 0.27rem),
+        var(--gray-100);
+    box-shadow: 0 8px 24px rgb(36 27 21 / 0.12);
+    text-decoration: none;
+}
+
+.dark .pos-manual-figure a {
+    border-color: var(--gray-700);
+    background-color: var(--gray-800);
+}
+
+.pos-manual-figure img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    border-top: 1px solid var(--gray-300);
+}
+
+.pos-manual-figure figcaption {
+    margin-top: 0.5rem;
+    text-align: center;
+    font-size: 0.75rem;
+    font-style: italic;
+    color: var(--pos-manual-muted);
+}
+
+/* [[1]] in the text: the same copper number that is drawn on the screenshot. */
+.pos-manual-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 1.25rem;
+    height: 1.25rem;
+    margin: 0 0.125rem;
+    border-radius: 999px;
+    vertical-align: 0.0625rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    font-style: normal;
+    line-height: 1;
+    color: #fff;
+    background: #c2410c;
+    box-shadow: 0 0 0 2px #fff, 0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+/* Callouts: > [!NOTE] / [!TIP] / [!IMPORTANT] / [!WARNING]. */
+.pos-manual-callout {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    border: 1px solid;
+    border-left-width: 4px;
+    border-radius: 0.5rem;
+}
+
+.pos-manual-callout p {
+    margin: 0.25rem 0;
+}
+
+.pos-manual-callout-title {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.pos-manual-callout-title::before {
+    display: grid;
+    place-items: center;
+    width: 1.125rem;
+    height: 1.125rem;
+    border-radius: 999px;
+    font-size: 0.6875rem;
+    color: #fff;
+    background: var(--pos-callout);
+}
+
+.pos-manual-callout-note {
+    border-color: rgb(90 63 179 / 0.3);
+    background: rgb(90 63 179 / 0.06);
+}
+
+.pos-manual-callout-note .pos-manual-callout-title {
+    --pos-callout: var(--info-600);
+    color: var(--info-600);
+}
+
+.pos-manual-callout-tip {
+    border-color: rgb(18 122 75 / 0.3);
+    background: rgb(18 122 75 / 0.06);
+}
+
+.pos-manual-callout-tip .pos-manual-callout-title {
+    --pos-callout: var(--success-600);
+    color: var(--success-600);
+}
+
+.pos-manual-callout-important {
+    border-color: rgb(166 90 8 / 0.3);
+    background: rgb(166 90 8 / 0.07);
+}
+
+.pos-manual-callout-important .pos-manual-callout-title {
+    --pos-callout: var(--warning-600);
+    color: var(--warning-600);
+}
+
+.pos-manual-callout-warning {
+    border-color: rgb(179 38 28 / 0.3);
+    background: rgb(179 38 28 / 0.06);
+}
+
+.pos-manual-callout-warning .pos-manual-callout-title {
+    --pos-callout: var(--danger-600);
+    color: var(--danger-600);
+}
+
+.dark .pos-manual-callout-title {
+    filter: brightness(1.5);
+}
+
+/* Previous / next chapter. */
+.pos-manual-pager {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.pos-manual-pager-link {
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.75rem 1rem;
+    background: var(--pos-card);
+    border: 1px solid var(--pos-line);
+    border-radius: 0.75rem;
+}
+
+.pos-manual-pager-link.is-next {
+    grid-column: 2;
+    align-items: flex-end;
+    text-align: right;
+}
+
+.pos-manual-pager-link:hover {
+    border-color: var(--primary-300);
+    background: var(--pos-manual-soft);
+}
+
+.pos-manual-pager-label {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--pos-manual-muted);
+}
+
+.pos-manual-pager-label svg {
+    width: 0.875rem;
+    height: 0.875rem;
+}
+
+.pos-manual-pager-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--primary-600);
+}
+
+/* Print: the chapter only, without the sidebar, header buttons, contents and pager. */
+@media print {
+    .fi-main-sidebar,
+    .fi-header-actions-ctn,
+    .fi-breadcrumbs,
+    .pos-manual-toc,
+    .pos-manual-onpage,
+    .pos-manual-pager {
+        display: none !important;
+    }
+
+    .fi-header {
+        position: static;
+        box-shadow: none;
+    }
+
+    .pos-manual {
+        display: block;
+    }
+
+    .pos-manual-article {
+        border: 0;
+        box-shadow: none;
+    }
+
+    .pos-manual-figure {
+        break-inside: avoid;
+    }
+
+    .pos-manual-figure a {
+        box-shadow: none;
+    }
+}
+
+.pos-manual-callout-note .pos-manual-callout-title::before { content: "i"; }
+.pos-manual-callout-tip .pos-manual-callout-title::before { content: "✓"; }
+.pos-manual-callout-important .pos-manual-callout-title::before,
+.pos-manual-callout-warning .pos-manual-callout-title::before { content: "!"; }

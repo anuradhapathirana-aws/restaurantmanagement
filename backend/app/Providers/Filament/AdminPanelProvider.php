@@ -106,6 +106,8 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Settings'),
                 NavigationGroup::make('System'),
+                // The user manual (resources/manual) sits last, for every panel user.
+                NavigationGroup::make('Help'),
             ])
             ->discoverResources(in: app_path('Core/Filament/Resources'), for: 'App\Core\Filament\Resources')
             ->discoverPages(in: app_path('Core/Filament/Pages'), for: 'App\Core\Filament\Pages')
