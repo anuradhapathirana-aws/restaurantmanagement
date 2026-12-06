@@ -9,7 +9,7 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $this->call(RolesAndPermissionsSeeder::class);
+        $this->call([RolesAndPermissionsSeeder::class, CoreSeeder::class]);
 
         // Local development admin only. Real client installs create their
         // admin through the installer with a strong password.

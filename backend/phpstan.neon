@@ -9,3 +9,9 @@ parameters:
         - database/
         - routes/
     tmpDir: storage/framework/cache/phpstan
+    # Larastan reads model columns from migrations; core and module migrations live under app/.
+    databaseMigrationsPath:
+        - database/migrations
+        - app/Core/Database/Migrations
+    # Models declare casts in a casts() method (Laravel 11+); read them from there.
+    parseModelCastsMethod: true

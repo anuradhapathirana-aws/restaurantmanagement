@@ -2,6 +2,7 @@
 
 namespace App\Core\Providers;
 
+use App\Core\Licensing\Modules;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -13,9 +14,9 @@ use Illuminate\Support\ServiceProvider;
  *   - Database/Migrations/        loaded automatically
  *   - Routes/api.php              mounted under /api with the "api" middleware
  *
- * Optional modules listed in config/pos.php "modules" are skipped when disabled,
- * except for their migrations: every module's tables always exist, so an edition
- * upgrade (switching a module on) never needs database work.
+ * Optional modules listed in config/pos.php "modules" are skipped unless their flag is
+ * on AND the licence includes them (Modules::enabled), except for their migrations:
+ * every module's tables always exist, so an edition upgrade never needs database work.
  */
 class ModuleServiceProvider extends ServiceProvider
 {
@@ -61,12 +62,12 @@ class ModuleServiceProvider extends ServiceProvider
      */
     protected function discoverEnabledModules(): array
     {
-        $toggles = config('pos.modules', []);
+        $modules = $this->app->make(Modules::class);
 
         // Not listed in config = core module, always on.
         return array_values(array_filter(
             $this->discoverModules(),
-            fn (string $module): bool => ! array_key_exists($module, $toggles) || (bool) $toggles[$module],
+            fn (string $module): bool => $modules->isEnabled($module),
         ));
     }
 

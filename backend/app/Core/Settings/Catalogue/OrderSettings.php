@@ -1,0 +1,38 @@
+<?php
+
+namespace App\Core\Settings\Catalogue;
+
+use App\Core\Settings\SettingGroup;
+use App\Core\Settings\SettingType as T;
+
+/** What the cart does after Send, Print bill and payment (spec §2.8). */
+final class OrderSettings extends SettingGroup
+{
+    public function name(): string
+    {
+        return 'orders';
+    }
+
+    public function label(): string
+    {
+        return 'Orders';
+    }
+
+    public function managerEditable(): bool
+    {
+        return true;
+    }
+
+    protected function settings(): array
+    {
+        $after = ['stay', 'clear', 'tables'];
+
+        return [
+            $this->define('default_guests', T::Int, 2, self::go(), 'Guests on a new table', min: 1, max: 30, help: 'Capped at the table\'s seats.'),
+            $this->define('undo_seconds', T::Int, 6, self::go(), 'Undo time (seconds)', min: 0, max: 30),
+            $this->define('after_send', T::Enum, 'stay', self::got(), 'After Send', options: $after),
+            $this->define('after_bill', T::Enum, 'stay', self::got(), 'After Print bill', options: $after),
+            $this->define('after_payment', T::Enum, 'clear', self::got(), 'After payment', options: ['clear', 'tables']),
+        ];
+    }
+}

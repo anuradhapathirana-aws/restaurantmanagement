@@ -99,7 +99,8 @@ php artisan serve                 # API + admin at http://localhost:8000 (/admin
 php artisan reverb:start          # WebSockets on :8080
 php artisan queue:work            # print jobs etc.
 php artisan migrate:fresh --seed  # rebuild DB; local admin: admin@pos.local / password (PIN 1234)
-php artisan test                  # run tests (Pest, incl. tests/Arch)
+php artisan pos:terminal:token POS-01  # device token for a terminal (until the pairing screen exists)
+php artisan test                  # run tests (Pest, incl. tests/Arch) on the separate restaurant_pos_testing DB
 vendor/bin/pint                   # code style
 vendor/bin/phpstan analyse        # static analysis (Larastan)
 composer audit                    # known vulnerabilities in PHP packages
@@ -142,7 +143,7 @@ composer audit                    # known vulnerabilities in PHP packages
   - configuration: `docs/configuration-plan.md` (every setting, its default and level, rounding rules)
   - installation profile: `docs/installation-profile.md` (editions, module flags, licence, installer; IT company only)
   - inventory: `docs/inventory-plan.md` (stock, recipes, purchasing; F14–F17)
-  - testing: `docs/testing-plan.md` (create it when the first tests are planned)
+  - testing: `docs/testing-plan.md` (test kinds, the separate test database, coverage per feature)
   - UI and rules: `docs/prototype-spec.md`
   - this `CLAUDE.md`, if a convention or command changes
   - any other document the change affects

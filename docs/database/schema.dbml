@@ -81,6 +81,9 @@ Table terminals {
   menu_version bigint [note: 'catalog version the terminal last reported; Admin → Terminals shows "Up to date" or "Behind"']
   settings_version bigint
   refresh_requested_at timestamp [note: 'set by Admin → Terminals → Refresh; the terminal reloads and clears it']
+  pairing_code_hash char(64) [note: 'HMAC-SHA256 of the one-time 6-digit pairing code (Admin → Terminals → Pair a device); null when none is pending']
+  pairing_code_expires_at timestamp [note: '10 minutes after the code is made']
+  paired_at timestamp
   is_active boolean [default: true]
   Note: 'timestamps, soft. The Sanctum device token belongs to this model (tokenable).'
 }
@@ -89,7 +92,7 @@ Table document_sequences {
   id ulid [pk]
   doc_type varchar(30) [not null, note: 'order|kitchen_ticket|receipt|advance|reservation|room_booking|z_report|purchase_order|goods_receipt|stock_transfer|stock_adjustment|stock_count|production']
   scope_type varchar(30) [not null, note: 'global|outlet|terminal|station']
-  scope_id ulid [note: 'NULL when scope_type = global']
+  scope_id char(26) [not null, default: '', note: "empty string when scope_type = global (not NULL: MySQL unique indexes treat NULLs as different, which would allow two global sequences)"]
   prefix varchar(10) [not null, note: 'A-, KOT-, BOT-, B01-, ADV-, RS-, BK-, Z-, PO-, GRN-, TRF-, ADJ-, CNT-, PRD-']
   padding tinyint [not null, default: 4]
   next_number bigint [not null, default: 1]
@@ -690,8 +693,9 @@ Table printers {
   id ulid [pk]
   outlet_id ulid [not null, ref: > outlets.id]
   name varchar(60) [not null, note: 'Kitchen printer']
-  host varchar(100) [not null, note: '192.168.1.51']
-  port smallint [not null, default: 9100]
+  connection varchar(10) [not null, default: 'network', note: 'PrinterConnection: network (ESC/POS over TCP) | windows (a printer installed on the Windows PC, e.g. the POS Lite USB counter printer)']
+  host varchar(100) [not null, note: 'network: IP or host name (192.168.1.51); windows: the Windows printer name']
+  port smallint [note: '9100 for network; null for windows']
   paper_mm tinyint [not null, default: 80]
   purpose varchar(10) [not null, note: 'ticket|receipt|report']
   is_active boolean [default: true]

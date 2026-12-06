@@ -1,0 +1,134 @@
+<?php
+
+use App\Core\Enums\OrderType;
+use App\Core\Enums\SettingScope;
+use App\Core\Licensing\Modules;
+use App\Core\Models\Terminal;
+use App\Core\Settings\Actions\UpdateSetting;
+use App\Core\Terminals\Actions\GeneratePairingCode;
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+
+function withOrderTypes(Terminal $terminal): Terminal
+{
+    foreach (OrderType::cases() as $sort => $type) {
+        $terminal->outlet->orderTypes()->create([
+            'order_type' => $type,
+            'service_charge_rate' => in_array($type, [OrderType::DineIn, OrderType::Buffet, OrderType::RoomService], true) ? '10.00' : '0.00',
+            'sort' => $sort,
+        ]);
+    }
+
+    return $terminal;
+}
+
+describe('pairing', function (): void {
+    it('gives the device a token once for a valid code', function (): void {
+        $terminal = Terminal::factory()->create();
+        $code = app(GeneratePairingCode::class)->handle($terminal);
+
+        $response = $this->postJson('api/terminal/pair', ['code' => $code, 'device_name' => 'Counter PC'])
+            ->assertCreated()
+            ->assertJsonPath('data.terminal.code', $terminal->code);
+
+        $this->withToken($response->json('data.token'))->getJson('api/terminal/config')->assertOk();
+
+        $this->postJson('api/terminal/pair', ['code' => $code, 'device_name' => 'Counter PC'])->assertUnprocessable();
+    });
+
+    it('rejects an expired code', function (): void {
+        $code = app(GeneratePairingCode::class)->handle(Terminal::factory()->create());
+
+        $this->travel(11)->minutes();
+
+        $this->postJson('api/terminal/pair', ['code' => $code, 'device_name' => 'Counter PC'])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('code');
+    });
+
+    it('stops the old device working when the terminal is paired again', function (): void {
+        $terminal = Terminal::factory()->create();
+        $old = $this->postJson('api/terminal/pair', ['code' => app(GeneratePairingCode::class)->handle($terminal), 'device_name' => 'Old PC'])->json('data.token');
+        $this->postJson('api/terminal/pair', ['code' => app(GeneratePairingCode::class)->handle($terminal), 'device_name' => 'New PC'])->assertCreated();
+
+        $this->app['auth']->forgetGuards();
+        $this->withToken($old)->getJson('api/terminal/config')->assertUnauthorized();
+    });
+
+    it('never stores the code itself', function (): void {
+        $terminal = Terminal::factory()->create();
+        $code = app(GeneratePairingCode::class)->handle($terminal);
+
+        expect($terminal->fresh()->pairing_code_hash)->not->toContain($code)->toHaveLength(64);
+    });
+
+    it('returns 429 after 5 tries a minute', function (): void {
+        foreach (range(1, 5) as $try) {
+            $this->postJson('api/terminal/pair', ['code' => '000000', 'device_name' => 'PC'])->assertUnprocessable();
+        }
+
+        $this->postJson('api/terminal/pair', ['code' => '000000', 'device_name' => 'PC'])->assertTooManyRequests();
+    });
+});
+
+describe('config', function (): void {
+    it('returns 401 without a device token', function (): void {
+        $this->getJson('api/terminal/config')->assertUnauthorized();
+    });
+
+    it('returns 401 for a terminal that was switched off', function (): void {
+        Sanctum::actingAs(Terminal::factory()->inactive()->create());
+
+        $this->getJson('api/terminal/config')->assertUnauthorized();
+    });
+
+    it('returns 401 for a staff user token, which is not a terminal', function (): void {
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->getJson('api/terminal/config')->assertUnauthorized();
+    });
+
+    it('returns the terminal, its outlet\'s order types, modules and settings', function (): void {
+        $terminal = withOrderTypes(Terminal::factory()->create(['code' => 'POS-01', 'bill_prefix' => 'B01', 'ticket_prefix' => 'P1']));
+        Sanctum::actingAs($terminal);
+
+        $this->getJson('api/terminal/config')
+            ->assertOk()
+            ->assertJsonPath('data.terminal.code', 'POS-01')
+            ->assertJsonPath('data.terminal.ticket_prefix', 'P1')
+            ->assertJsonPath('data.outlet.order_types.0.type', 'dine_in')
+            ->assertJsonPath('data.outlet.order_types.0.service_charge_rate', '10.00')
+            ->assertJsonPath('data.outlet.order_types.2.service_charge_rate', '0.00')
+            ->assertJsonPath('data.installation.modules.tables', true)
+            ->assertJsonPath('data.settings.values', fn (array $values): bool => $values['orders.after_payment'] === 'clear'
+                && ! array_key_exists('security.pin_max_attempts', $values));
+
+        expect($terminal->fresh()->last_seen_at)->not->toBeNull();
+    });
+
+    it('hides the Room service tab when the Rooms module is off', function (): void {
+        config(['pos.modules.Rooms' => false]);
+        app()->forgetInstance(Modules::class);
+        Sanctum::actingAs(withOrderTypes(Terminal::factory()->create()));
+
+        $types = $this->getJson('api/terminal/config')->assertOk()->json('data.outlet.order_types.*.type');
+
+        expect($types)->not->toContain('room_service')->toHaveCount(7);
+        $this->getJson('api/terminal/config')->assertJsonPath('data.installation.modules.rooms', false);
+    });
+});
+
+describe('settings', function (): void {
+    it('returns 304 when the terminal already has the current version', function (): void {
+        $terminal = Terminal::factory()->create();
+        app(UpdateSetting::class)->handle('orders.after_send', 'clear', SettingScope::Terminal, $terminal->id);
+        Sanctum::actingAs($terminal);
+
+        $version = $this->getJson('api/terminal/settings')->assertOk()->json('data.version');
+
+        expect($version)->toBe(1);
+        $this->getJson("api/terminal/settings?since={$version}")->assertStatus(304);
+        $values = $this->getJson('api/terminal/settings?since=0')->assertOk()->json('data.values');
+        expect($values['orders.after_send'])->toBe('clear');
+    });
+});

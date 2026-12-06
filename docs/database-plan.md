@@ -99,6 +99,7 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - **`settings`**: key/value JSON by `group` + `key`, at three levels (`scope` = global / outlet / terminal, `scope_ref` = '' or the ULID). The terminal value wins over the outlet's, which wins over the global one, which wins over the default in code. Only changed values are stored. Every setting, with its default, is listed in [`configuration-plan.md`](configuration-plan.md) §4.
 - **`outlet_order_types`**: which order-type tabs an outlet shows, and the **service charge rate** for each (10% for dine-in, buffet and room service in the seed).
 - **`terminals`**: POS-01, the front desk (FD-01, kind `desk`), waiter tablets and KDS screens. Owns the Sanctum device token and the `bill_prefix`.
+  - **Pairing** (F0): Admin → Terminals → **Pair a device** makes a one-time 6-digit code (10 minutes, stored only as an HMAC). The device sends it once to `POST /api/terminal/pair` and gets its token; pairing again revokes the old token. The device's "Connect this terminal" screen is designed in the prototype first.
   - The front desk has **its own cash drawer, shift and cash-up**. Reception's room advances (and, later, check-out payments) go to the front desk shift, never the restaurant till.
 - **`document_sequences`**: every human-readable number (A-0119, KOT-0038, B01-001087, ADV-000231, RS-0012, BK-0230, Z-0042).
 - **`idempotency_keys`**, **`sync_outbox`**: see §3 and architecture-plan §3.3.
@@ -149,7 +150,8 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 ### 5.7 Kitchen and printing (F5)
 - `kitchen_tickets`: one ticket per station per Send. A void prints a `kind = void` ticket. The status flow is new → preparing → ready → served (a void ticket goes new → acknowledged).
 - `kitchen_ticket_lines` links a ticket to order lines, with a copied text.
-- `printers` (TCP 9100) are referenced by `stations.printer_id` and `terminals.receipt_printer_id`.
+- `printers` are referenced by `stations.printer_id` and `terminals.receipt_printer_id`.
+- `printers.connection`: `network` (ESC/POS over TCP 9100) or `windows` (a printer installed on the Windows PC, for the POS Lite USB counter printer; `host` holds the Windows printer name).
 - `print_jobs` (morph to whatever is printed) gives the retry, failure alert and "COPY" history.
 - `kitchen_tickets.printed_offline_at`: the Tauri POS printed this ticket itself while the hotel server was unreachable. When it uploads, the server creates no print job for it (architecture-plan §3.3a).
 
