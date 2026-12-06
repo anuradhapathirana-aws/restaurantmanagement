@@ -219,6 +219,19 @@ Rules:
 - `combine_station_tickets`: when kitchen and bar print on the **same printer** (POS Lite), print **one** slip with KITCHEN and BAR sections instead of one slip per station. Ticket numbers stay per station (KOT-0046, BOT-0016).
 - Which printer each station uses is not a setting. It's the `stations.printer_id` row, which the installer seeds and the admin can change.
 
+### inventory (module Inventory)
+Not in the prototype; these defaults are proposed in [`inventory-plan.md`](inventory-plan.md) and confirmed with the client in F14.
+
+| Key | Type | Default | Scope | Notes |
+|---|---|---|---|---|
+| `allow_negative_stock` | bool | true | G | A sale is never blocked by stock. Off only blocks posting documents that would go below zero. |
+| `auto_sold_out` | bool | false | G/O | Mark a retail item sold out when its stock location reaches 0 (§6 of the inventory plan). |
+| `costing_method` | enum | `wac` | G | `wac` only (decided Dec 2026); `fifo` would need batches. |
+| `purchase_tax_in_cost` | bool | false | G | Whether purchase VAT is part of stock cost. |
+| `target_food_cost_percent` | rate | 35.00 | G/O | The recipe screen shows food cost above this in red. |
+| `adjustment_approval_threshold` | money | 10,000 | G | An adjustment (waste, correction…) worth more needs a manager PIN. |
+| `count_approval_threshold` | money | 10,000 | G | A stock count whose total variance is worth more needs a manager PIN. |
+
 ### receipts
 | Key | Type | Default | Scope |
 |---|---|---|---|

@@ -2,7 +2,7 @@
 
 **Status:** draft for review, Dec 2026.
 **Column-level schema:** [`docs/database/schema.dbml`](database/schema.dbml). It has every column, type, index and note. Paste it into dbdiagram.io or drawdb.app for an interactive diagram.
-**Related:** [`configuration-plan.md`](configuration-plan.md) (settings, rounding, device modes), [`architecture-plan.md`](architecture-plan.md) §3, [`prototype-spec.md`](prototype-spec.md) F0–F13, `CLAUDE.md` (backend conventions).
+**Related:** [`configuration-plan.md`](configuration-plan.md) (settings, rounding, device modes), [`architecture-plan.md`](architecture-plan.md) §3, [`prototype-spec.md`](prototype-spec.md) F0–F13, [`inventory-plan.md`](inventory-plan.md) (F14–F17), `CLAUDE.md` (backend conventions).
 
 This file explains **why** the tables look the way they do, and gives the ERD. The DBML file is the exact column list. When a table changes, update both files in the same branch.
 
@@ -19,7 +19,7 @@ This file explains **why** the tables look the way they do, and gives the ERD. T
 | Stations | **Configurable** (`stations` table): kitchen and bar are seeded, and more can be added (pastry, grill…), each with its own ticket prefix and printer. |
 | Prices | **Price per order type and per outlet** (`menu_item_prices`, optional overrides). |
 | Tax | **Tax rate per item** (`tax_rates`). VAT 18% is the seeded default. |
-| Inventory | **Hooks only** (`menu_items.track_stock`, `stock_unit`). The recipe and stock tables come with the Inventory module. |
+| Inventory | **Planned in [`inventory-plan.md`](inventory-plan.md)** (F14–F17, Dec 2026): main store → kitchen / bar / pool bar with transfers, an append-only stock ledger, recipes, stock taken **on Send**, PO optional, department issues for hotel consumables. Hooks on core tables: `menu_items.track_stock`, `stations.stock_location_id`, `outlets.default_stock_location_id`, `order_lines.cost_total`, `reasons.stock_action`. |
 | Bought-in items | **Sell now, stock later.** `menu_items.kind = retail` (milk packet, bottled water, soft drinks), with an optional `cost_price` and an optional unique `barcode` for scanning. **One sellable unit per item** ("Water 500ml" and "Water 6-pack" are two items). Sold at the restaurant counter (no station, so no ticket), the bar (station Bar, so a BOT tells the barman to hand it out) and the room minibar (charged to the room). |
 | Configuration | **Key/value `settings` with 3 levels** (installation → outlet → terminal), declared in code. Full catalogue in [`configuration-plan.md`](configuration-plan.md). |
 | Rounding | Configurable money decimals and rounding mode, optional **cash rounding** (`orders.rounding_amount`, `payments.rounding_amount`), and tax rounded per bill (default) or per line. |
@@ -121,7 +121,7 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - **Bought-in (retail) items** are ordinary menu items with `kind = retail`. They use the same price, tax and price-per-order-type rules as food.
   - Where they go is set per outlet in `menu_item_outlet.station_id`: none for the counter, where the cashier hands the item over, or Bar when the bar keeps the fridge.
   - **Minibar:** used items found at check-out or room cleaning are entered as a Room service order and paid with **Charge to room**, so they land on the folio. No new table is needed. The quick minibar entry screen is not in the prototype yet (open question 6).
-  - `cost_price` is a simple reference cost for profit reports. Stock quantities, purchases and suppliers come with the Inventory module.
+  - `cost_price` is a simple reference cost for profit reports until Inventory is on. With Inventory, the real cost comes from stock (`order_lines.cost_total`).
 - `menu_item_outlet`: whether a dish is **sold at an outlet**, which **station** makes it there, whether it is sold out, and its **Popular** position. Popular is not a category.
 - `menu_item_prices`: optional overrides. Resolution order: (outlet + order type) → (order type) → (outlet) → `menu_items.base_price`.
 - `modifier_groups` → `modifiers`, linked to dishes by `menu_item_modifier_group`.
@@ -184,8 +184,16 @@ Never stored: PINs, card data, manager approvals.
 ### 5.11 Existing package tables (keep as they are)
 `users`, `sessions`, `password_reset_tokens`, `personal_access_tokens` (ULID morph), spatie `roles`, `permissions` and `model_has_*` (ULID morph key), `activity_log`, `jobs`, `job_batches`, `failed_jobs`, `cache`.
 
-### 5.12 Later modules (not built now)
-- **Inventory:** `stock_items`, `recipes` (menu_item → stock_item, qty), `stock_movements` (ulidMorphs source: order_line, purchase, adjustment).
+### 5.12 Inventory (optional module, F14–F17)
+The rules (deduction on Send, costing, counts, voids) are in [`inventory-plan.md`](inventory-plan.md). In short:
+- **Master data:** `units` (base g / ml / pcs), `stock_categories`, `stock_items` (kind ingredient / retail / prep / consumable / packaging, weighted `avg_cost`), `stock_item_units` (packs with barcodes), `stock_locations` (main store, kitchen, bar, pool bar, minibar), `stock_item_locations` (par and reorder levels), `departments`, `suppliers`, `supplier_items`.
+- **Recipes:** `recipes` (morph to a menu item, a modifier or a prep stock item; versioned) → `recipe_lines`. A retail menu item has a one-line recipe.
+- **Documents**, each `draft → posted` and numbered: `purchase_orders` (optional, never moves stock), `goods_receipts` (GRN), `stock_transfers`, `stock_adjustments` (opening, waste, staff meal, damage, correction, department issue), `stock_counts` (expected qty frozen at `snapshot_at`), `productions`. Each has its `_lines` table.
+- **Ledger:** `stock_movements` is append-only, signed quantities in base units, cost copied at the time, `source` morph to the document line or the order line. Unique `(source_type, source_id, stock_item_id, type)` makes deduction and posting idempotent.
+- **Balances:** `stock_levels` (item + location) is a cache of the ledger, updated in the same transaction. `stock_batches` is ready for expiry and FIFO.
+
+### 5.12a Later modules (not built now)
+- **Accounts payable:** supplier invoices and payments on top of `goods_receipts`.
 - **Loyalty:** `loyalty_accounts` (customer_id), `loyalty_transactions`.
 
 ---
@@ -218,6 +226,7 @@ Never stored: PINs, card data, manager approvals.
 | Pay | `orders` row | payments, receipt, close order, free tables, use advance |
 | Take a number | `document_sequences` row | increment (kept very short) |
 | Open shift | `terminals` row | check no open shift, insert |
+| Post a stock document / deduct a sale | the `stock_levels` rows involved, sorted by (item, location) | write movements, update levels and `stock_items.avg_cost`, mark posted. Deduction is a queued job after Send commits. |
 
 ---
 
@@ -360,6 +369,44 @@ erDiagram
     ROOM_BOOKINGS ||--o{ ADVANCES : "advance (morph)"
 ```
 
+### 7.7 Inventory
+
+```mermaid
+erDiagram
+    UNITS ||--o{ STOCK_ITEMS : "base unit"
+    STOCK_CATEGORIES ||--o{ STOCK_ITEMS : groups
+    STOCK_ITEMS ||--o{ STOCK_ITEM_UNITS : packs
+    STOCK_ITEMS ||--o{ STOCK_ITEM_LOCATIONS : "levels per location"
+    STOCK_LOCATIONS ||--o{ STOCK_ITEM_LOCATIONS : ""
+    OUTLETS |o--o{ STOCK_LOCATIONS : "outlet store"
+    STOCK_LOCATIONS |o--o{ STATIONS : "station takes from"
+    STOCK_LOCATIONS |o--o{ OUTLETS : "default for no-station lines"
+    STOCK_ITEMS ||--o{ STOCK_LEVELS : ""
+    STOCK_LOCATIONS ||--o{ STOCK_LEVELS : ""
+    STOCK_ITEMS ||--o{ STOCK_MOVEMENTS : ledger
+    STOCK_LOCATIONS ||--o{ STOCK_MOVEMENTS : ""
+    STOCK_BATCHES |o--o{ STOCK_MOVEMENTS : ""
+    DEPARTMENTS |o--o{ STOCK_MOVEMENTS : "department issue"
+    RECIPES ||--|{ RECIPE_LINES : uses
+    STOCK_ITEMS ||--o{ RECIPE_LINES : ""
+    MENU_ITEMS ||--o{ RECIPES : "recipe (morph)"
+    MODIFIERS ||--o{ RECIPES : "recipe (morph)"
+    ORDER_LINES ||--o{ STOCK_MOVEMENTS : "sale (source morph)"
+    SUPPLIERS ||--o{ SUPPLIER_ITEMS : sells
+    STOCK_ITEMS ||--o{ SUPPLIER_ITEMS : ""
+    SUPPLIERS ||--o{ PURCHASE_ORDERS : ""
+    PURCHASE_ORDERS ||--|{ PURCHASE_ORDER_LINES : ""
+    SUPPLIERS ||--o{ GOODS_RECEIPTS : delivers
+    PURCHASE_ORDERS |o--o{ GOODS_RECEIPTS : "optional"
+    GOODS_RECEIPTS ||--|{ GOODS_RECEIPT_LINES : ""
+    GOODS_RECEIPT_LINES ||--o{ STOCK_MOVEMENTS : "purchase (source)"
+    STOCK_TRANSFERS ||--|{ STOCK_TRANSFER_LINES : ""
+    STOCK_ADJUSTMENTS ||--|{ STOCK_ADJUSTMENT_LINES : ""
+    STOCK_COUNTS ||--|{ STOCK_COUNT_LINES : ""
+    PRODUCTIONS ||--|{ PRODUCTION_LINES : ""
+    RECIPES ||--o{ PRODUCTIONS : ""
+```
+
 ---
 
 ## 8. Build order (which feature creates which tables)
@@ -379,6 +426,9 @@ Each feature creates its own migrations in its module's `Database/Migrations/` f
 | F10 | Billing | `payment_methods`, `payments`, `receipts`, `bill_splits`, `bill_split_parts`, `bill_split_part_lines` |
 | F11 | Billing, Reports | `shift_cash_counts`, `cash_drawer_events`, `shift_reports` |
 | F12 | Rooms | `room_types`, `rooms`, `room_bookings`, `room_booking_rooms`, `room_folio_entries` |
+| F14 | Inventory | `units`, `stock_categories`, `stock_items`, `stock_item_units`, `stock_locations`, `stock_item_locations`, `stock_levels`, `stock_batches`, `stock_movements`, `departments`, `suppliers`, `goods_receipts`, `goods_receipt_lines`, `stock_transfers`, `stock_transfer_lines`, `stock_adjustments`, `stock_adjustment_lines`, `stock_counts`, `stock_count_lines`, `recipes`, `recipe_lines`; alter `outlets`, `stations`, `order_lines` |
+| F15 | Inventory | `productions`, `production_lines`; alter `reasons` (`stock_action`) |
+| F16 | Inventory | `supplier_items`, `purchase_orders`, `purchase_order_lines`; FK `goods_receipts.purchase_order_id`, `goods_receipt_lines.purchase_order_line_id` |
 | later | Aggregators | `aggregator_orders` |
 | later | Sync | `sync_inbox` (cloud node) |
 
@@ -396,3 +446,4 @@ Foreign keys that point to a table created **later** (for example `orders.room_b
 6. **Minibar entry**: is the Room service order screen enough for posting minibar items, or does housekeeping need its own quick screen (pick a room, tap the used items)? Either way it is designed in the prototype first.
 7. ~~Barcode scanning~~: done. The prototype and spec §2.3 now show scanning and the unknown-barcode message (Dec 2026).
 8. ~~Ticket numbers made offline~~: decided (Dec 2026). Offline tickets carry the terminal's code, `KOT-P1-0001` (`terminals.ticket_prefix`), from a per-terminal sequence in the terminal database, so `(station_id, number)` stays unique. Single-PC installs keep the normal sequence. Spec §13.
+9. **Inventory:** bar tots (25/50 ml, how part bottles are counted) are waiting for the client, [`inventory-plan.md`](inventory-plan.md) §12. Costing (WAC), void stock actions, storekeeper access and the minibar were decided on 6 Dec 2026.

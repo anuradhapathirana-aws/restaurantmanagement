@@ -32,6 +32,15 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 | F12 | Room booking (§12) | Rooms | `rooms` | F1 |
 | F13 | Open orders, hold, offline indicator (§13) | Orders, Sync | `orders` | F2 |
 
+**Inventory features (planned, not in the prototype yet).** F14–F16 are back-office screens in the admin panel and need no prototype screens. F17's touch screens must be added to the prototype and to this file, with the client's OK, before they are built. Plan: [`inventory-plan.md`](inventory-plan.md).
+
+| # | Feature | Backend module | `pos-app/src/features/` | Depends on |
+|---|---|---|---|---|
+| F14 | Stock basics + retail items (admin panel) | Inventory | – | F2, F5, F9 |
+| F15 | Recipes and food cost (admin panel) | Inventory | – | F14 |
+| F16 | Purchasing (admin panel) | Inventory | – | F14 |
+| F17 | Stock touch screens, batches (**prototype first**) | Inventory | `stock` | F14 |
+
 ---
 
 ## 0. Shared foundation

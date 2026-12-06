@@ -40,17 +40,18 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
   - `App\Core\Providers\ModuleServiceProvider` loads these automatically. Module routes are mounted under `/api`.
   - Optional modules (Tables, Rooms, Aggregators, Kds, Inventory, Loyalty, Sync) can be switched off in `config/pos.php` or `.env` (`POS_MODULE_*`). Any other module is core and always on.
   - A disabled module's routes and providers don't load, but **its migrations always run**, so switching it on later needs no database work. Gate code with the module flag and the licence, and never with a client name.
-  - Modules: Auth, Menu, Orders, Tables, Kitchen, Printing, Billing, Rooms, Aggregators, Reports, Sync.
+  - Modules: Auth, Menu, Orders, Tables, Kitchen, Printing, Billing, Rooms, Aggregators, Reports, Sync, Inventory (`docs/inventory-plan.md`).
 - **Domain models** extend `App\Core\Models\BaseModel`, which gives ULID keys, soft deletes and `$guarded = ['id']`. Migrations use `$table->ulid('id')->primary()`, `foreignUlid(...)`, `ulidMorphs(...)`, `timestamps()` and `softDeletes()`. **Never use auto-increment IDs or `morphs()` for domain data.**
   - `App\Models\User` also uses ULIDs (it stays in `app/Models` for Laravel auth).
 - **Business logic goes in single-purpose Action classes** (e.g. `FireOrderToKitchen`, `MergeTables`, `BookRoom`). Controllers stay thin. Validate with Form Requests and return API Resources.
 - **Money:** `decimal(12,2)` columns, never floats. Copy price and tax onto order lines at the time of sale.
 - **Concurrency:** check room availability and change table state inside `DB::transaction` with `lockForUpdate()`.
 - **Audit:** log voids, discounts, refunds, merges and price changes with activitylog. Manager PIN approval is needed for voids, discounts and refunds.
-- **Permissions** use the format `module.action`, e.g. `orders.void`, `rooms.book`. Roles are admin, manager, cashier, waiter, reception, kitchen and bar (`RolesAndPermissionsSeeder`). Each role sees only its own screens: reception gets Rooms and its own front desk cash drawer and cash-up, and cashiers and waiters get the POS screens (`docs/prototype-spec.md` §0.7). Only admin and manager can open `/admin` (`User::canAccessPanel`).
+- **Permissions** use the format `module.action`, e.g. `orders.void`, `rooms.book`. Roles are admin, manager, cashier, waiter, reception, kitchen and bar (`RolesAndPermissionsSeeder`), plus storekeeper when Inventory is built (F14). Each role sees only its own screens: reception gets Rooms and its own front desk cash drawer and cash-up, and cashiers and waiters get the POS screens (`docs/prototype-spec.md` §0.7). Only admin and manager can open `/admin` (`User::canAccessPanel`); with Inventory on, the storekeeper can too, but sees only the Inventory group.
 - Timezone comes from `APP_TIMEZONE` (default `Asia/Colombo`).
 
 ## Key domain rules
+- **Inventory:** stock changes only through posted documents and the append-only `stock_movements` ledger; sales take stock on Send in a queued job, never blocking the POS (`docs/inventory-plan.md`).
 - **Room availability:** an overlap exists when `start < requested_end AND end > requested_start` and status is not cancelled. Only free rooms can be booked.
 - **KOT/BOT:** when an order is fired, group new lines by the menu item's `station` (kitchen/bar) and create one ticket per station. Print it and/or push it to KDS through Reverb. Items added later create new tickets. Voids print a void ticket.
 - **Table merge:** move open orders into the target table's order, with an audit trail. **Table split:** move selected lines or quantities to a new order or table. Bill split is a separate feature.
@@ -138,6 +139,7 @@ composer audit                    # known vulnerabilities in PHP packages
   - database: `docs/database-plan.md` and `docs/database/schema.dbml` (tables, columns, relationships, ERD)
   - configuration: `docs/configuration-plan.md` (every setting, its default and level, rounding rules)
   - installation profile: `docs/installation-profile.md` (editions, module flags, licence, installer; IT company only)
+  - inventory: `docs/inventory-plan.md` (stock, recipes, purchasing; F14–F17)
   - testing: `docs/testing-plan.md` (create it when the first tests are planned)
   - UI and rules: `docs/prototype-spec.md`
   - this `CLAUDE.md`, if a convention or command changes

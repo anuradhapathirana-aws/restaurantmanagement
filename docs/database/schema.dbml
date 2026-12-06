@@ -32,6 +32,7 @@ Table outlets {
   address text
   phone varchar(30)
   receipt_footer varchar(255)
+  default_stock_location_id ulid [ref: > stock_locations.id, note: 'Inventory: stock for lines with no station (counter retail). Added by F14.']
   sort smallint [default: 0]
   is_active boolean [default: true]
   Note: 'timestamps, soft. One default outlet is seeded.'
@@ -86,10 +87,10 @@ Table terminals {
 
 Table document_sequences {
   id ulid [pk]
-  doc_type varchar(30) [not null, note: 'order|kitchen_ticket|receipt|advance|reservation|room_booking|z_report']
+  doc_type varchar(30) [not null, note: 'order|kitchen_ticket|receipt|advance|reservation|room_booking|z_report|purchase_order|goods_receipt|stock_transfer|stock_adjustment|stock_count|production']
   scope_type varchar(30) [not null, note: 'global|outlet|terminal|station']
   scope_id ulid [note: 'NULL when scope_type = global']
-  prefix varchar(10) [not null, note: 'A-, KOT-, BOT-, B01-, ADV-, RS-, BK-, Z-']
+  prefix varchar(10) [not null, note: 'A-, KOT-, BOT-, B01-, ADV-, RS-, BK-, Z-, PO-, GRN-, TRF-, ADJ-, CNT-, PRD-']
   padding tinyint [not null, default: 4]
   next_number bigint [not null, default: 1]
   Indexes {
@@ -311,6 +312,7 @@ Table stations {
   ticket_title varchar(60) [not null, note: 'KITCHEN ORDER TICKET']
   printer_id ulid [ref: > printers.id]
   has_display boolean [default: true, note: 'shows on KDS']
+  stock_location_id ulid [ref: > stock_locations.id, note: 'Inventory: where this station's sales take stock from. Added by F14.']
   sort smallint [default: 0]
   is_active boolean [default: true]
   Indexes {
@@ -347,8 +349,7 @@ Table menu_items {
   cost_price money [note: 'optional purchase cost, for profit reports; real stock costing comes with Inventory']
   tax_rate_id ulid [not null, ref: > tax_rates.id]
   image_path varchar(255)
-  track_stock boolean [default: false, note: 'Inventory hook (module off for now)']
-  stock_unit varchar(10) [note: 'Inventory hook']
+  track_stock boolean [default: false, note: 'Inventory: sales of this item take stock through its recipe (inventory-plan.md §4, §6). The unit comes from the recipe.']
   is_active boolean [default: true]
   Note: 'timestamps, soft'
 }
@@ -600,6 +601,7 @@ Table order_lines {
   discount_percent rate [not null, default: 0]
   discount_amount money [not null, default: 0]
   line_total money [not null, note: '(unit_price + modifiers_total) x qty - discount_amount']
+  cost_total money [note: 'Inventory: stock cost of this line, set by DeductStockForOrderLines. NULL = not tracked. Added by F14.']
   tax_rate_id ulid [not null, ref: > tax_rates.id]
   tax_rate rate [not null, note: 'snapshot']
   note varchar(255)
@@ -735,8 +737,9 @@ Table payment_methods {
 
 Table reasons {
   id ulid [pk]
-  context varchar(20) [not null, note: 'discount|void_line|void_order|refund|close_shift|reservation_cancel']
+  context varchar(20) [not null, note: 'discount|void_line|void_order|refund|close_shift|reservation_cancel|stock_waste|stock_adjust|department_issue|stock_variance']
   label varchar(60) [not null]
+  stock_action varchar(10) [note: 'Inventory, void contexts only: return|waste. What happens to the stock of a sent, non-retail line (inventory-plan.md §6). Added by F15.']
   sort smallint [default: 0]
   is_active boolean [default: true]
   Indexes {
@@ -747,7 +750,7 @@ Table reasons {
 
 Table approvals {
   id ulid [pk]
-  action varchar(20) [not null, note: 'void_line|void_order|discount|refund|close_shift']
+  action varchar(20) [not null, note: 'void_line|void_order|discount|refund|close_shift|stock_count|stock_adjust']
   approvable_type varchar(60) [not null, note: 'ulidMorphs']
   approvable_id ulid [not null]
   reason_id ulid [ref: > reasons.id]
@@ -977,4 +980,431 @@ Table aggregator_orders {
     order_id
   }
   Note: 'timestamps'
+}
+
+// ===================================================================
+// INVENTORY (optional module, POS_MODULE_INVENTORY). Rules: docs/inventory-plan.md
+//   qty      = DECIMAL(14,3), always in the stock item's base unit unless the column says otherwise
+//   unitcost = DECIMAL(14,4) cost per base unit
+// ===================================================================
+
+Table units {
+  id ulid [pk]
+  code varchar(10) [unique, not null, note: 'g, kg, ml, l, pcs, tot']
+  name varchar(30) [not null]
+  dimension varchar(10) [not null, note: 'UnitDimension: mass|volume|count']
+  factor_to_base decimal(14,6) [not null, note: 'kg = 1000 (base g), l = 1000 (base ml), pcs = 1']
+  is_base boolean [default: false, note: 'g, ml, pcs']
+  Note: 'timestamps. Seeded; admin may add (e.g. tot = 25 ml).'
+}
+
+Table stock_categories {
+  id ulid [pk]
+  parent_id ulid [ref: > stock_categories.id]
+  name varchar(60) [not null]
+  sort smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft. Vegetables, Meat, Dry goods, Beverages, Spirits, Cleaning, Amenities, Packaging'
+}
+
+Table stock_items {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id]
+  code varchar(20) [unique, not null]
+  name varchar(120) [not null]
+  stock_category_id ulid [not null, ref: > stock_categories.id]
+  kind varchar(15) [not null, note: 'StockItemKind: ingredient|retail|prep|consumable|packaging']
+  base_unit_id ulid [not null, ref: > units.id, note: 'must be is_base']
+  barcode varchar(32) [unique, note: 'single-unit barcode; pack barcodes are on stock_item_units']
+  track_batches boolean [default: false, note: 'batches/expiry (inventory-plan §12 Q2)']
+  shelf_life_days smallint
+  avg_cost decimal(14,4) [not null, default: 0, note: 'weighted average, per base unit, across locations']
+  last_cost decimal(14,4) [not null, default: 0]
+  purchase_tax_rate_id ulid [ref: > tax_rates.id]
+  is_active boolean [default: true]
+  Indexes {
+    stock_category_id
+    kind
+  }
+  Note: 'timestamps, soft'
+}
+
+Table stock_item_units {
+  id ulid [pk]
+  stock_item_id ulid [not null, ref: > stock_items.id, note: 'cascade']
+  label varchar(40) [not null, note: 'Case 12, Bottle 750ml, Sack 25kg']
+  factor_to_base decimal(14,3) [not null, note: 'base units in one pack']
+  barcode varchar(32) [unique]
+  is_purchase_default boolean [default: false]
+  is_count_default boolean [default: false]
+  Indexes {
+    stock_item_id
+  }
+  Note: 'timestamps. Packs to buy, count and scan in.'
+}
+
+Table stock_locations {
+  id ulid [pk]
+  code varchar(20) [unique, not null, note: 'MAIN-STORE, KITCHEN, BAR, POOL-BAR, MINIBAR']
+  name varchar(60) [not null]
+  kind varchar(10) [not null, note: 'StockLocationKind: store|kitchen|bar|outlet|minibar']
+  outlet_id ulid [ref: > outlets.id, note: 'NULL = central (main store)']
+  is_active boolean [default: true]
+  Indexes {
+    outlet_id
+  }
+  Note: 'timestamps, soft'
+}
+
+Table stock_item_locations {
+  id ulid [pk]
+  stock_item_id ulid [not null, ref: > stock_items.id, note: 'cascade']
+  stock_location_id ulid [not null, ref: > stock_locations.id, note: 'cascade']
+  par_level decimal(14,3)
+  reorder_level decimal(14,3)
+  reorder_qty decimal(14,3)
+  bin varchar(20) [note: 'shelf / bin, sets count-sheet order']
+  is_stocked boolean [default: true]
+  Indexes {
+    (stock_item_id, stock_location_id) [unique]
+    stock_location_id
+  }
+  Note: 'timestamps. Settings per item and location.'
+}
+
+Table stock_levels {
+  id ulid [pk]
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  on_hand decimal(14,3) [not null, default: 0, note: 'may go negative (inventory.allow_negative_stock)']
+  last_movement_at timestamp
+  Indexes {
+    (stock_item_id, stock_location_id) [unique]
+    stock_location_id
+  }
+  Note: 'timestamps. Cached balance = SUM(stock_movements.quantity). Updated in the same transaction as each movement, under lockForUpdate, rows sorted by (item, location). A nightly check compares it with the ledger.'
+}
+
+Table stock_batches {
+  id ulid [pk]
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  batch_no varchar(40)
+  expiry_date date
+  qty_remaining decimal(14,3) [not null]
+  unit_cost decimal(14,4) [not null]
+  goods_receipt_line_id ulid [ref: > goods_receipt_lines.id]
+  Indexes {
+    (stock_item_id, stock_location_id, expiry_date)
+    goods_receipt_line_id
+  }
+  Note: 'timestamps. Only for items with track_batches. Ready for FIFO later.'
+}
+
+Table stock_movements {
+  id ulid [pk]
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  stock_batch_id ulid [ref: > stock_batches.id]
+  type varchar(20) [not null, note: 'StockMovementType: opening|purchase|purchase_return|sale|sale_reversal|transfer_out|transfer_in|transfer_variance|waste|staff_meal|damage|correction|department_issue|count_variance|production_out|production_in']
+  quantity decimal(14,3) [not null, note: 'signed, base unit']
+  unit_cost decimal(14,4) [not null, note: 'snapshot']
+  total_cost money [not null, note: 'quantity x unit_cost, rounded']
+  source_type varchar(60) [not null, note: 'ulidMorphs: goods_receipt_line|order_line|stock_transfer_line|stock_adjustment_line|stock_count_line|production_line']
+  source_id ulid [not null]
+  department_id ulid [ref: > departments.id, note: 'department_issue only']
+  business_date date [not null, note: 'from business.business_day_cutoff']
+  occurred_at timestamp [not null, note: 'for sales: order_lines.sent_at']
+  created_by ulid [ref: > users.id, note: 'NULL for the deduction job']
+  created_at timestamp
+  Indexes {
+    (stock_item_id, stock_location_id, occurred_at)
+    (source_type, source_id, stock_item_id, type) [unique, note: 'idempotent deduction and posting']
+    (stock_location_id, business_date)
+    (type, business_date)
+    stock_batch_id
+    department_id
+  }
+  Note: 'Append-only ledger. No updated_at, no soft delete. Corrections are reversing rows.'
+}
+
+Table departments {
+  id ulid [pk]
+  code varchar(20) [unique, not null]
+  name varchar(60) [not null, note: 'Housekeeping, Front office, Staff meals, Maintenance']
+  is_active boolean [default: true]
+  Note: 'timestamps, soft. Cost centres for department issues.'
+}
+
+Table suppliers {
+  id ulid [pk]
+  code varchar(20) [unique, not null]
+  name varchar(120) [not null]
+  contact_name varchar(80)
+  phone varchar(30)
+  email varchar(120)
+  address text
+  tax_reg_no varchar(30)
+  payment_terms_days smallint [default: 0]
+  is_active boolean [default: true]
+  Note: 'timestamps, soft. Accounts payable comes later and builds on goods_receipts.'
+}
+
+Table supplier_items {
+  id ulid [pk]
+  supplier_id ulid [not null, ref: > suppliers.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id, note: 'cascade']
+  stock_item_unit_id ulid [ref: > stock_item_units.id, note: 'pack bought; NULL = base unit']
+  supplier_code varchar(40)
+  last_price decimal(14,4) [note: 'per pack']
+  is_preferred boolean [default: false]
+  Indexes {
+    (supplier_id, stock_item_id, stock_item_unit_id) [unique]
+    stock_item_id
+  }
+  Note: 'timestamps. F16.'
+}
+
+Table purchase_orders {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'PO-000123']
+  supplier_id ulid [not null, ref: > suppliers.id]
+  stock_location_id ulid [not null, ref: > stock_locations.id, note: 'deliver to']
+  status varchar(10) [not null, note: 'PurchaseOrderStatus: draft|sent|partial|received|closed|cancelled']
+  expected_on date
+  subtotal money [not null, default: 0]
+  tax_amount money [not null, default: 0]
+  total money [not null, default: 0]
+  note varchar(255)
+  created_by ulid [not null, ref: > users.id]
+  approved_by ulid [ref: > users.id]
+  Indexes {
+    (supplier_id, status)
+    stock_location_id
+  }
+  Note: 'timestamps. Optional. Never moves stock. F16.'
+}
+
+Table purchase_order_lines {
+  id ulid [pk]
+  purchase_order_id ulid [not null, ref: > purchase_orders.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_item_unit_id ulid [ref: > stock_item_units.id]
+  qty_ordered decimal(14,3) [not null, note: 'in packs']
+  qty_received decimal(14,3) [not null, default: 0, note: 'in packs, updated by GRN posting']
+  unit_price decimal(14,4) [not null, note: 'per pack']
+  tax_rate_id ulid [ref: > tax_rates.id]
+  line_total money [not null]
+  Indexes {
+    purchase_order_id
+    stock_item_id
+  }
+}
+
+Table goods_receipts {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'GRN-000123']
+  supplier_id ulid [not null, ref: > suppliers.id]
+  purchase_order_id ulid [ref: > purchase_orders.id, note: 'optional']
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  supplier_invoice_no varchar(40)
+  invoice_date date
+  status varchar(10) [not null, note: 'StockDocStatus: draft|posted|cancelled']
+  subtotal money [not null, default: 0]
+  tax_amount money [not null, default: 0]
+  total money [not null, default: 0]
+  note varchar(255)
+  created_by ulid [not null, ref: > users.id]
+  posted_by ulid [ref: > users.id]
+  posted_at timestamp
+  Indexes {
+    (supplier_id, invoice_date)
+    purchase_order_id
+    stock_location_id
+    status
+  }
+  Note: 'timestamps. Posting writes purchase movements and updates avg_cost. Accounts payable (later) links here.'
+}
+
+Table goods_receipt_lines {
+  id ulid [pk]
+  goods_receipt_id ulid [not null, ref: > goods_receipts.id, note: 'cascade']
+  purchase_order_line_id ulid [ref: > purchase_order_lines.id]
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_item_unit_id ulid [ref: > stock_item_units.id]
+  qty decimal(14,3) [not null, note: 'in packs']
+  base_qty decimal(14,3) [not null, note: 'qty x factor_to_base']
+  unit_price decimal(14,4) [not null, note: 'per pack, before tax']
+  tax_rate_id ulid [ref: > tax_rates.id]
+  tax_amount money [not null, default: 0]
+  line_total money [not null]
+  batch_no varchar(40)
+  expiry_date date
+  Indexes {
+    goods_receipt_id
+    stock_item_id
+    purchase_order_line_id
+  }
+}
+
+Table stock_transfers {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'TRF-000123']
+  from_location_id ulid [not null, ref: > stock_locations.id]
+  to_location_id ulid [not null, ref: > stock_locations.id]
+  status varchar(10) [not null, note: 'TransferStatus: requested|sent|received|cancelled']
+  note varchar(255)
+  requested_by ulid [ref: > users.id]
+  sent_by ulid [ref: > users.id]
+  sent_at timestamp
+  received_by ulid [ref: > users.id]
+  received_at timestamp
+  Indexes {
+    (from_location_id, status)
+    (to_location_id, status)
+  }
+  Note: 'timestamps. Sent = transfer_out; received = transfer_in; a difference = transfer_variance at the target.'
+}
+
+Table stock_transfer_lines {
+  id ulid [pk]
+  stock_transfer_id ulid [not null, ref: > stock_transfers.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_item_unit_id ulid [ref: > stock_item_units.id]
+  qty_requested decimal(14,3)
+  qty_sent decimal(14,3)
+  qty_received decimal(14,3)
+  Indexes {
+    stock_transfer_id
+    stock_item_id
+  }
+  Note: 'quantities in packs; movements use base units'
+}
+
+Table stock_adjustments {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'ADJ-000123']
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  type varchar(20) [not null, note: 'AdjustmentType: opening|waste|staff_meal|damage|correction|department_issue']
+  department_id ulid [ref: > departments.id, note: 'required for department_issue']
+  status varchar(10) [not null, note: 'draft|posted|cancelled']
+  note varchar(255)
+  approval_id ulid [ref: > approvals.id, note: 'when value > inventory.adjustment_approval_threshold']
+  created_by ulid [not null, ref: > users.id]
+  posted_by ulid [ref: > users.id]
+  posted_at timestamp
+  Indexes {
+    (stock_location_id, type)
+    department_id
+  }
+  Note: 'timestamps'
+}
+
+Table stock_adjustment_lines {
+  id ulid [pk]
+  stock_adjustment_id ulid [not null, ref: > stock_adjustments.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  stock_item_unit_id ulid [ref: > stock_item_units.id]
+  qty decimal(14,3) [not null, note: 'signed, in packs; waste/issue are negative']
+  unit_cost decimal(14,4) [note: 'only for opening and positive corrections; else avg_cost']
+  reason_id ulid [ref: > reasons.id]
+  Indexes {
+    stock_adjustment_id
+    stock_item_id
+  }
+}
+
+Table stock_counts {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'CNT-000123']
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  scope varchar(10) [not null, note: 'full|category|selected']
+  stock_category_id ulid [ref: > stock_categories.id]
+  blind boolean [default: false]
+  status varchar(10) [not null, note: 'CountStatus: counting|review|posted|cancelled']
+  snapshot_at timestamp [not null, note: 'expected qty frozen here']
+  approval_id ulid [ref: > approvals.id, note: 'variance value > inventory.count_approval_threshold']
+  created_by ulid [not null, ref: > users.id]
+  posted_by ulid [ref: > users.id]
+  posted_at timestamp
+  Indexes {
+    (stock_location_id, status)
+  }
+  Note: 'timestamps'
+}
+
+Table stock_count_lines {
+  id ulid [pk]
+  stock_count_id ulid [not null, ref: > stock_counts.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  expected_qty decimal(14,3) [not null, note: 'base, at snapshot_at']
+  counted_qty decimal(14,3) [note: 'base; NULL = not counted yet']
+  variance_qty decimal(14,3)
+  variance_cost money
+  counted_by ulid [ref: > users.id]
+  Indexes {
+    (stock_count_id, stock_item_id) [unique]
+    stock_item_id
+  }
+}
+
+Table recipes {
+  id ulid [pk]
+  updated_by ulid [ref: > users.id]
+  recipeable_type varchar(60) [not null, note: 'ulidMorphs: menu_item|modifier|stock_item (prep)']
+  recipeable_id ulid [not null]
+  version smallint [not null, default: 1]
+  yield_qty decimal(14,3) [not null, default: 1]
+  yield_unit_id ulid [ref: > units.id, note: 'NULL = portion']
+  is_active boolean [default: true]
+  note text
+  Indexes {
+    (recipeable_type, recipeable_id, version) [unique]
+    (recipeable_type, recipeable_id, is_active)
+  }
+  Note: 'timestamps. One active version per owner; old versions kept for audit. F15 (retail one-line recipes in F14).'
+}
+
+Table recipe_lines {
+  id ulid [pk]
+  recipe_id ulid [not null, ref: > recipes.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  quantity decimal(14,3) [not null]
+  unit_id ulid [not null, ref: > units.id, note: 'same dimension as the item base unit']
+  waste_percent decimal(5,2) [not null, default: 0]
+  sort smallint [default: 0]
+  Indexes {
+    recipe_id
+    stock_item_id
+  }
+}
+
+Table productions {
+  id ulid [pk]
+  number varchar(20) [unique, not null, note: 'PRD-000123']
+  stock_location_id ulid [not null, ref: > stock_locations.id]
+  recipe_id ulid [not null, ref: > recipes.id, note: 'recipe of a prep stock item']
+  batches decimal(10,3) [not null]
+  output_qty decimal(14,3) [not null, note: 'base unit of the prep item; may differ from yield x batches']
+  status varchar(10) [not null, note: 'draft|posted|cancelled']
+  created_by ulid [not null, ref: > users.id]
+  posted_by ulid [ref: > users.id]
+  posted_at timestamp
+  Indexes {
+    stock_location_id
+    recipe_id
+  }
+  Note: 'timestamps. F15.'
+}
+
+Table production_lines {
+  id ulid [pk]
+  production_id ulid [not null, ref: > productions.id, note: 'cascade']
+  stock_item_id ulid [not null, ref: > stock_items.id]
+  direction varchar(3) [not null, note: 'in|out']
+  quantity decimal(14,3) [not null, note: 'base unit, actually used/produced']
+  Indexes {
+    production_id
+    stock_item_id
+  }
 }
