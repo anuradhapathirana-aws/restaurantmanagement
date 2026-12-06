@@ -1,8 +1,6 @@
 <?php
 
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
-
-Route::get('/user', function (Request $request) {
-    return $request->user();
-})->middleware('auth:sanctum');
+/*
+| App-level API routes. Core terminal routes live in app/Core/Routes/api.php and each
+| module's in app/Modules/<Name>/Routes/api.php (all mounted under /api).
+*/

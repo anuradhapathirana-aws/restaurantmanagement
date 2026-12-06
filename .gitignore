@@ -1,3 +1,6 @@
 # Sample staff photos used only in the live prototype link. They show real people,
 # so they stay out of this public repo. Without them the prototype shows illustrated avatars.
 docs/prototype/assets/staff-*.jpg
+
+# The manual screenshot tool's packages (tools/manual-screens, npm install).
+tools/manual-screens/node_modules/

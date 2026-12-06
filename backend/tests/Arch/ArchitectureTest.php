@@ -39,6 +39,30 @@ arch('core base model keeps ULIDs and soft deletes')
         'Illuminate\Database\Eloquent\SoftDeletes',
     ]);
 
+arch('core models extend BaseModel, or CoreModel for rows that are never soft-deleted')
+    ->expect('App\Core\Models')
+    ->classes()
+    ->toExtend('App\Core\Models\CoreModel')
+    ->ignoring(['App\Core\Models\BaseModel', 'App\Core\Models\CoreModel', 'App\Core\Models\Outlet', 'App\Core\Models\Printer', 'App\Core\Models\Terminal']);
+
+arch('core master data extends BaseModel (soft deletes)')
+    ->expect(['App\Core\Models\Outlet', 'App\Core\Models\Printer', 'App\Core\Models\Terminal'])
+    ->toExtend('App\Core\Models\BaseModel');
+
+arch('core never depends on a module: modules depend on core')
+    ->expect('App\Core')
+    ->not->toUse('App\Modules');
+
+arch('core actions are final single-purpose classes')
+    ->expect(['App\Core\Settings\Actions', 'App\Core\Numbering\Actions', 'App\Core\Catalog\Actions', 'App\Core\Scheduling\Actions'])
+    ->classes()
+    ->toBeFinal()
+    ->toHaveMethod('handle');
+
+arch('core controllers stay thin: no DB facade')
+    ->expect('App\Core\Http\Controllers')
+    ->not->toUse('Illuminate\Support\Facades\DB');
+
 $models = moduleNamespaces('Models');
 if ($models !== []) {
     arch('domain models extend BaseModel')

@@ -36,6 +36,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
   - `lib/db.ts` with its IndexedDB (Dexie) side; F21 adds the SQLite side.
   - Admin → **Terminals**: register a device, its prefixes, last seen, menu and settings versions. F13 adds the **Refresh** button.
   - Admin → **About this installation**, with the signed licence checked offline (`installation-profile.md` §3).
+  - **Pairing a terminal:** Admin → Terminals → **Pair a device** shows a one-time 6-digit code (10 minutes). The device sends it to `POST /api/terminal/pair` and gets its device token. The device's first-run **"Connect this terminal"** screen (server address + code) is **prototype first**: it is designed before F1. Until then, development uses `php artisan pos:terminal:token POS-01`.
 
 **Inventory features (planned, not in the prototype yet).** F14–F16 are back-office screens in the admin panel and need no prototype screens. F17's touch screens must be added to the prototype and to this file, with the client's OK, before they are built. Plan: [`inventory-plan.md`](inventory-plan.md).
 
@@ -135,7 +136,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
     - Opening a hidden screen by link goes to the role's first screen, with a toast:
       - "The order screens are for cashiers, waiters and managers."
       - "Room booking is for reception and managers."
-      - "Cash-up needs a cashier or a manager."
+      - "Cash-up needs a cashier, a receptionist or a manager."
   - The Setup button **[demo only]** is shown only to roles with the order screens.
   - Spacer.
   - **Connection** dot: Online / Offline / No server. Tapping it opens **Terminal status** (§13).
@@ -157,6 +158,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 - **Manager approval dialog:**
   - A **reason** chip group plus a 4-dot PIN pad.
   - If the signed-in user is a manager, the pad is replaced by "You are signed in as a manager, so you can approve this yourself." with an **Approve as {name}** button.
+  - Under the pad: "Ask a manager to enter their PIN."
   - A wrong PIN shows "That PIN is not right. Try again." and clears the dots.
 - **Toasts:**
   - Bottom centre, at most **2 at once**, and they never cover an open dialog.

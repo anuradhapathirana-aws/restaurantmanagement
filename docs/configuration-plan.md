@@ -82,8 +82,12 @@ backend/app/Core/Settings/
   - The POS never reads settings on each tap.
 - **Filament:** a **POS settings** page.
   - One tab per group, with a scope switcher (Installation / Outlet ▾ / Terminal ▾).
-  - Each field shows where its value comes from ("Inherited from Installation: 2") and has **Reset to inherited**.
-  - Fields that a scope doesn't allow are hidden at that scope.
+  - Each field shows where its value comes from ("Set here", "Inherited from Outlet", "Default") and, when set at this level, has **Reset to inherited**.
+  - Fields that a scope doesn't allow are hidden at that scope. Fields the user may not change at that scope are shown disabled.
+  - **Save** writes only the fields that changed, all or nothing, so an unchanged inherited value is never copied down a level. With **Apply from** filled, the same changes become scheduled changes instead.
+  - Managers open the page at the Outlet level (they can't change installation values).
+  - Logos are uploads (`image` on the definition, stored on the public disk under `branding/`). Enum options show labels from the definition (`optionLabels`).
+  - Built in F0: `app/Core/Filament/Pages/PosSettings.php`; who may change what is `App\Core\Settings\SettingsAccess`.
 - **Money maths** on the server uses `brick/math` `BigDecimal` (already a Laravel dependency), with the rounding mode from settings. `lib/money.ts` uses `money.decimals` only to format.
 
 ### 3.1 Security
@@ -118,12 +122,12 @@ Scopes: **G** installation, **O** outlet, **T** terminal. The defaults are the p
 ### business
 | Key | Type | Default | Scope | Notes |
 |---|---|---|---|---|
-| `name` | string | "Lavinia Bay Beach Hotel" (seed) | G/O | rail, login, receipts |
+| `name` | string | "Restaurant POS" in code; the seeder stores "Lavinia Bay Beach Hotel" | G/O | rail, login, receipts |
 | `legal_name` | string | – | G | printed on receipts if set |
 | `address`, `phone`, `email` | string | **[from the client]** | G/O | receipts |
 | `tax_reg_no` | string | – | G | VAT registration no. on receipts |
-| `logo_emblem`, `logo_full` | file path | seeded assets | G/O | spec §0.5 |
 | `business_day_cutoff` | time | 04:00 | G | sales before this time count for the previous day (reports, Z) |
+| `logo_emblem`, `logo_full` | file path | seeded assets | G/O | spec §0.5. The installation's emblem is also the admin panel's logo (sidebar and sign-in page). Clearing a logo at a level stores an empty value there (JSON null), which does not inherit. |
 
 ### locale
 | Key | Type | Default | Scope |
@@ -144,7 +148,7 @@ The timezone stays in `APP_TIMEZONE` (.env), because it must be known before the
 | `decimals` | int 0–2 | **2** | G | precision of every calculation step and of totals |
 | `rounding_mode` | enum half_up / half_even / up / down | **half_up** | G | half_up = the prototype's `Math.round` |
 | `cash_rounding.enabled` | bool | **false** | G/O | |
-| `cash_rounding.step` | money: 1 / 5 / 10 | 1 | G/O | round to the nearest LKR 1, 5 or 10 |
+| `cash_rounding.step` | int: 1 / 5 / 10 | 1 | G/O | round to the nearest LKR 1, 5 or 10 (whole rupees, so stored as an int) |
 | `cash_rounding.applies_to` | enum cash_only / all | cash_only | G/O | cash_only: only a cash payment is rounded; all: the bill total itself |
 | `cash_rounding.method` | enum nearest / down | nearest | G/O | down = never charge the guest more |
 
@@ -154,7 +158,7 @@ The timezone stays in `APP_TIMEZONE` (.env), because it must be known before the
 | `prices_include_tax` | bool | **false** | G | false = VAT added on top (prototype) |
 | `rounding_level` | enum per_bill_rate / per_line | **per_bill_rate** | G | where tax is rounded (§5) |
 | `service_charge_taxable` | bool | true | G | VAT on net + service (prototype) |
-| `default_tax_rate_id` | ulid → tax_rates | VAT 18% | G | for new menu items |
+| `default_tax_rate_id` | ulid → tax_rates | VAT 18% | G | for new menu items. Declared by the Menu module in F2, together with `tax_rates` |
 
 The service charge rate is per outlet and order type, in `outlet_order_types` (not a setting).
 

@@ -1,0 +1,377 @@
+{
+  "about": "The user manual's screenshots, taken by tools/manual-screens/capture.mjs from a freshly seeded database. Fields: docs/user-manual.md.",
+  "viewport": {
+    "width": 1366,
+    "height": 768
+  },
+  "shots": [
+    {
+      "file": "welcome-sign-in.png",
+      "url": "/admin/login",
+      "guest": true
+    },
+    {
+      "file": "welcome-dashboard.png",
+      "url": "/admin",
+      "marks": [
+        {
+          "at": ".fi-sidebar-header",
+          "n": 1,
+          "place": "r"
+        },
+        {
+          "at": ".fi-sidebar-nav-groups",
+          "n": 2,
+          "place": "tr"
+        },
+        {
+          "at": ".fi-header",
+          "n": 3,
+          "place": "r"
+        },
+        {
+          "at": ".fi-wi-stats-overview",
+          "n": 4,
+          "place": "bl"
+        },
+        {
+          "at": ".fi-sidebar-footer",
+          "n": 5,
+          "place": "tr"
+        }
+      ]
+    },
+    {
+      "file": "lists-filters.png",
+      "url": "/admin/terminals",
+      "steps": [
+        {
+          "click": ".fi-ta-filters-trigger-action-ctn .fi-link",
+          "wait": 300
+        }
+      ],
+      "marks": [
+        {
+          "at": ".fi-ta-filters-trigger-action-ctn",
+          "n": 1
+        },
+        {
+          "at": ".fi-ta-filters .fi-fo-field",
+          "n": 2
+        },
+        {
+          "at": ".fi-ta-filters-actions-ctn",
+          "n": 3,
+          "place": "l"
+        },
+        {
+          "at": ".fi-ta-content-ctn",
+          "n": 4,
+          "box": false
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-actions",
+          "n": 5,
+          "place": "l"
+        },
+        {
+          "at": ".fi-header-actions-ctn",
+          "n": 6,
+          "place": "l"
+        }
+      ]
+    },
+    {
+      "file": "lists-form-error.png",
+      "url": "/admin/terminals",
+      "steps": [
+        {
+          "click": "button:has-text(\"Add a terminal\")"
+        },
+        {
+          "waitFor": ".fi-modal-window input"
+        },
+        {
+          "fill": ".fi-modal-window input",
+          "value": "pos 01"
+        },
+        {
+          "click": ".fi-modal-window .fi-modal-heading",
+          "wait": 800
+        }
+      ],
+      "clip": ".fi-modal-window",
+      "marks": [
+        {
+          "at": ".fi-modal-window .fi-modal-icon-ctn",
+          "n": 1,
+          "place": "bl",
+          "box": false
+        },
+        {
+          "at": ".fi-modal-window .fi-sc-icon",
+          "n": 2,
+          "place": "l",
+          "dx": -14,
+          "box": false
+        },
+        {
+          "at": ".fi-modal-window .fi-fo-field-wrp-error-message",
+          "n": 3,
+          "place": "r",
+          "dx": 16
+        },
+        {
+          "at": ".fi-modal-window .fi-modal-footer-actions .fi-btn",
+          "n": 4,
+          "place": "tl",
+          "box": false
+        }
+      ]
+    },
+    {
+      "file": "pos-settings-installation.png",
+      "url": "/admin/pos-settings",
+      "marks": [
+        {
+          "at": ".fi-fo-field:has-text(\"Change the settings of\") .fi-input-wrp",
+          "n": 1,
+          "place": "r"
+        },
+        {
+          "at": ".fi-fo-field:has-text(\"Apply from\") .fi-input-wrp",
+          "n": 2,
+          "place": "l"
+        },
+        {
+          "at": ".fi-tabs",
+          "n": 3,
+          "place": "tr"
+        },
+        {
+          "at": ".fi-fo-field:has-text(\"Business name\") .fi-fo-field-label-ctn",
+          "n": 4,
+          "place": "tr",
+          "box": false
+        },
+        {
+          "at": ".fi-header-actions-ctn",
+          "n": 5,
+          "place": "l"
+        }
+      ]
+    },
+    {
+      "file": "pos-settings-outlet.png",
+      "url": "/admin/pos-settings",
+      "steps": [
+        {
+          "click": ".fi-fo-field:has-text(\"Change the settings of\") .fi-select-input-btn"
+        },
+        {
+          "click": "[role=option]:visible:has-text(\"One outlet\")",
+          "wait": 800
+        },
+        {
+          "click": ".fi-fo-field:has(.fi-fo-field-label-content:text-is(\"Outlet\")) .fi-select-input-btn"
+        },
+        {
+          "click": "[role=option]:visible:has-text(\"Main restaurant\")",
+          "wait": 800
+        },
+        {
+          "click": ".fi-tabs-item:has-text(\"Receipts\")",
+          "wait": 500
+        }
+      ]
+    },
+    {
+      "file": "outlets-list.png",
+      "url": "/admin/outlets",
+      "marks": [
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-name",
+          "n": 1,
+          "place": "r"
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-order-types-count",
+          "n": 2,
+          "place": "r"
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-actions",
+          "n": 3,
+          "place": "l"
+        }
+      ]
+    },
+    {
+      "file": "outlets-edit.png",
+      "url": "/admin/outlets",
+      "steps": [
+        {
+          "click": ".fi-ta-records .fi-ta-row .fi-ta-actions a"
+        },
+        {
+          "waitFor": ".fi-fo-table-repeater",
+          "wait": 400
+        }
+      ],
+      "fullPage": true,
+      "marks": [
+        {
+          "at": ".fi-section:has(.fi-fo-table-repeater) .fi-section-header-heading",
+          "n": 1,
+          "place": "r",
+          "dx": 18,
+          "box": false
+        },
+        {
+          "at": ".fi-sc-actions .fi-btn",
+          "n": 2,
+          "place": "tl",
+          "box": false
+        }
+      ]
+    },
+    {
+      "file": "terminals-list.png",
+      "url": "/admin/terminals",
+      "marks": [
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-code",
+          "n": 1,
+          "place": "l"
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-bill-prefix",
+          "n": 2
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-paired-at",
+          "n": 3
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-settings-version",
+          "n": 4
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-actions",
+          "n": 5,
+          "place": "tr"
+        }
+      ]
+    },
+    {
+      "file": "terminals-add.png",
+      "url": "/admin/terminals",
+      "steps": [
+        {
+          "click": "button:has-text(\"Add a terminal\")"
+        },
+        {
+          "waitFor": ".fi-modal-window input",
+          "wait": 400
+        }
+      ],
+      "clip": ".fi-modal-window"
+    },
+    {
+      "file": "terminals-pair.png",
+      "url": "/admin/terminals",
+      "steps": [
+        {
+          "click": ".fi-ta-records .fi-ta-row:has-text(\"POS-01\") .fi-ta-actions :text(\"Pair a device\")"
+        },
+        {
+          "waitFor": ".fi-modal-window .fi-modal-heading",
+          "wait": 400
+        }
+      ],
+      "clip": ".fi-modal-window"
+    },
+    {
+      "file": "printers-list.png",
+      "url": "/admin/printers",
+      "marks": [
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-purpose",
+          "n": 1
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-address",
+          "n": 2
+        },
+        {
+          "at": ".fi-ta-records .fi-ta-row .fi-ta-cell-last-error-at",
+          "n": 3
+        }
+      ]
+    },
+    {
+      "file": "printers-add.png",
+      "url": "/admin/printers",
+      "steps": [
+        {
+          "click": "button:has-text(\"Add a printer\")"
+        },
+        {
+          "waitFor": ".fi-modal-window input",
+          "wait": 400
+        }
+      ],
+      "clip": ".fi-modal-window"
+    },
+    {
+      "file": "scheduled-changes-list.png",
+      "url": "/admin/scheduled-changes",
+      "steps": [
+        {
+          "click": ".fi-ta-filters-trigger-action-ctn .fi-link",
+          "wait": 300
+        }
+      ],
+      "marks": [
+        {
+          "at": ".fi-ta-filters-trigger-action-ctn",
+          "n": 1
+        },
+        {
+          "at": ".fi-ta-header-cell-what",
+          "n": 2
+        },
+        {
+          "at": ".fi-ta-header-cell-new-value",
+          "n": 3
+        },
+        {
+          "at": ".fi-ta-header-cell-status",
+          "n": 4
+        }
+      ]
+    },
+    {
+      "file": "about-installation.png",
+      "url": "/admin/about",
+      "marks": [
+        {
+          "at": ".fi-section:has-text(\"Edition\")",
+          "n": 1
+        },
+        {
+          "at": ".fi-section:has-text(\"Licensed to\")",
+          "n": 2
+        },
+        {
+          "at": ".fi-section:has-text(\"A module runs\")",
+          "n": 3
+        }
+      ]
+    },
+    {
+      "file": "manual-home.png",
+      "url": "/admin/manual"
+    }
+  ]
+}
