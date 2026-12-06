@@ -31,7 +31,7 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
   - Filament 5 admin panel at `/admin`
   - spatie/laravel-permission, spatie/laravel-activitylog
   - mike42/escpos-php for KOT/BOT/receipts over TCP 9100
-- `pos-app/` (planned): React + TypeScript + Vite + Tailwind + shadcn/ui + TanStack Query + Zustand. One app for the POS, waiter tablet (PWA/Capacitor) and KDS/Bar screens (`/kds?station=kitchen|bar`).
+- `pos-app/`: React + TypeScript + Vite + Tailwind + shadcn/ui + TanStack Query + Zustand. One app for the POS, waiter tablet (PWA/Capacitor) and KDS/Bar screens (`/kds?station=kitchen|bar`).
 - `desktop/` (planned): Tauri shell for the Windows touch POS.
 - `installer/` (planned): client server setup, backups, updates.
 
@@ -171,7 +171,7 @@ Full detail and budgets: `docs/architecture-plan.md` §3.6.
 - **Production:** Octane (FrankenPHP) + OPcache + Redis on a Linux server. Laragon is for development only.
 - **Budgets:** tap < 50 ms, LAN API p95 < 100 ms, Send → KOT < 2 s. Run the k6 20-terminal load test before each release.
 
-## Frontend conventions (`pos-app/`, planned)
+## Frontend conventions (`pos-app/`)
 - **Layout** (one app for POS, waiter tablet and KDS/Bar):
   ```
   pos-app/src/
@@ -207,6 +207,16 @@ php artisan test                  # run tests (Pest, incl. tests/Arch) on the se
 vendor/bin/pint                   # code style
 vendor/bin/phpstan analyse        # static analysis (Larastan)
 composer audit                    # known vulnerabilities in PHP packages
+```
+```powershell
+# pos-app/ (run from pos-app/)
+npm run dev                       # POS at http://localhost:5173 (proxies /api to :8000)
+#   connect it once: php artisan pos:terminal:token POS-01, then in the browser console posDev.connect("<token>")
+npm test                          # Vitest
+npm run lint; npm run typecheck   # oxlint, TypeScript
+npm run build; npm audit
+```
+```powershell
 # user manual screenshots: docs/user-manual.md §4.2 (seeded restaurant_pos_manual DB on :8001, then)
 #   cd ../tools/manual-screens; node capture.mjs [file-prefix]
 ```

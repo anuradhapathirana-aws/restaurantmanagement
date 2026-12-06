@@ -106,6 +106,23 @@ describe('config', function (): void {
         expect($terminal->fresh()->last_seen_at)->not->toBeNull();
     });
 
+    it('tells the terminal where to connect for live updates, without the secret', function (): void {
+        config([
+            'broadcasting.connections.reverb.key' => 'pos-key',
+            'broadcasting.connections.reverb.secret' => 'never-sent',
+            'broadcasting.connections.reverb.options.host' => 'pos-server.lan',
+            'broadcasting.connections.reverb.options.port' => '8080',
+            'broadcasting.connections.reverb.options.scheme' => 'http',
+        ]);
+        Sanctum::actingAs(Terminal::factory()->create());
+
+        $response = $this->getJson('api/terminal/config')
+            ->assertOk()
+            ->assertJsonPath('data.realtime', ['key' => 'pos-key', 'host' => 'pos-server.lan', 'port' => 8080, 'scheme' => 'http']);
+
+        expect($response->getContent())->not->toContain('never-sent');
+    });
+
     it('hides the Room service tab when the Rooms module is off', function (): void {
         config(['pos.modules.Rooms' => false]);
         app()->forgetInstance(Modules::class);

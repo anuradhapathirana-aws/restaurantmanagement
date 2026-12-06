@@ -1,0 +1,43 @@
+/* Shared controls, copied from the prototype ("shared" block: .pane, .btn, .badge, .chip, .field, .empty, .seg, .stepper…). */
+@layer components {
+.pane{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);min-width:0}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--tap-lg);padding:0 14px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);font-size:13px;font-weight:600;white-space:nowrap}
+.btn:hover{border-color:var(--line-strong);background:var(--surface-2)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.btn.primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn.go{background:var(--go);border-color:var(--go);color:var(--on-go)}
+.btn.go:hover{background:var(--go-hover);border-color:var(--go-hover)}
+.btn.danger{background:var(--danger);border-color:var(--danger);color:var(--on-status)}
+.btn.ghost{background:transparent;border-color:transparent;color:var(--primary);padding:0 8px}
+.btn.on{background:var(--fg);border-color:var(--fg);color:var(--bg)}
+.btn.sm{min-height:var(--tap-sm);padding:0 10px;font-size:12.5px}
+.btn.wide{width:100%}
+.btn[disabled]{opacity:.42;cursor:not-allowed}
+.btn svg{width:16px;height:16px}
+.count{background:var(--on-primary);color:var(--primary);border-radius:999px;font-size:11.5px;padding:0 7px;line-height:18px;font-variant-numeric:tabular-nums}
+.badge{font-size:11px;font-weight:700;background:var(--warn);color:var(--on-status);border-radius:999px;padding:0 6px;line-height:16px;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;border-radius:999px;padding:0 7px;line-height:17px;white-space:nowrap}
+.chip.sent,.chip.paid{background:var(--go-soft);color:var(--go)}
+.chip.new{background:var(--warn-soft);color:var(--warn)}
+.chip.disc{background:var(--billed-soft);color:var(--billed)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;margin-bottom:6px}
+.ttl{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;min-width:0}
+.ttl p{font-size:12.5px}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:500;color:var(--muted)}
+.field input,.field textarea,.field select{border:1px solid var(--line);background:var(--surface);border-radius:var(--r-sm);padding:0 10px;min-height:var(--tap);font-size:13.5px;font-weight:500;color:var(--fg);width:100%}
+.field textarea{min-height:56px;padding:7px 10px;resize:vertical}
+.scroll-x{overflow-x:auto}
+.empty{color:var(--muted);padding:18px;text-align:center;grid-column:1/-1;font-size:13px;display:flex;flex-direction:column;align-items:center;gap:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--r-sm);overflow:hidden;background:var(--surface)}
+.seg button{min-height:var(--tap);padding:0 12px;border:0;background:transparent;font-size:13px;font-weight:500;display:flex;gap:6px;align-items:center}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--primary);color:var(--on-primary);font-weight:600}
+.stepper{display:flex;align-items:center;gap:4px}
+.stepper button{width:var(--tap-sm);height:var(--tap-sm);padding:0;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);font-size:17px;font-weight:600;line-height:1}
+.stepper span{min-width:24px;text-align:center;font-weight:700;font-variant-numeric:tabular-nums}
+.x,.ib{width:30px;height:var(--tap-sm);padding:0;border-radius:var(--r-sm);border:0;background:transparent;color:var(--faint);display:grid;place-items:center}
+.x svg,.ib svg{width:15px;height:15px}
+.x:hover,.ib.rm:hover{background:var(--danger-soft);color:var(--danger)}
+.ib:hover{background:var(--surface-3);color:var(--primary)}
+.linkish{border:0;background:none;color:var(--primary);text-decoration:underline;font-size:12px;padding:2px 4px}
+}
