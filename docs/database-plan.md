@@ -2,7 +2,7 @@
 
 **Status:** draft for review, Dec 2026.
 **Column-level schema:** [`docs/database/schema.dbml`](database/schema.dbml). It has every column, type, index and note. Paste it into dbdiagram.io or drawdb.app for an interactive diagram.
-**Related:** [`configuration-plan.md`](configuration-plan.md) (settings, rounding, device modes), [`architecture-plan.md`](architecture-plan.md) §3, [`prototype-spec.md`](prototype-spec.md) F0–F13, [`inventory-plan.md`](inventory-plan.md) (F14–F17), `CLAUDE.md` (backend conventions).
+**Related:** [`configuration-plan.md`](configuration-plan.md) (settings, rounding, device modes), [`architecture-plan.md`](architecture-plan.md) §3, [`prototype-spec.md`](prototype-spec.md) feature map (F0–F25), [`inventory-plan.md`](inventory-plan.md) (F14–F17), `CLAUDE.md` (backend conventions).
 
 This file explains **why** the tables look the way they do, and gives the ERD. The DBML file is the exact column list. When a table changes, update both files in the same branch.
 
@@ -15,7 +15,7 @@ This file explains **why** the tables look the way they do, and gives the ERD. T
 | Outlets | **Added now.** One hotel can run several outlets (main restaurant, pool bar, room service), each with its own tables, stations, printers, terminals, shifts and reports. One default outlet is seeded. |
 | Customers | **Shared `customers` table** (Option B). Orders, reservations and room bookings point to it with an optional `customer_id`, and still keep their own copy of the name and phone. |
 | Guests who won't share details | **Three privacy levels on every guest-facing record** (§4). A bill can always be made without saving personal data. |
-| Room booking | **One booking can hold several rooms, with a folio.** The room bill (nights, room service, payments) is settled at check-out in the POS. |
+| Room booking | **One booking can hold several rooms, with a folio.** The room bill (nights, room service, payments) is settled at check-out in the POS (F18, prototype first). |
 | Stations | **Configurable** (`stations` table): kitchen and bar are seeded, and more can be added (pastry, grill…), each with its own ticket prefix and printer. |
 | Prices | **Price per order type and per outlet** (`menu_item_prices`, optional overrides). |
 | Tax | **Tax rate per item** (`tax_rates`). VAT 18% is the seeded default. |
@@ -176,7 +176,7 @@ Never stored: PINs, card data, manager approvals.
 ### 5.9 Rooms (F12)
 - `room_types` → `rooms`.
 - `room_bookings` (the guest and stay) → `room_booking_rooms` (one row per room, with its own dates and rate). The overlap check runs on `room_booking_rooms`, with `lockForUpdate` on the `rooms` rows.
-- `room_folio_entries`: an append-only ledger. Room nights (+), room-service charges (+), advances (−) and payments (−). Check-out requires a balance of 0 and prints a receipt.
+- `room_folio_entries`: an append-only ledger. Room nights (+), room-service charges (+), advances (−) and payments (−). Check-out requires a balance of 0 and prints a receipt. The check-out screen is F18 (prototype first); F12 creates the table and posts nights and advances, F10 posts Charge to room.
 
 ### 5.10 Aggregators (optional)
 - `aggregator_orders`: the raw webhook (signature verified), unique per `(provider, external_id)` so a retried webhook can't create a second order. It is linked to the `orders` row it created.
@@ -429,8 +429,11 @@ Each feature creates its own migrations in its module's `Database/Migrations/` f
 | F14 | Inventory | `units`, `stock_categories`, `stock_items`, `stock_item_units`, `stock_locations`, `stock_item_locations`, `stock_levels`, `stock_batches`, `stock_movements`, `departments`, `suppliers`, `goods_receipts`, `goods_receipt_lines`, `stock_transfers`, `stock_transfer_lines`, `stock_adjustments`, `stock_adjustment_lines`, `stock_counts`, `stock_count_lines`, `recipes`, `recipe_lines`; alter `outlets`, `stations`, `order_lines` |
 | F15 | Inventory | `productions`, `production_lines`; alter `reasons` (`stock_action`) |
 | F16 | Inventory | `supplier_items`, `purchase_orders`, `purchase_order_lines`; FK `goods_receipts.purchase_order_id`, `goods_receipt_lines.purchase_order_line_id` |
-| later | Aggregators | `aggregator_orders` |
-| later | Sync | `sync_inbox` (cloud node) |
+| F18 | Rooms, Billing | none expected (uses `room_folio_entries`, `payments`, `receipts`); confirm when the screen is designed |
+| F19 | Billing | to decide when the screen is designed: a refund `payments` row (negative, append-only) or a `refunds` table; `approvals.action = refund` already exists |
+| F20 | Menu | none (`menu_item_outlet.is_available`) |
+| F24 | Aggregators | `aggregator_orders` |
+| F25 | Sync | `sync_inbox` (cloud node) |
 
 Foreign keys that point to a table created **later** (for example `orders.room_booking_room_id` before F12, or `orders.void_approval_id` before F9) are added by the later feature's migration, using `Schema::table(...)->foreignUlid(...)`, so each feature migrates cleanly on its own.
 
@@ -447,3 +450,4 @@ Foreign keys that point to a table created **later** (for example `orders.room_b
 7. ~~Barcode scanning~~: done. The prototype and spec §2.3 now show scanning and the unknown-barcode message (Dec 2026).
 8. ~~Ticket numbers made offline~~: decided (Dec 2026). Offline tickets carry the terminal's code, `KOT-P1-0001` (`terminals.ticket_prefix`), from a per-terminal sequence in the terminal database, so `(station_id, number)` stays unique. Single-PC installs keep the normal sequence. Spec §13.
 9. **Inventory:** bar tots (25/50 ml, how part bottles are counted) are waiting for the client, [`inventory-plan.md`](inventory-plan.md) §12. Costing (WAC), void stock actions, storekeeper access and the minibar were decided on 6 Dec 2026.
+10. **Room check-out (F18), refunds of paid bills (F19) and sold-out dishes (F20)** have no screens in the approved prototype. Each is designed in the prototype first, with the client's OK (prototype-spec feature map).

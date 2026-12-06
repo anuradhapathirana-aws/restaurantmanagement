@@ -17,7 +17,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 
 | # | Feature (section) | Backend module | `pos-app/src/features/` | Depends on |
 |---|---|---|---|---|
-| F0 | Shared foundation (§0) | Core, Licensing | `app/`, `components/ui`, `lib/`, `styles/` | – |
+| F0 | Shared foundation (§0), settings, licence check, Admin → Terminals and About this installation | Core (incl. `app/Core/Licensing`, `app/Core/Settings`) | `app/`, `components/ui`, `lib/`, `styles/` | – |
 | F1 | Sign-in, PIN and shift open (§1) | Auth | `auth` | F0 |
 | F2 | Order screen and cart (§2) | Menu, Orders | `menu`, `orders` | F1 |
 | F3 | Order types and customer details (§3) | Orders, Rooms | `orders` | F2 |
@@ -30,7 +30,12 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 | F10 | Payment, split bill, receipts (§10) | Billing | `billing` | F9 |
 | F11 | Cash-up, X and Z reports (§11) | Billing, Reports | `cashup` | F10 |
 | F12 | Room booking (§12) | Rooms | `rooms` | F1 |
-| F13 | Open orders, hold, offline indicator (§13) | Orders, Sync | `orders` | F2 |
+| F13 | Open orders, hold, offline indicator (§13) | Orders, Sync | `orders` | F2; F5 + F21 for printing straight to the printers while the server is unreachable |
+
+- **F0 also covers:**
+  - `lib/db.ts` with its IndexedDB (Dexie) side; F21 adds the SQLite side.
+  - Admin → **Terminals**: register a device, its prefixes, last seen, menu and settings versions. F13 adds the **Refresh** button.
+  - Admin → **About this installation**, with the signed licence checked offline (`installation-profile.md` §3).
 
 **Inventory features (planned, not in the prototype yet).** F14–F16 are back-office screens in the admin panel and need no prototype screens. F17's touch screens must be added to the prototype and to this file, with the client's OK, before they are built. Plan: [`inventory-plan.md`](inventory-plan.md).
 
@@ -40,6 +45,24 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 | F15 | Recipes and food cost (admin panel) | Inventory | – | F14 |
 | F16 | Purchasing (admin panel) | Inventory | – | F14 |
 | F17 | Stock touch screens, batches (**prototype first**) | Inventory | `stock` | F14 |
+
+**POS features still to design (planned, not in the prototype yet).** The plans need them, but the approved prototype has no screen for them. Each one is designed in the prototype and in this file first, with the client's OK, and only then built.
+
+| # | Feature | Why it is needed | Backend module | `pos-app/src/features/` | Depends on |
+|---|---|---|---|---|---|
+| F18 | Room check-out and room bill (**prototype first**) | Charge to room (§10) and room advances (§12) post to the room bill (`room_folio_entries`), but nothing settles it yet. Check-out needs a balance of 0 and prints a receipt. Paid at the front desk drawer (§11). | Rooms, Billing | `rooms` | F10, F11, F12 |
+| F19 | Refund a paid bill (**prototype first**) | Only reservation advances can be refunded today (§8). A paid bill has no refund or reversal. Needs manager approval (`billing.refund`) and its own place in cash-up. | Billing | `billing` | F10, F11 |
+| F20 | Sold-out dishes (86) on the POS (**prototype first**) | `menu_item_outlet.is_available` exists and Inventory's auto sold-out uses it, but the prototype doesn't show how a sold-out dish looks or who can switch it. | Menu | `menu` | F2 |
+
+**Platform and back-office features (no prototype screens).** Their design is in [`architecture-plan.md`](architecture-plan.md) and [`installation-profile.md`](installation-profile.md). Admin screens follow Filament's standard look.
+
+| # | Feature | Contents | Depends on |
+|---|---|---|---|
+| F21 | Windows desktop app (Tauri, `desktop/`) | Kiosk shell, SQLite side of `lib/db.ts`, device token in the OS secure store, printing straight to the station printers when the server is unreachable (TCP 9100, USB for POS Lite), cash drawer, auto-update (architecture-plan §3.3, §3.3a) | F0, F5 |
+| F22 | Installer, backups and updates (`installer/`) | `pos:install`, `pos:edition`, licence file, seeding per edition, nightly encrypted backups, release update with backup first (installation-profile §6) | F0 |
+| F23 | Admin reports | Sales, items, payments, voids and discounts, tax, advances, by day / outlet / terminal (Filament, `dataviz` for charts) | F11 |
+| F24 | Aggregators (Uber Eats, PickMe) | Signed webhooks on the cloud node, `aggregator_orders`, import into PickMe / Uber Eats orders (architecture-plan §3.3) | F3, F25 |
+| F25 | Cloud node and sync | `APP_MODE=cloud`, `sync_outbox` push, `sync_inbox` pull of menu and settings changes, remote reports (architecture-plan §3.3) | F0, F2 |
 
 ---
 
@@ -742,13 +765,13 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   | Drawer | Terminal | Who opens the shift | What goes in |
   |---|---|---|---|
   | Restaurant drawer | POS-01 | cashier (or manager) | sales, table advances |
-  | Front desk drawer | FD-01 | receptionist | room advances; later, room bills paid at check-out |
+  | Front desk drawer | FD-01 | receptionist | room advances; later, room bills paid at check-out (F18) |
 
   - Charge to room is not cash: it shows on the restaurant shift as "Charged to rooms", and the guest pays it at the front desk at check-out.
   - The sign-in screen's status line shows the shift of **this terminal's** drawer.
   - In the prototype, both drawers live on one demo terminal; reception's sign-in uses the front desk drawer.
 - **Front desk variant of the right pane:** "Front desk shift" / "Sachini, opened 11:24, 1 room advance".
-  - Opening float, "Cash room advances, net", ("Cash from room bills" once check-out exists), **Expected in drawer**, Counted, Difference.
+  - Opening float, "Cash room advances, net", ("Cash from room bills" once check-out exists, F18), **Expected in drawer**, Counted, Difference.
   - **Room advances taken (n)**, then one row each for Cash, Visa, Mastercard, Bank transfer.
   - "Room bills paid at check-out".
   - Hint: "Room advances are money held for guests. They come off the room bill at check-out."
