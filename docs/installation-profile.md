@@ -29,7 +29,7 @@ Every installation has exactly these keys. A new key is added here first, then t
 | `modules.Kds` | `POS_MODULE_KDS` | bool | true | Kitchen and bar screens. Off = tickets only print. |
 | `modules.Aggregators` | `POS_MODULE_AGGREGATORS` | bool | false | Uber Eats / PickMe import (needs the cloud node) |
 | `modules.Sync` | `POS_MODULE_SYNC` | bool | false | The client's own cloud node: remote reports, remote menu changes |
-| `modules.Inventory` | `POS_MODULE_INVENTORY` | bool | false | Planned |
+| `modules.Inventory` | `POS_MODULE_INVENTORY` | bool | false | Stock, recipes, suppliers, GRN, transfers, counts, storekeeper role ([`inventory-plan.md`](inventory-plan.md), F14–F17) |
 | `modules.Loyalty` | `POS_MODULE_LOYALTY` | bool | false | Planned |
 | (app) | `APP_MODE` | `edge` \| `cloud` | `edge` | The hotel server, or the client's cloud node |
 | (installer) | `POS_INSTALL_TYPE` | `single_pc` \| `lan` | `lan` | Single PC: server and POS on one computer, USB printer(s), no other devices |
@@ -44,7 +44,7 @@ Every installation has exactly these keys. A new key is added here first, then t
 | **Restaurant** | Dine-in with a floor plan | on | off | on | Counter, kitchen and bar printers | `lan` |
 | **POS Lite** | One cashier point, one printer | off | off | off | **One counter printer** for receipts and all KOT/BOT | `single_pc` |
 
-- Add-ons (Aggregators, Sync and later Inventory and Loyalty) can be added to any edition.
+- Add-ons (Aggregators, Sync, Inventory and later Loyalty) can be added to any edition.
 - An edition is only a **preset**. The installer writes the module flags, and the IT company can still switch a single module on or off, for example "Restaurant + Kds off".
 
 ## 3. Licence file

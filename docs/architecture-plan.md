@@ -109,7 +109,8 @@ Modules:
 - `Aggregators` (Uber Eats / PickMe behind an `AggregatorDriver` interface)
 - `Reports`
 - `Sync` (only used with the optional cloud node)
-- Later: `Inventory`, `Loyalty`
+- `Inventory` (optional add-on: stock items, locations and transfers, recipes, GRN, counts, stock taken on Send; [`inventory-plan.md`](inventory-plan.md), F14–F17)
+- Later: `Loyalty`
 
 ### 3.2 Key domain rules
 - **Room availability:** a booking is allowed only if no overlapping booking exists where `start < req_end AND end > req_start` and status is not cancelled. Run the check inside a transaction with a row lock so two cashiers can't double-book.
@@ -174,7 +175,7 @@ Modules:
   - **Hotel:** Tables, Rooms, KDS on.
   - **Restaurant:** no Rooms.
   - **POS Lite:** no Tables, Rooms or KDS, and one counter printer for receipts and kitchen tickets; usually a single PC.
-  - Add-ons: Aggregators, Sync and later Inventory and Loyalty.
+  - Add-ons: Aggregators, Sync, Inventory and later Loyalty.
   - Every module's migrations always run, so an edition upgrade is a new licence plus `pos:edition`, with no data migration.
 - **Install options:**
   - **Standard:** one server on the hotel LAN, plus terminals, printers and KDS screens on the same network. Wired or Wi-Fi both count.
@@ -316,7 +317,8 @@ Each phase is built as the prototype features (F0–F13) from [`prototype-spec.m
 | 5. Rooms | Availability search, booking, charge-to-room | F12 |
 | 6. Installer | Backups and the update mechanism for client servers | – |
 | 7. Reports and integrations | Admin reports, then Aggregators and the optional client cloud node + sync | – |
-| 8. Later | Inventory/recipes, loyalty (the Customer key in F2), owner mobile app | – |
+| 8. Inventory | Stock basics and retail first, then recipes and food cost, purchasing, touch screens ([`inventory-plan.md`](inventory-plan.md)) | F14, F15, F16, F17 |
+| 9. Later | Accounts payable, loyalty (the Customer key in F2), owner mobile app | – |
 
 **Admin panel (Filament)** screens are built alongside each feature, for the data it needs:
 - menu, categories, codes and options (F2);
@@ -325,7 +327,8 @@ Each phase is built as the prototype features (F0–F13) from [`prototype-spec.m
 - settings: tax, service, discount limit, branding, receipt address (F0/F10);
 - printers (F5);
 - staff and photos (F1);
-- rooms (F12).
+- rooms (F12);
+- inventory: stock items, locations, suppliers, GRN, transfers, adjustments, counts, recipes (F14–F16).
 
 ## 5. Repo layout
 ```
