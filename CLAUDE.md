@@ -4,7 +4,7 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
 
 ## Build exactly what the prototype shows
 - The client approved the prototype `docs/prototype/demo-bistro-pos.html`. **The real POS must look and behave exactly like it.**
-- `docs/prototype-spec.md` writes down every screen, rule, number and message, split into features **F0–F13** in build order.
+- `docs/prototype-spec.md` writes down every screen, rule, number and message, split into features **F0–F13** in build order, plus planned features F14–F25. Those marked **prototype first** are designed in the prototype, with the client's OK, before they are built.
 - Where the spec and the prototype disagree, the prototype wins; fix the spec in the same branch.
 - **One feature per branch** (`feature/fNN-short-name`), over one or more chat sessions.
   - **Start every feature session with the `pos-feature` skill** (for example `/pos-feature F05`).
@@ -40,7 +40,9 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
   - `App\Core\Providers\ModuleServiceProvider` loads these automatically. Module routes are mounted under `/api`.
   - Optional modules (Tables, Rooms, Aggregators, Kds, Inventory, Loyalty, Sync) can be switched off in `config/pos.php` or `.env` (`POS_MODULE_*`). Any other module is core and always on.
   - A disabled module's routes and providers don't load, but **its migrations always run**, so switching it on later needs no database work. Gate code with the module flag and the licence, and never with a client name.
-  - Modules: Auth, Menu, Orders, Tables, Kitchen, Printing, Billing, Rooms, Aggregators, Reports, Sync, Inventory (`docs/inventory-plan.md`).
+  - Modules: Auth, Menu, Orders, Tables, Kitchen, Kds, Printing, Billing, Rooms, Aggregators, Reports, Sync, Inventory (`docs/inventory-plan.md`).
+    - **Kitchen** (always on) makes KOT/BOT tickets and their numbers. **Kds** (optional) holds the kitchen and bar screens' endpoints and ticket status changes; with it off, tickets only print.
+    - Licensing and settings are not modules: they live in `app/Core/Licensing` and `app/Core/Settings`, because every module check reads them.
 - **Domain models** extend `App\Core\Models\BaseModel`, which gives ULID keys, soft deletes and `$guarded = ['id']`. Migrations use `$table->ulid('id')->primary()`, `foreignUlid(...)`, `ulidMorphs(...)`, `timestamps()` and `softDeletes()`. **Never use auto-increment IDs or `morphs()` for domain data.**
   - `App\Models\User` also uses ULIDs (it stays in `app/Models` for Laravel auth).
 - **Business logic goes in single-purpose Action classes** (e.g. `FireOrderToKitchen`, `MergeTables`, `BookRoom`). Controllers stay thin. Validate with Form Requests and return API Resources.
@@ -121,7 +123,7 @@ composer audit                    # known vulnerabilities in PHP packages
 ### Which skill or tool to use (check at the start of every task)
 | Task | Use |
 |---|---|
-| **Starting or continuing a POS feature (F0–F13)** | **`pos-feature` skill first**. It loads `docs/prototype-spec.md` for that feature and the session log |
+| **Starting or continuing a feature (F0–F25)** | **`pos-feature` skill first**. It loads `docs/prototype-spec.md` for that feature and the session log |
 | Planning any new module | Read `docs/architecture-plan.md` and the feature's section of `docs/prototype-spec.md`, then write the plan first (Workflow below) |
 | Laravel code: models, migrations, Actions, controllers, jobs, policies | `laravel-best-practices` skill + Boost `search-docs`; check tables with `database-schema` |
 | Backend tests (Pest) | `testing-best-practices` skill |

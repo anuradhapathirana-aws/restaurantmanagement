@@ -1,11 +1,16 @@
 ---
 name: pos-feature
-description: Start, continue or finish building one Restaurant POS feature (F0–F13) exactly as the approved prototype shows it. Use at the start of every feature chat session, when the user names a feature such as "F05", "kitchen display", "reservations" or "cash-up", or asks to build, continue or check a POS screen against the prototype.
+description: Start, continue or finish building one Restaurant POS feature (F0–F25) exactly as the approved prototype and the plans describe it. Use at the start of every feature chat session, when the user names a feature such as "F05", "kitchen display", "reservations" or "cash-up", or asks to build, continue or check a POS screen against the prototype.
 ---
 
 # Build one POS feature exactly like the prototype
 
-The client approved the clickable prototype `docs/prototype/demo-bistro-pos.html`. The real POS (`backend/` + `pos-app/`) must look and behave exactly like it. `docs/prototype-spec.md` writes it down as features F0–F13. Work on **one feature per branch**; a feature may take several chat sessions.
+The client approved the clickable prototype `docs/prototype/demo-bistro-pos.html`. The real POS (`backend/` + `pos-app/`) must look and behave exactly like it. `docs/prototype-spec.md` writes it down as features F0–F13, and its feature map lists the planned features F14–F25. Work on **one feature per branch**; a feature may take several chat sessions.
+
+**Three kinds of feature** (see the feature map):
+- **F0–F13:** in the prototype. Build them exactly as it shows.
+- **Prototype first** (F17–F20): not designed yet. Don't write code. Design the screens in the prototype and the spec with the `frontend-design` skill, get the user's (and the client's) OK, then build.
+- **No prototype screens** (F14–F16 admin, F21–F25 platform): the design is in `architecture-plan.md`, `installation-profile.md` and `inventory-plan.md`. Load those instead of a spec section; admin screens follow Filament's standard look.
 
 ## 1. Find the feature and its state
 1. Map the user's request to one row of the feature map at the top of `docs/prototype-spec.md`.

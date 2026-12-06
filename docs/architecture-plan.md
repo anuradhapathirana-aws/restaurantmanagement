@@ -11,7 +11,7 @@ You are building a restaurant and hotel POS from scratch (the repo has only a RE
 
 Team: PHP/Laravel and JS/TS. Devices: Windows touch POS, Android tablets, kitchen screen (KDS), and a bar screen or bar printer.
 
-**The approved UI prototype is the build target.** [`docs/prototype/demo-bistro-pos.html`](prototype/demo-bistro-pos.html) shows every screen, and [`docs/prototype-spec.md`](prototype-spec.md) writes down every screen, rule, number and message from it, split into features F0–F13. The real POS must look and behave exactly like the prototype (§3.7).
+**The approved UI prototype is the build target.** [`docs/prototype/demo-bistro-pos.html`](prototype/demo-bistro-pos.html) shows every screen, and [`docs/prototype-spec.md`](prototype-spec.md) writes down every screen, rule, number and message from it, split into features F0–F13 (plus F14–F25, planned). The real POS must look and behave exactly like the prototype (§3.7).
 
 **Decision: this is not SaaS.** Each client gets their **own server and their own installation and database**. No client data is ever shared or stored with other clients.
 
@@ -92,7 +92,7 @@ Rules for third-party skills: read every `SKILL.md` and bundled script before in
 Layout: `app/Modules/<Module>/{Models,Actions,Http,Events,Policies,Database}`. Each module registers its own routes, migrations and permissions, and the license/config file can switch it on or off.
 
 Modules:
-- `Licensing/Features`
+- `Core/Licensing` (always on; lives in `app/Core/Licensing`, not in `app/Modules`, because every module check reads it)
 - `Auth/Users/Roles` (PIN, shifts, cash-up)
 - `Menu` (items, variants, modifiers, combos, price per order type, tax, **station routing**)
 - `Orders` (`order_type`: dine_in | buffet | takeaway | pickup | delivery | pickme | ubereats | room_service)
@@ -102,7 +102,8 @@ Modules:
   - Extra drinks and à la carte dishes on the same bill are sent to the kitchen or bar as usual.
   - Service charge applies.
 - `Tables` (floors, table map, status, **merge/split**)
-- `Kitchen` (KOT/BOT, KDS states)
+- `Kitchen` (KOT/BOT tickets and their numbers; always on)
+- `Kds` (optional: kitchen and bar screens, ticket status changes and their Reverb pushes; off = tickets only print)
 - `Printing`
 - `Billing` (bill split, discounts, service charge, multi-payment, voids/refunds with manager approval)
 - `Rooms` (types, rooms, bookings, check-in/out, charge-to-room)
@@ -133,7 +134,7 @@ Modules:
   - If a seated reservation's order is cleared or voided, the booking goes back to *Reserved* with its advance.
   - Status is one of `booked | seated | completed | cancelled | no-show`, and every change is audited.
 - **Table merge/split:** merge moves orders into one target order, with an audit trail. Split moves selected lines or quantities to a new order or table. Bill split is a separate feature.
-- **Money:** `DECIMAL(12,2)` or integer cents, never floats. Snapshot price and tax onto order lines.
+- **Money:** `DECIMAL(12,2)`, never floats or integer cents. Snapshot price and tax onto order lines.
 
 ### 3.3 Offline and optional sync
 - The local server works on its own, so being "offline" only means losing the internet. The LAN keeps working.
@@ -211,14 +212,14 @@ Laravel and MySQL on the hotel server stay the only source of truth. Each termin
     - Top-level order-type tabs **52px**, with the icon above the label.
     - Categories, Send and Pay **48px**.
     - Item tiles 72px.
-    - Function keys and keypad keys 40 to 44px.
+    - Function keys and keypad keys 40px.
     - Inputs 36px.
     - Minor controls (qty ±, remove, chips) at least **32px**.
     - Leave a gap between neighbouring targets.
   - KDS ticket item text stays larger (≥13.5px) because it is read from a distance.
 - Flow: **order type → table/customer → items → fire KOT → pay**.
-- The Order screen has a **function bar** (Hold, Reprint KOT/BOT, Open drawer, Discount, Split bill, Void order, Customer, Cash-up, plus free slots). New modules add their buttons there instead of changing the layout.
-- Colour-coded floor plan with drag-to-merge. Modifier popups. Item search plus category grid.
+- The Order screen has a **function bar** grouped by job: Order (Hold, Reprint), Bill (Discount, Split, Void), Shift (Drawer, Cash-up, Customer, plus a free slot). New modules add their buttons there instead of changing the layout.
+- Colour-coded floor plan; tap tables to select them, then merge. Modifier popups. Item search plus category grid.
 - Every table shows its **style** (Rectangle, Round, U-shape, T-shape, Long/I-shape), set by the admin when the table is created, so the cashier knows what the guests will sit at.
   - The icon appears on floor-plan tiles, the free-tables bar and reservation chips.
   - The style name appears in the order context bar, the "table opened" message, reservation details and the Move items list.
@@ -229,10 +230,10 @@ Laravel and MySQL on the hotel server stay the only source of truth. Each termin
   - **Ready for the next guest:** a setting per outlet or terminal decides what the cart does after Send, Print bill and payment: keep the order, clear the cart, or clear and open the floor plan.
     - The order always stays open on its table and under Open orders until it is paid.
     - Details are in `prototype-spec.md` §2.8 and `configuration-plan.md` (orders).
-  - **Undo instead of confirm** for removing or clearing items not yet sent (5 s). Sent items still need a manager PIN to void.
+  - **Undo instead of confirm** for removing or clearing items not yet sent (6 s, `orders.undo_seconds`). Sent items still need a manager PIN to void.
   - **Disabled buttons explain why** (helper line under the cart actions, tooltip on function keys).
   - A **step guide** in the cart (Type › Table/Customer › Items › Send › Pay) highlights the current step.
-  - Item tiles show **how many are already in the order**. A **quick-qty** strip (×2 ×3 ×5) sets the next tap.
+  - Item tiles show **how many are already in the order** ("2 in order", "2 sent + 1").
   - Search: `/` focuses it, Enter adds the item when exactly one matches, Esc clears it.
   - The cart **Total** is the largest number. Send (sapphire), Pay (green, the only green action) and Print bill (secondary) have distinct roles.
 - Touch input without a physical keyboard:
@@ -251,7 +252,7 @@ Laravel and MySQL on the hotel server stay the only source of truth. Each termin
   - The order note lives behind a Note button in the cart header. When set, it shows as the first row of the list.
   - An **on-screen keyboard** slides up when a text field is tapped (QWERTY, symbols, and a phone pad for phone fields). It shows the field name and value in its own bar, so a covered field is still readable. It can be turned off from the rail.
 - Navigation is a **left rail** (Order, Tables, Rooms, Kitchen, Cash-up, network, keyboard toggle, current user/lock), which saves vertical space on 1366×768.
-- **Sign-in:** staff tile + 4-digit PIN; the first cashier of the day opens a shift with an opening float. Waiters can send and print bills but not take payment.
+- **Sign-in:** staff tile + 4-digit PIN; a cashier, manager or receptionist whose cash drawer has no open shift opens one with an opening float (one shift per drawer: restaurant POS-01, front desk FD-01). Waiters can send and print bills but not take payment.
 - **Billing tools:** order discount (% or amount), split bill (equal shares or by item, service and VAT shared proportionally), void order, and multi-method payment. Anything above the cashier limit asks for a manager PIN; a signed-in manager approves directly.
 - **Cash-up:** count notes and coins, see expected vs counted with the difference, print an X report, and close the shift with a Z report (manager approval).
 - Notifications never cover an open dialog, and at most two show at a time.
@@ -306,17 +307,17 @@ The stack is fast enough. Rush-hour speed comes from these rules, built in from 
 ---
 
 ## 4. Phased roadmap
-Each phase is built as the prototype features (F0–F13) from [`prototype-spec.md`](prototype-spec.md), one feature per branch and chat session.
+Each phase is built as the features in the feature map of [`prototype-spec.md`](prototype-spec.md) (F0–F25), one feature per branch and chat session. Features marked **prototype first** are designed in the prototype, with the client's OK, before they are built.
 
 | Phase | What | Prototype features |
 |---|---|---|
 | 1. Foundation | Laravel + React repo, module skeleton, auth/roles/PIN, license/feature flags, ULIDs, CI, design tokens and shared components | F0, F1 |
-| 2. Menu + Orders + Tables | Order screen and cart, order types, buffet, floor plan with merge/split/move, free-tables bar, open orders and hold | F2, F3, F4, F6, F7, F13 |
-| 3. Kitchen | KOT/BOT, printing, KDS/Bar screen (Reverb) | F5 |
-| 4. Billing | Line edit, discounts, voids, approval, payment, split bill, receipts, reservations with advance, shifts and cash-up | F9, F10, F8, F11 |
-| 5. Rooms | Availability search, booking, charge-to-room | F12 |
-| 6. Installer | Backups and the update mechanism for client servers | – |
-| 7. Reports and integrations | Admin reports, then Aggregators and the optional client cloud node + sync | – |
+| 2. Menu + Orders + Tables | Order screen and cart, order types, buffet, floor plan with merge/split/move, free-tables bar, open orders and hold; sold-out dishes (prototype first) | F2, F3, F4, F6, F7, F13, F20 |
+| 3. Kitchen | KOT/BOT, printing, KDS/Bar screen (Reverb); Windows desktop app with direct printing | F5, F21 |
+| 4. Billing | Line edit, discounts, voids, approval, payment, split bill, receipts, reservations with advance, shifts and cash-up; then refunds of paid bills (prototype first) | F9, F10, F8, F11, F19 |
+| 5. Rooms | Availability search, booking, check-in, charge-to-room; then check-out and the room bill (prototype first) | F12, F18 |
+| 6. Installer | `pos:install` / `pos:edition`, backups and the update mechanism for client servers | F22 |
+| 7. Reports and integrations | Admin reports, then the optional client cloud node + sync, then Aggregators | F23, F25, F24 |
 | 8. Inventory | Stock basics and retail first, then recipes and food cost, purchasing, touch screens ([`inventory-plan.md`](inventory-plan.md)) | F14, F15, F16, F17 |
 | 9. Later | Accounts payable, loyalty (the Customer key in F2), owner mobile app | – |
 
@@ -325,6 +326,7 @@ Each phase is built as the prototype features (F0–F13) from [`prototype-spec.m
 - tables and sections, with each table's seats and **style** (Rectangle, Round, U-shape, T-shape, Long/I-shape) (F6);
 - buffet sessions and prices (F4);
 - settings: tax, service, discount limit, branding, receipt address (F0/F10);
+- terminals (register, prefixes, versions, Refresh) and About this installation (F0, Refresh in F13);
 - printers (F5);
 - staff and photos (F1);
 - rooms (F12);

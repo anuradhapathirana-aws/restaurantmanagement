@@ -169,7 +169,7 @@ For people standing at the shelf or the delivery door. **They are new design: th
 - **Request from store:** the kitchen or bar creates a transfer in `requested`.
 
 ### 9.3 POS changes
-None in F14–F16. The sold-out flag uses the existing 86 switch. Any visible POS change (a stock badge on retail items, "Return to stock?" on void) is design work for the prototype first.
+None in F14–F16. The sold-out flag uses `menu_item_outlet.is_available`; how a sold-out dish shows on the POS, and who can switch it, is **F20** (prototype first), so `inventory.auto_sold_out` needs F20 before it can be switched on. Any visible POS change (a stock badge on retail items, "Return to stock?" on void) is design work for the prototype first.
 
 ---
 
