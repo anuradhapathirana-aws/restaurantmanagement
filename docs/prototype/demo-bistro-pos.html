@@ -875,7 +875,9 @@ const openOrders = () => Object.values(S.orders).filter(o => (o.status === 'open
 
 function mkOrder(type, opt = {}) {
   const id = 'o' + (++seq.oid);
-  const o = {id, no:'A-' + pad(++seq.order), type, tableIds:opt.tableIds || [], guests:opt.guests || 0,
+  /* The order number comes from the server when the order is first saved (Send, Hold, Print bill, or a table opened).
+     Until then the cart says "new order" (decision D1, F2). */
+  const o = {id, no:'A-' + pad(++seq.order), saved:!!(opt.at || (opt.tableIds && opt.tableIds.length)), type, tableIds:opt.tableIds || [], guests:opt.guests || 0,
     customer:{name:'', phone:'', address:'', ref:'', time:'', room:'', ...(opt.customer || {})}, lines:[], note:opt.note || '',
     status:'open', openedAt:opt.at || Date.now(), billedAt:null, disc:null, split:null,
     buffet: type === 'buffet' ? {session: new Date().getHours() < 17 ? 'lunch' : 'dinner', adults:0, kids:0} : null};
@@ -897,15 +899,19 @@ function addLine(o, item, qty = 1, mods = [], note = '') {
   o.lines.push(l);
   return l;
 }
+const shownNo = o => o.saved ? o.no : '';
 function orderLabel(o) {
-  if (o.type === 'dine') return o.tableIds.length ? 'Table ' + o.tableIds.join(' + ') : MOD.tables ? 'Dine-in' : 'Dine-in ' + (o.customer.name || o.no);
-  if (o.type === 'buffet') return `${BUFFET[o.buffet.session].label} buffet ${o.customer.name || o.no}`;
-  if (o.type === 'take') return 'Takeaway ' + (o.customer.name || o.no);
-  if (o.type === 'pickup') return 'Pickup ' + (o.customer.name || o.no) + (o.customer.time ? ' at ' + o.customer.time : '');
+  return orderLabelRaw(o).replace(/\s+$/, '');
+}
+function orderLabelRaw(o) {
+  if (o.type === 'dine') return o.tableIds.length ? 'Table ' + o.tableIds.join(' + ') : MOD.tables ? 'Dine-in' : 'Dine-in ' + (o.customer.name || shownNo(o));
+  if (o.type === 'buffet') return `${BUFFET[o.buffet.session].label} buffet ${o.customer.name || shownNo(o)}`;
+  if (o.type === 'take') return 'Takeaway ' + (o.customer.name || shownNo(o));
+  if (o.type === 'pickup') return 'Pickup ' + (o.customer.name || shownNo(o)) + (o.customer.time ? ' at ' + o.customer.time : '');
   if (o.type === 'room') { const b = S.bookings.find(x => x.id === o.customer.room); return b ? 'Room ' + b.roomId + ', ' + b.guest : 'Room service'; }
-  if (o.type === 'delivery') return 'Delivery ' + (o.customer.name || o.no);
-  if (o.type === 'pickme') return 'PickMe ' + (o.customer.ref || o.no);
-  return 'Uber Eats ' + (o.customer.ref || o.no);
+  if (o.type === 'delivery') return 'Delivery ' + (o.customer.name || shownNo(o));
+  if (o.type === 'pickme') return 'PickMe ' + (o.customer.ref || shownNo(o));
+  return 'Uber Eats ' + (o.customer.ref || shownNo(o));
 }
 const hasService = o => o.type === 'dine' || o.type === 'room' || o.type === 'buffet';
 /* Keep the buffet cover lines in step with the guest counts and the chosen session. */
@@ -958,6 +964,7 @@ function sendOrder(o, at) {
     ls.forEach(l => l.ticket = t.no);
     out.push(t);
   }
+  if (out.length) o.saved = true;
   if (o.status === 'billed') { o.status = 'open'; o.billedAt = null; }
   return out;
 }
@@ -1329,7 +1336,7 @@ function cartHTML(o) {
     : 'Everything is sent. Print the bill or take payment.';
   const discLabel = o.disc ? `Discount (${o.disc.type === 'pct' ? o.disc.value + '%' : 'LKR ' + fmt0(o.disc.value)})` : 'Discount';
   return `${stepsHTML(o)}<div class="cart-head">
-      <div><div class="lbl">${TYPE_LABEL[o.type]}, order ${o.no}</div><h2 id="cart-title">${esc(orderLabel(o))}</h2></div>
+      <div><div class="lbl">${TYPE_LABEL[o.type]}, ${o.saved ? 'order ' + o.no : 'new order'}</div><h2 id="cart-title">${esc(orderLabel(o))}</h2></div>
       <div class="head-btns"><button class="ib ${o.note ? 'has-note' : ''}" data-act="note-open" title="${o.note ? 'Edit the order note' : 'Add an order note for the kitchen and bar'}" aria-label="Order note">${SI.note}</button>
       <button class="btn sm" data-act="open-orders">Open orders (${openN})</button></div>
     </div>
@@ -2516,7 +2523,7 @@ const A = {
   bill() {
     const o = activeOrder();
     if (unsentCount(o)) sendOrder(o);
-    o.status = 'billed'; o.billedAt = Date.now();
+    o.status = 'billed'; o.billedAt = Date.now(); o.saved = true;
     const left = afterStep(o, 'bill');
     render();
     showModal(`${head('Bill printed', `Printed on the counter printer. The table now shows “Bill printed”.${left}`)}<div class="m-body"><div class="tickets">${paperBill(o)}</div></div>
@@ -2602,7 +2609,7 @@ const A = {
   activate(el) { const o = S.orders[el.dataset.id]; S.activeId = o.id; S.orderType = o.type; closeModal(); go('order'); },
   hold() {
     const o = activeOrder(); if (!o) return;
-    const un = unsentCount(o);
+    const un = unsentCount(o); o.saved = true;
     if (o.type === 'dine') S.activeId = null; else { const prev = o.id; newDraft(o.type); if (S.activeId === prev) S.activeId = mkOrder(o.type).id; }
     render();
     toast(`${orderLabel(o)} held${un ? ` with ${un} item${un === 1 ? '' : 's'} not sent` : ''}. Find it under Open orders.`);

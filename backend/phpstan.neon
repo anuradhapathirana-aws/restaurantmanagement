@@ -15,5 +15,7 @@ parameters:
         - app/Core/Database/Migrations
         - app/Modules/Auth/Database/Migrations
         - app/Modules/Billing/Database/Migrations
+        - app/Modules/Menu/Database/Migrations
+        - app/Modules/Orders/Database/Migrations
     # Models declare casts in a casts() method (Laravel 11+); read them from there.
     parseModelCastsMethod: true

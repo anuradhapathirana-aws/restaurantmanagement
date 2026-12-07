@@ -1,0 +1,398 @@
+/*
+ * Order screen (spec §2; prototype orderView, addItem, addAndShow, scanned, searchEnter
+ * and the keydown handler). Local-first: every tap changes the cart on this terminal at
+ * once; nothing here waits for the server.
+ */
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { EmptyState } from '@/components/pos'
+import { useMenu } from '@/features/menu/api'
+import { itemGroups, searchItems } from '@/features/menu/selectors'
+import { POPULAR, type MenuItem } from '@/features/menu/types'
+import {
+  activeOrder,
+  addToOrder,
+  chooseOrderType,
+  hydrateCart,
+  openOrderCount,
+  saveNote,
+  useCart,
+} from '@/stores/cart'
+import { can as canDo, useSession } from '@/stores/session'
+import { useTerminal } from '@/stores/terminal'
+import { toast } from '@/stores/toast'
+import { lastOpenLine, rulesFrom, tileBadges, totals, DEFAULT_RULES } from '../cartRules'
+import { rateLabel, useFormatters } from '../format'
+import { BarcodeScanner, looksLikeBarcode } from '../scanner'
+import { CartPanel, type CartView } from './CartPanel'
+import { AddByCodeDialog, OptionsDialog, OrderNoteDialog } from './Dialogs'
+import {
+  chosenOptions,
+  codeKey,
+  initialSelection,
+  lineInput,
+  type CodeState,
+  type OptionsState,
+} from '../dishes'
+import { FunctionBar } from './FunctionBar'
+import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
+
+const NO_TABLE = 'Select a table first, then add dishes.'
+
+type Modal =
+  { kind: 'code'; state: CodeState } | { kind: 'options'; state: OptionsState } | { kind: 'note' } | null
+
+export function OrderScreen() {
+  const { index, failed } = useMenu()
+  const config = useTerminal((s) => s.config)
+  const settings = useTerminal((s) => s.settings)
+  const user = useSession((s) => s.user)
+  const fmt = useFormatters()
+
+  const types = useMemo(() => config?.outlet.order_types ?? [], [config])
+  const tablesOn = config?.installation.modules.tables !== false
+  const hydrated = useCart((s) => s.hydrated)
+  const orderType = useCart((s) => s.orderType)
+  const orders = useCart((s) => s.orders)
+  const activeId = useCart((s) => s.activeId)
+  const order = activeOrder({ orders, activeId })
+
+  const [cat, setCat] = useState<string>(POPULAR)
+  const [query, setQuery] = useState('')
+  const [modal, setModal] = useState<Modal>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const gridRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    void hydrateCart(types[0]?.type ?? 'dine_in')
+  }, [types])
+
+  // An order type switched off in Admin: show the first one that is on.
+  useEffect(() => {
+    if (hydrated && types.length && !types.some((t) => t.type === orderType)) {
+      chooseOrderType(types[0]!.type, tablesOn)
+    }
+  }, [hydrated, types, orderType, tablesOn])
+
+  const dineNoTable = orderType === 'dine_in' && tablesOn && !order
+
+  /* ---------- adding dishes (prototype addItem) ---------- */
+
+  const requestAdd = useCallback(
+    (item: MenuItem, qty: number) => {
+      if (!index) return
+      const type = useCart.getState().orderType
+      const cur = activeOrder()
+      if (!cur && type === 'dine_in' && tablesOn) {
+        toast(NO_TABLE)
+        return
+      }
+      const groups = itemGroups(index, item)
+      if (groups.length) {
+        // Repeat the choices of this dish's newest unsent line, so Add raises that line.
+        const prev = cur ? lastOpenLine(cur, item.id) : undefined
+        setModal({
+          kind: 'options',
+          state: { item, sel: initialSelection(groups, prev?.options), note: prev?.note ?? '', qty },
+        })
+        return
+      }
+      addToOrder(lineInput(index, item, cur?.type ?? type), qty)
+    },
+    [index, tablesOn],
+  )
+
+  const openCode = useCallback(
+    (first = '') => {
+      if (useCart.getState().orderType === 'dine_in' && tablesOn && !activeOrder()) {
+        toast(NO_TABLE)
+        return
+      }
+      setModal({ kind: 'code', state: { buf: codeKey('', first), qty: 1, added: '' } })
+    },
+    [tablesOn],
+  )
+
+  const scanned = useCallback(
+    (code: string) => {
+      const item = index?.byBarcode.get(code)
+      if (!item) {
+        toast(
+          `No item has the barcode ${code}. Add it with 123 and its item code, or ask a manager to add this barcode.`,
+          { label: 'Add by code', run: () => openCode() },
+        )
+        return
+      }
+      requestAdd(item, 1)
+    },
+    [index, openCode, requestAdd],
+  )
+
+  const addByCode = useCallback(
+    (next: boolean) => {
+      if (!index || modal?.kind !== 'code') return
+      const c = modal.state
+      const it = index.byCode.get(c.buf)
+      if (!it) return
+      setModal(null)
+      // A dish with options opens the options dialog instead (spec §2.3).
+      requestAdd(it, c.qty)
+      if (itemGroups(index, it).length) return
+      if (next) setModal({ kind: 'code', state: { buf: '', qty: 1, added: `${c.qty} × ${it.name}` } })
+      else toast(`Added ${c.qty} × ${it.name}.`)
+    },
+    [index, modal, requestAdd],
+  )
+
+  const codeTyped = useCallback((digits: string) => {
+    setModal((m) =>
+      m?.kind === 'code'
+        ? { kind: 'code', state: { ...m.state, buf: [...digits].reduce(codeKey, m.state.buf) } }
+        : m,
+    )
+  }, [])
+
+  /* ---------- search (prototype searchEnter) ---------- */
+
+  const clearSearch = useCallback(() => setQuery(''), [])
+
+  const searchEnter = () => {
+    if (!index) return
+    const q = query.trim()
+    if (!q) return
+    if (looksLikeBarcode(q)) {
+      setQuery('')
+      scanned(q)
+      return
+    }
+    const list = searchItems(index, q)
+    if (list.length === 1 && list[0]) {
+      setQuery('')
+      requestAdd(list[0], 1)
+    } else {
+      toast(list.length ? `${list.length} dishes match. Tap the one you want.` : 'No dish matches.')
+    }
+  }
+
+  /* ---------- physical keyboard and barcode scanner (prototype keydown, scanKey) ---------- */
+
+  const live = useRef({ modal, openCode, scanned, codeTyped, addByCode })
+  useEffect(() => {
+    live.current = { modal, openCode, scanned, codeTyped, addByCode }
+  })
+
+  useEffect(() => {
+    const scanner = new BarcodeScanner({
+      onTyped: (digits) => {
+        const m = live.current.modal
+        if (m?.kind === 'code') live.current.codeTyped(digits)
+        else if (!m) {
+          live.current.openCode(digits[0])
+          if (digits.length > 1) live.current.codeTyped(digits.slice(1))
+        }
+      },
+      onScan: (code) => {
+        if (live.current.modal?.kind === 'code') setModal(null)
+        live.current.scanned(code)
+      },
+    })
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      const typing =
+        !!target &&
+        (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+      if (typing || e.ctrlKey || e.metaKey || e.altKey) return
+      const m = live.current.modal
+      if ((!m || m.kind === 'code') && scanner.key(e.key)) {
+        if (e.key === 'Enter') e.preventDefault()
+        return
+      }
+      if (m?.kind === 'code') {
+        if (e.key === 'Backspace') {
+          e.preventDefault()
+          setModal({ kind: 'code', state: { ...m.state, buf: codeKey(m.state.buf, 'b') } })
+        } else if (e.key === 'Enter') {
+          e.preventDefault()
+          live.current.addByCode(false)
+        }
+        return
+      }
+      if (m) return
+      if (e.key === '/') {
+        e.preventDefault()
+        searchRef.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('keydown', onKeyDown)
+      scanner.dispose()
+    }
+  }, [])
+
+  /* ---------- what the screen shows ---------- */
+
+  const items = useMemo(() => {
+    if (!index) return []
+    return query.trim() ? searchItems(index, query) : (index.byCategory.get(cat) ?? [])
+  }, [index, query, cat])
+
+  const badges = useMemo(() => tileBadges(order), [order])
+  const rules = useMemo(() => (settings ? rulesFrom(settings) : DEFAULT_RULES), [settings])
+
+  const view = useMemo<CartView | null>(() => {
+    if (!order || !index) return null
+    const typeInfo = types.find((t) => t.type === order.type)
+    const rate = typeInfo?.service_charge_rate ?? '0'
+    const hasService = Number(rate) > 0
+    const shownRate = hasService
+      ? rate
+      : (types.find((t) => Number(t.service_charge_rate) > 0)?.service_charge_rate ?? rate)
+    const t = totals(order.lines, order.discount, rate, rules)
+    const rateIds = [...t.taxLines.keys()]
+    const taxRate =
+      rateIds.length === 1
+        ? index.taxRates.get(rateIds[0] ?? '')
+        : rateIds.length
+          ? undefined
+          : index.menu.tax_rates[0]
+    const typeLabel = typeInfo?.label ?? order.type
+    return {
+      title: order.type === 'dine_in' && tablesOn ? 'Dine-in' : typeLabel,
+      typeLabel,
+      serviceLabel: `Service ${rateLabel(shownRate)}%`,
+      hasService,
+      // Admin names a rate "VAT 18%"; a name without the % gets it added.
+      taxLabel: taxRate
+        ? taxRate.name.includes('%')
+          ? taxRate.name
+          : `${taxRate.name} ${rateLabel(taxRate.rate)}%`
+        : 'Tax',
+      totals: t,
+    }
+  }, [order, index, types, rules, tablesOn])
+
+  if (!index) {
+    return (
+      <section className="pane empty" style={{ flex: 1, justifyContent: 'center' }}>
+        {failed ? <EmptyState message="Can't reach the hotel server." /> : null}
+      </section>
+    )
+  }
+
+  const userCan = (p: string) => canDo(user, p)
+  const hasSent = !!order?.lines.some((l) => l.ticket !== null && l.ticket !== 'Buffet')
+
+  return (
+    <section className="order-view">
+      <CategoryList
+        index={index}
+        current={cat}
+        searching={!!query}
+        onPick={(id) => {
+          setCat(id)
+          setQuery('')
+          if (gridRef.current) gridRef.current.scrollTop = 0
+        }}
+      />
+      <div className="pane menu-pane">
+        <OrderTypeTabs types={types} current={orderType} onPick={(t) => chooseOrderType(t, tablesOn)} />
+        {dineNoTable ? (
+          <div className="ctx">
+            <div className="ctx-main">
+              <strong>No table yet</strong>
+              <span className="ctx-note">Dine-in orders start from a table.</span>
+            </div>
+            <button type="button" className="btn sm primary" title="Comes with a later update." disabled>
+              Select table
+            </button>
+          </div>
+        ) : null}
+        <SearchRow
+          query={query}
+          inputRef={searchRef}
+          onChange={setQuery}
+          onClear={clearSearch}
+          onEnter={searchEnter}
+          onCode={() => openCode()}
+        />
+        <DishGrid
+          index={index}
+          items={items}
+          query={query}
+          orderType={order?.type ?? orderType}
+          badges={badges}
+          fmt={fmt}
+          onTap={(i) => requestAdd(i, 1)}
+          onClearSearch={clearSearch}
+          gridRef={gridRef}
+        />
+        <FunctionBar
+          hasLines={!!order?.lines.length}
+          hasSent={hasSent}
+          can={userCan}
+          role={user?.role ?? ''}
+        />
+      </div>
+      <CartPanel
+        order={order}
+        view={view}
+        tableStep={orderType === 'dine_in' && tablesOn}
+        dineNoTable={dineNoTable}
+        openCount={openOrderCount({ orders, activeId })}
+        canPay={userCan('orders.pay')}
+        fmt={fmt}
+        onNote={() => setModal({ kind: 'note' })}
+      />
+
+      {modal?.kind === 'code' ? (
+        <AddByCodeDialog
+          state={modal.state}
+          index={index}
+          orderType={order?.type ?? orderType}
+          fmt={fmt}
+          onKey={(k) =>
+            setModal({ kind: 'code', state: { ...modal.state, buf: codeKey(modal.state.buf, k) } })
+          }
+          onQty={(d) =>
+            setModal({
+              kind: 'code',
+              state: { ...modal.state, qty: Math.min(99, Math.max(1, modal.state.qty + d)) },
+            })
+          }
+          onAdd={addByCode}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+      {modal?.kind === 'options' ? (
+        <OptionsDialog
+          state={modal.state}
+          index={index}
+          orderType={order?.type ?? orderType}
+          fmt={fmt}
+          onChange={(state) => setModal({ kind: 'options', state })}
+          onAdd={() => {
+            const s = modal.state
+            setModal(null)
+            addToOrder(
+              lineInput(index, s.item, activeOrder()?.type ?? orderType),
+              s.qty,
+              chosenOptions(itemGroups(index, s.item), s.sel),
+              s.note.trim(),
+            )
+          }}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+      {modal?.kind === 'note' && order ? (
+        <OrderNoteDialog
+          note={order.note}
+          onSave={(text) => {
+            setModal(null)
+            saveNote(text)
+          }}
+          onClose={() => setModal(null)}
+        />
+      ) : null}
+    </section>
+  )
+}

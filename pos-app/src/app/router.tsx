@@ -9,6 +9,7 @@ import { useTerminal } from '@/stores/terminal'
 import { toast } from '@/stores/toast'
 import { homeView, resolveView, type View } from './nav'
 import { SignInScreen } from '@/features/auth/components/SignInScreen'
+import { OrderScreen } from '@/features/orders/components/OrderScreen'
 import { Placeholder } from './screens'
 import { Shell } from './Shell'
 
@@ -55,7 +56,7 @@ export function posRouter(): PosRouter {
         ...SCREENS.map((s) => ({
           path: `/${s.view}`,
           loader: guard(s.view),
-          element: <Placeholder title={s.title} feature={s.feature} />,
+          element: s.view === 'order' ? <OrderScreen /> : <Placeholder title={s.title} feature={s.feature} />,
         })),
         /* [development only] The shared components in their prototype states (f00.md §3.6). Not in production builds. */
         ...(import.meta.env.DEV

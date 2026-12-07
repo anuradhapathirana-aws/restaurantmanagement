@@ -7,7 +7,7 @@
 import type { MoneyFormat, RoundingMode } from './money'
 
 export type OrderTypeCode =
-  'dine_in' | 'buffet' | 'takeaway' | 'pickup' | 'delivery' | 'pickme' | 'uber_eats' | 'room_service'
+  'dine_in' | 'buffet' | 'takeaway' | 'pickup' | 'delivery' | 'pickme' | 'ubereats' | 'room_service'
 
 export type ModuleName = 'tables' | 'rooms' | 'aggregators' | 'kds' | 'inventory' | 'loyalty' | 'sync'
 

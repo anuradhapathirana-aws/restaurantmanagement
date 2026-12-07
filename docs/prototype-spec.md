@@ -398,6 +398,7 @@ The edition and module flags come from the **installation profile** ([`installat
 1. **Step guide:** Type › Table (or Customer) › Items › Send › Pay. Done steps show ✓, and the current one is highlighted.
 2. **Header:**
    - A small label "{Type}, order A-0119" and a large title (`Table T2`, `Takeaway Kasun`, …).
+   - **The order number comes from the server** when the order is first saved: Send, Hold, Print bill, or opening a table. Until then the label reads "{Type}, new order" and the title has no number (`Takeaway`, `Takeaway Kasun`). Numbers stay unique even when several terminals take orders at once (decision D1, F2).
    - A **Note** icon button, with a dot when a note exists.
    - **Open orders (N)**, where N counts open orders plus upcoming reservations.
 3. **Status note** when the bill is printed: "Bill printed at 20:14. Waiting for payment."

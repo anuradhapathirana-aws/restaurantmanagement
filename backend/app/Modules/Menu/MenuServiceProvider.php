@@ -1,0 +1,22 @@
+<?php
+
+namespace App\Modules\Menu;
+
+use App\Modules\Menu\Models\MenuCategory;
+use App\Modules\Menu\Models\MenuItem;
+use App\Modules\Menu\Models\ModifierGroup;
+use App\Modules\Menu\Models\TaxRate;
+use App\Modules\Menu\Policies\MenuPolicy;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+/** The menu: Admin → Menu and the terminal's menu cache (F2). */
+final class MenuServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        foreach ([MenuCategory::class, MenuItem::class, ModifierGroup::class, TaxRate::class] as $model) {
+            Gate::policy($model, MenuPolicy::class);
+        }
+    }
+}

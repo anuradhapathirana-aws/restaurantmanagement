@@ -65,10 +65,26 @@ arch('core controllers stay thin: no DB facade')
 
 $models = moduleNamespaces('Models');
 if ($models !== []) {
+    // Money and link rows are never soft-deleted (database-plan.md: orders are voided, a dish
+    // stops being sold at an outlet by removing its link): they extend CoreModel, by name.
+    $neverSoftDeleted = [
+        'App\Modules\Menu\Models\MenuItemOutlet',
+        'App\Modules\Menu\Models\MenuItemPrice',
+        'App\Modules\Orders\Models\Order',
+        'App\Modules\Orders\Models\OrderLine',
+        'App\Modules\Orders\Models\OrderLineModifier',
+        'App\Modules\Orders\Models\OrderTaxLine',
+    ];
+
     arch('domain models extend BaseModel')
         ->expect($models)
         ->classes()
-        ->toExtend('App\Core\Models\BaseModel');
+        ->toExtend('App\Core\Models\BaseModel')
+        ->ignoring($neverSoftDeleted);
+
+    arch('money and link rows extend CoreModel (never soft-deleted)')
+        ->expect($neverSoftDeleted)
+        ->toExtend('App\Core\Models\CoreModel');
 }
 
 $controllers = moduleNamespaces('Http/Controllers');

@@ -4,6 +4,10 @@
  * console error (spec §14: no console errors).
  */
 import { test as base, expect, type Page } from '@playwright/test'
+import MENU from './menu.json' with { type: 'json' }
+
+/* The seeded menu (backend MenuSeeder: the prototype's 41 dishes), as GET /api/menu sends it. */
+export { MENU }
 
 export const CONFIG = {
   terminal: {
@@ -15,7 +19,21 @@ export const CONFIG = {
     ticket_prefix: 'P1',
     has_cash_drawer: true,
   },
-  outlet: { id: '01OUTLET', code: 'MAIN', name: 'Restaurant', order_types: [] },
+  outlet: {
+    id: '01OUTLET',
+    code: 'MAIN',
+    name: 'Restaurant',
+    order_types: [
+      { type: 'dine_in', label: 'Dine-in', service_charge_rate: '10.00' },
+      { type: 'buffet', label: 'Buffet', service_charge_rate: '10.00' },
+      { type: 'takeaway', label: 'Takeaway', service_charge_rate: '0.00' },
+      { type: 'pickup', label: 'Pickup', service_charge_rate: '0.00' },
+      { type: 'delivery', label: 'Delivery', service_charge_rate: '0.00' },
+      { type: 'pickme', label: 'PickMe', service_charge_rate: '0.00' },
+      { type: 'ubereats', label: 'Uber Eats', service_charge_rate: '0.00' },
+      { type: 'room_service', label: 'Room service', service_charge_rate: '10.00' },
+    ],
+  },
   installation: { edition: 'hotel', install_type: 'lan', modules: { tables: true, rooms: true, kds: true } },
   branding: { name: 'Lavinia Bay Beach Hotel', emblem_url: null, logo_url: null },
   realtime: { key: null, host: null, port: 8080, scheme: 'http' },
@@ -32,6 +50,13 @@ export const CONFIG = {
       'locale.decimal_separator': '.',
       'money.decimals': 2,
       'money.rounding_mode': 'half_up',
+      'money.cash_rounding.enabled': false,
+      'money.cash_rounding.step': 1,
+      'money.cash_rounding.applies_to': 'cash_only',
+      'money.cash_rounding.method': 'nearest',
+      'tax.prices_include_tax': false,
+      'tax.rounding_level': 'per_bill_rate',
+      'tax.service_charge_taxable': true,
       'security.pin_length': 4,
       'security.auto_lock_idle_minutes': 0,
       'cashup.opening_float_default': '10000.00',
@@ -93,6 +118,7 @@ export async function pairTerminal(page: Page, config: object = CONFIG): Promise
   const visible = STAFF.filter((s) => s.role !== 'reception' || withRooms)
 
   await page.route('**/api/terminal/config', (route) => route.fulfill({ json: { data: config } }))
+  await page.route('**/api/menu', (route) => route.fulfill({ json: { data: MENU } }))
   await page.route('**/api/auth/staff', (route) =>
     route.fulfill({
       json: {

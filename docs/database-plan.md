@@ -128,7 +128,8 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `menu_item_outlet`: whether a dish is **sold at an outlet**, which **station** makes it there, whether it is sold out, and its **Popular** position. Popular is not a category.
 - `menu_item_prices`: optional overrides. Resolution order: (outlet + order type) → (order type) → (outlet) → `menu_items.base_price`.
 - `modifier_groups` → `modifiers`, linked to dishes by `menu_item_modifier_group`.
-- `tax_rates` per item.
+- `tax_rates` per item. `is_default` marks the rate new dishes start with (exactly one; not a setting).
+- **Built in F2:** every table above except `buffet_sessions` (F4). `stations.stock_location_id` is a plain indexed ULID until F14 adds its foreign key. The prototype's menu is seeded on every installation (`MenuSeeder`, decision F2 D7).
 - `buffet_sessions` + `buffet_session_rates`: a session maps adult/child to a **cover menu item** (codes 801–804), so covers are ordinary order lines with no station.
 
 ### 5.5 Tables and reservations (F6, F7, F8)
@@ -146,6 +147,8 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `order_lines` (`pending` → `sent` → `voided`) with `order_line_modifiers`. **Held orders** save their pending lines, so Open orders can show "2 not sent" on any terminal.
 - **Move items** moves or splits lines into another order and sets `moved_from_order_id`. Sent lines stay sent and nothing prints again.
 - `order_tax_lines`: the tax breakdown per rate.
+- **Built in F2:** `customers`, `orders`, `order_lines`, `order_line_modifiers`, `order_tax_lines` and `RecalculateOrder`. Nothing writes an order to the server before Send (F5) or Hold (F13). Links to tables that come later are plain indexed ULIDs until their feature adds the foreign key: `room_booking_room_id` (F12), `table_reservation_id` (F8), `buffet_session_id` (F4), the `*_approval_id` columns (F9). `order_tables` comes with F6.
+- Orders, their lines and the menu link rows (`menu_item_outlet`, `menu_item_prices`) are never soft-deleted, so their models extend `CoreModel`.
 
 **Total calculation** (matches spec §2.7 and the prototype's `totals()`): subtotal → − line discounts (**rounded once on the sum**) → − order discount (capped at what's left) → + service on the net → tax **per rate group** (default) or per line → total → optional cash rounding into `orders.rounding_amount`. Each step rounds with `money.decimals` and `money.rounding_mode`. The exact rules are in [`configuration-plan.md`](configuration-plan.md) §5. With the default settings and every item at 18%, this gives exactly the prototype's numbers. A Pest test pins this.
 

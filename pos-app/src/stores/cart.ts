@@ -1,0 +1,223 @@
+/*
+ * The order being taken on this terminal (spec §2; prototype S.orderType, S.activeId,
+ * S.orders, snapshot/undo). Local working state: nothing here calls the server; Send,
+ * Hold and Print bill (F5, F13, F10) save the order there.
+ *
+ * Every change is written to the terminal database (`cart`) at once, in order, so a
+ * reload or power cut loses nothing (architecture-plan §3.3a). No PINs or approvals here.
+ */
+import { create } from 'zustand'
+import { ulid } from 'ulid'
+import { terminalDb } from '@/lib/db'
+import type { OrderTypeCode } from '@/lib/settings'
+import { toast } from '@/stores/toast'
+import {
+  addLine,
+  isSent,
+  sentQuantity,
+  type AddResult,
+  type CartLine,
+  type DraftOrder,
+  type LineInput,
+  type LineOption,
+} from '@/features/orders/cartRules'
+
+/** How long Undo works after a removal (prototype undo(): 6 s). */
+export const UNDO_MS = 6000
+
+interface Saved {
+  orderType: OrderTypeCode
+  activeId: string | null
+  orders: Record<string, DraftOrder>
+}
+
+interface UndoEntry {
+  orderId: string
+  lines: CartLine[]
+  at: number
+}
+
+interface CartState extends Saved {
+  hydrated: boolean
+  /** The line that just changed: it flashes and scrolls into view (n re-triggers it). */
+  flash: { lineId: string; n: number } | null
+  undo: UndoEntry | null
+}
+
+export const useCart = create<CartState>(() => ({
+  hydrated: false,
+  orderType: 'dine_in',
+  activeId: null,
+  orders: {},
+  flash: null,
+  undo: null,
+}))
+
+const STATE_KEY = 'state'
+
+/* Writes go one after another, so an older state never lands after a newer one. */
+let writing: Promise<void> = Promise.resolve()
+function persist(state: Saved): void {
+  const snapshot: Saved = { orderType: state.orderType, activeId: state.activeId, orders: state.orders }
+  writing = writing
+    .then(() => terminalDb().put('cart', STATE_KEY, snapshot))
+    .catch(() => {
+      /* The database refused (storage full): the cart still works; the next change tries again. */
+    })
+}
+
+useCart.subscribe((s, prev) => {
+  if (!s.hydrated) return
+  if (s.orders !== prev.orders || s.activeId !== prev.activeId || s.orderType !== prev.orderType) persist(s)
+})
+
+/** Loads the saved cart once (the order screen calls it). */
+export async function hydrateCart(defaultType: OrderTypeCode): Promise<void> {
+  if (useCart.getState().hydrated) return
+  const saved = await terminalDb()
+    .get<Saved>('cart', STATE_KEY)
+    .catch(() => undefined)
+  if (useCart.getState().hydrated) return
+  useCart.setState({
+    hydrated: true,
+    orderType: saved?.orderType ?? defaultType,
+    activeId: saved?.activeId ?? null,
+    orders: saved?.orders ?? {},
+  })
+}
+
+/** Resolves once every change so far is on disk (tests, and before a reload). */
+export const cartSaved = (): Promise<void> => writing
+
+export function activeOrder(
+  s: Pick<CartState, 'orders' | 'activeId'> = useCart.getState(),
+): DraftOrder | null {
+  return (s.activeId && s.orders[s.activeId]) || null
+}
+
+/** Orders kept on this terminal that are not on screen: Open orders (F13) lists them. */
+export function openOrderCount(s: Pick<CartState, 'orders' | 'activeId'>): number {
+  return Object.values(s.orders).filter((o) => o.lines.length > 0 && o.id !== s.activeId).length
+}
+
+function emptyOrder(type: OrderTypeCode): DraftOrder {
+  return { id: ulid(), type, no: null, lines: [], note: '', openedAt: Date.now(), discount: null }
+}
+
+/** Use an empty draft of this type, or start one (prototype newDraft). */
+function newDraft(s: CartState, type: OrderTypeCode): Partial<CartState> {
+  const empty = Object.values(s.orders).find((o) => o.type === type && !o.lines.length)
+  if (empty) return { activeId: empty.id }
+  const o = emptyOrder(type)
+  return { activeId: o.id, orders: { ...s.orders, [o.id]: o } }
+}
+
+function putOrder(s: CartState, order: DraftOrder): Partial<CartState> {
+  return { orders: { ...s.orders, [order.id]: order } }
+}
+
+/**
+ * Order-type tab (prototype otype): keep the order on screen when it is of that type,
+ * else show an empty draft of it. Dine-in with Tables on shows no order until a table is picked.
+ */
+export function chooseOrderType(type: OrderTypeCode, tablesOn: boolean): void {
+  useCart.setState((s) => {
+    const cur = activeOrder(s)
+    if (cur && cur.type === type) return { orderType: type }
+    if (type === 'dine_in' && tablesOn) return { orderType: type, activeId: null }
+    return { orderType: type, ...newDraft(s, type) }
+  })
+}
+
+/**
+ * Adds qty of a dish to the order on screen (prototype addAndShow): starts a draft when
+ * there is none, flashes the line, and explains a new round when the dish was already sent.
+ * The caller has checked Dine-in has a table.
+ */
+export function addToOrder(input: LineInput, qty: number, options: LineOption[] = [], note = ''): AddResult {
+  let result: AddResult | null = null
+  useCart.setState((s) => {
+    let state: CartState = s
+    if (!activeOrder(state)) state = { ...state, ...newDraft(state, s.orderType) }
+    const order = activeOrder(state)
+    if (!order) return {}
+    result = addLine(order, input, qty, options, note, ulid)
+    return {
+      ...putOrder(state, result.order),
+      activeId: order.id,
+      flash: { lineId: result.line.id, n: (s.flash?.n ?? 0) + 1 },
+    }
+  })
+  if (!result) throw new Error('No order to add to')
+  const done: AddResult = result
+  const sent = sentQuantity(done.order, input.itemId)
+  if (done.created && sent)
+    toast(`${input.name} × ${sent} already sent. Added × ${done.line.qty} as a new round.`)
+  return done
+}
+
+/** Keeps the lines as they were, with the toast's Undo (prototype snapshot). */
+function snapshot(order: DraftOrder, what: string): void {
+  useCart.setState({ undo: { orderId: order.id, lines: order.lines, at: Date.now() } })
+  toast(what, { label: 'Undo', run: undoRemoval })
+}
+
+export function undoRemoval(): void {
+  const u = useCart.getState().undo
+  if (!u || Date.now() - u.at > UNDO_MS) {
+    toast('Too late to undo.')
+    return
+  }
+  useCart.setState((s) => {
+    const order = s.orders[u.orderId]
+    if (!order) return { undo: null }
+    return { ...putOrder(s, { ...order, lines: u.lines }), undo: null }
+  })
+}
+
+function removeFrom(order: DraftOrder, line: CartLine): void {
+  if (line.ticket === null) snapshot(order, `${line.name} removed.`)
+  useCart.setState((s) => putOrder(s, { ...order, lines: order.lines.filter((l) => l.id !== line.id) }))
+  if (line.ticket !== null) toast(`${line.name} removed.`)
+}
+
+/** × on a line. A sent line is a void (F9); the screen doesn't offer it yet. */
+export function removeLine(lineId: string): void {
+  const order = activeOrder()
+  const line = order?.lines.find((l) => l.id === lineId)
+  if (!order || !line || isSent(line)) return
+  removeFrom(order, line)
+}
+
+/** − and + on an unsent line; − on 1 removes it with Undo. */
+export function changeQty(lineId: string, delta: number): void {
+  const order = activeOrder()
+  const line = order?.lines.find((l) => l.id === lineId)
+  if (!order || !line || line.ticket !== null) return
+  if (line.qty + delta <= 0) {
+    removeFrom(order, line)
+    return
+  }
+  const changed = { ...line, qty: Math.min(999, line.qty + delta) }
+  useCart.setState((s) =>
+    putOrder(s, { ...order, lines: order.lines.map((l) => (l === line ? changed : l)) }),
+  )
+}
+
+/** Clear order: removes every unsent line, with Undo (spec §2.7). */
+export function clearOrder(): void {
+  const order = activeOrder()
+  if (!order) return
+  if (order.lines.length) snapshot(order, 'Order cleared.')
+  useCart.setState((s) =>
+    putOrder(s, { ...order, lines: order.lines.filter((l) => l.ticket !== null), discount: null }),
+  )
+}
+
+export function saveNote(text: string): void {
+  const order = activeOrder()
+  if (!order) return
+  const note = text.trim()
+  useCart.setState((s) => putOrder(s, { ...order, note }))
+  toast(note ? 'Order note saved.' : 'Order note cleared.')
+}

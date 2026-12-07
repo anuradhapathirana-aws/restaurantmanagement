@@ -7,7 +7,7 @@ use App\Core\Settings\SettingType as T;
 
 /**
  * Tax pricing and rounding. The service charge rate is per outlet and order type
- * (outlet_order_types). default_tax_rate_id is declared by the Menu module (F2), with tax_rates.
+ * (outlet_order_types). The default tax rate is tax_rates.is_default (Menu module, F2), not a setting.
  */
 final class TaxSettings extends SettingGroup
 {
