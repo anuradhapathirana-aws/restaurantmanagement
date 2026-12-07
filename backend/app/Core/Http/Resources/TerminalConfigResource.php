@@ -63,6 +63,7 @@ final class TerminalConfigResource extends JsonResource
                 'name' => $settings->string('business.name'),
                 'emblem_url' => $this->publicUrl($settings->string('business.logo_emblem')),
                 'logo_url' => $this->publicUrl($settings->string('business.logo_full')),
+                'login_background_url' => $this->publicUrl($settings->string('business.login_background')),
             ],
             'settings' => [
                 'version' => $settings->version,

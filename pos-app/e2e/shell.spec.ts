@@ -1,8 +1,8 @@
 /*
  * F0 app shell and rail (spec §0.1, §0.4, §0.7, §0.8; prototype renderRail, fromHash),
- * using the development sign-in until F1.
+ * signing in through the F1 sign-in screen (mocked API).
  */
-import { CONFIG, expect, pairTerminal, test } from './fixtures'
+import { CONFIG, expect, pairTerminal, signInAs, test } from './fixtures'
 
 const railLabels = (page: import('@playwright/test').Page) =>
   page.locator('.rail .rnav .rbtn span:first-of-type').allTextContents()
@@ -13,7 +13,7 @@ test("signs in, remembers the screen, and shows only the role's screens", async 
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.locator('.app')).toHaveClass(/locked/)
 
-  await page.getByRole('button', { name: /Nimali/ }).click()
+  await signInAs(page, 'Nimali')
   await expect(page).toHaveURL(/\/cashup$/)
   expect(await railLabels(page)).toEqual(['Order', 'Tables', 'Kitchen', 'Cash-up'])
   await expect(page.locator('.rail .rbtn[aria-current="page"]')).toContainText('Cash-up')
@@ -23,8 +23,9 @@ test("signs in, remembers the screen, and shows only the role's screens", async 
 test("a hidden screen opened by link goes to the role's first screen, with one toast", async ({ page }) => {
   await pairTerminal(page)
   await page.goto('/login')
-  await page.getByRole('button', { name: /Sachini/ }).click()
+  await signInAs(page, 'Sachini')
   await expect(page).toHaveURL(/\/rooms$/)
+  await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 8000 })
   expect(await railLabels(page)).toEqual(['Rooms', 'Cash-up'])
 
   await page.evaluate(() => {
@@ -46,12 +47,10 @@ test('POS Lite: Tables, Rooms and Kitchen are not part of this installation', as
       modules: { tables: false, rooms: false, kds: false },
     },
   }
-  await page.route('**/api/terminal/config', (route) => route.fulfill({ json: { data: lite } }))
-  await page.addInitScript(() =>
-    localStorage.setItem('pos.device', JSON.stringify({ serverUrl: '', token: 'e2e' })),
-  )
+  await pairTerminal(page, lite)
   await page.goto('/login')
-  await page.getByRole('button', { name: /Ruwan/ }).click()
+  await signInAs(page, 'Ruwan')
+  await expect(page.locator('#toasts .toast')).toHaveCount(0, { timeout: 8000 })
   expect(await railLabels(page)).toEqual(['Order', 'Cash-up'])
 
   await page.evaluate(() => {
@@ -66,7 +65,7 @@ test('POS Lite: Tables, Rooms and Kitchen are not part of this installation', as
 test('lock goes back to sign-in', async ({ page }) => {
   await pairTerminal(page)
   await page.goto('/login')
-  await page.getByRole('button', { name: /Kasun/ }).click()
+  await signInAs(page, 'Kasun')
   await page.getByTitle('Lock the terminal and switch user').click()
   await expect(page).toHaveURL(/\/login$/)
   await expect(page.locator('.rail')).toBeEmpty()

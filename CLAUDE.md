@@ -202,6 +202,7 @@ php artisan serve                 # API + admin at http://localhost:8000 (/admin
 php artisan reverb:start          # WebSockets on :8080
 php artisan queue:work            # print jobs etc.
 php artisan migrate:fresh --seed  # rebuild DB; local admin: admin@pos.local / password (PIN 1234)
+#   local POS staff PINs: Nimali 1111, Dilani 2222, Kasun 3333, Sachini 4444, Ruwan 5555 (ruwan@pos.local / password)
 php artisan pos:terminal:token POS-01  # device token for a terminal (until the pairing screen exists)
 php artisan test                  # run tests (Pest, incl. tests/Arch) on the separate restaurant_pos_testing DB
 vendor/bin/pint                   # code style

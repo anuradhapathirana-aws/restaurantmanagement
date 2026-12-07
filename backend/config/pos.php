@@ -67,6 +67,12 @@ return [
         'last_seen_every_seconds' => 60,
     ],
 
+    'auth' => [
+        // A staff session (PIN sign-in on a terminal) ends after this long even without a
+        // Lock, so a terminal left signed in overnight asks for the PIN again.
+        'session_max_hours' => 16,
+    ],
+
     'idempotency' => [
         // Long enough for a terminal outbox to replay after a long outage.
         'keep_hours' => 168,

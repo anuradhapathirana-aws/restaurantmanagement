@@ -128,6 +128,7 @@ Scopes: **G** installation, **O** outlet, **T** terminal. The defaults are the p
 | `tax_reg_no` | string | – | G | VAT registration no. on receipts |
 | `business_day_cutoff` | time | 04:00 | G | sales before this time count for the previous day (reports, Z) |
 | `logo_emblem`, `logo_full` | file path | seeded assets | G/O | spec §0.5. The installation's emblem is also the admin panel's logo (sidebar and sign-in page). Clearing a logo at a level stores an empty value there (JSON null), which does not inherit. |
+| `login_background` | file path | seeded `login-rooms.jpg` | G/O | F1: the photo that fills the POS sign-in screen (spec §1). Without one, the screen shows the plain rail colour. |
 
 ### locale
 | Key | Type | Default | Scope |

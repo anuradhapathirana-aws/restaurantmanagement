@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError } from './api'
+import { api, ApiError, handleSignedOut, setStaffSession } from './api'
 import { forgetDevice, saveDevice } from './device'
 
 const fetchMock = vi.fn<typeof fetch>()
@@ -59,5 +59,52 @@ describe('api client', () => {
     const error = await api('terminal/config').catch((e: unknown) => e)
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ kind: 'network', message: "Can't reach the hotel server." })
+  })
+})
+
+describe('the staff session (F1)', () => {
+  beforeEach(() => {
+    vi.stubGlobal('fetch', fetchMock)
+    saveDevice({ token: 'device-token', serverUrl: '' })
+  })
+  afterEach(() => {
+    setStaffSession(null)
+    handleSignedOut(() => {})
+    vi.unstubAllGlobals()
+    fetchMock.mockReset()
+    forgetDevice()
+  })
+
+  it('sends X-Staff-Session only while someone is signed in', async () => {
+    fetchMock.mockImplementation(async () => json(200, {}))
+    await api('terminal/config')
+    expect(lastHeaders()['X-Staff-Session']).toBeUndefined()
+
+    setStaffSession('S1|secret')
+    await api('shifts', { method: 'POST', body: {} })
+    expect(lastHeaders()['X-Staff-Session']).toBe('S1|secret')
+  })
+
+  it('a 401 for an ended staff session locks the screen; it does not unpair the terminal', async () => {
+    const signedOut = vi.fn()
+    handleSignedOut(signedOut)
+    setStaffSession('S1|secret')
+    fetchMock.mockResolvedValue(json(401, { message: 'Sign in again.', code: 'staff_session' }))
+
+    await expect(api('shifts', { method: 'POST', body: {} })).rejects.toMatchObject({ kind: 'signed_out' })
+    expect(signedOut).toHaveBeenCalledOnce()
+  })
+
+  it.each([
+    ['the terminal guard', 'This terminal is not connected. Pair it again in Admin → Terminals.'],
+    ['Sanctum, after Unpair deleted the token', 'Unauthenticated.'],
+  ])('a 401 from %s is still "unauthorised", even while signed in', async (_from, message) => {
+    const signedOut = vi.fn()
+    handleSignedOut(signedOut)
+    setStaffSession('S1|secret')
+    fetchMock.mockResolvedValue(json(401, { message }))
+
+    await expect(api('shifts', { method: 'POST', body: {} })).rejects.toMatchObject({ kind: 'unauthorised' })
+    expect(signedOut).not.toHaveBeenCalled()
   })
 })

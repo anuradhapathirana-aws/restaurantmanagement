@@ -193,9 +193,11 @@ Table users {
   id ulid [pk]
   name varchar(255) [not null]
   short_name varchar(30) [note: 'NEW: shown on rail and tickets']
-  email varchar(255) [unique, not null]
+  email varchar(255) [unique, note: 'F1: nullable; required only for admin and manager (admin panel sign-in)']
   password varchar(255) [not null]
   pin varchar(255) [note: 'EXISTS: bcrypt/argon hash, never plain']
+  pin_lookup char(64) [note: 'NEW: HMAC-SHA256 of the PIN with the app key; finds PIN clashes (Admin → Staff) and the manager behind an approval PIN (F9). Indexed']
+  pin_length tinyint [note: 'NEW: digits in this PIN; the PIN pad checks at this length, so changing security.pin_length does not lock anyone out. Null: the setting']
   phone varchar(30) [note: 'NEW']
   photo_path varchar(255) [note: 'NEW: uploaded with consent']
   default_outlet_id ulid [ref: > outlets.id, note: 'NEW']
@@ -213,6 +215,23 @@ Table outlet_user {
   Note: 'Which outlets a staff member may sign in to.'
 }
 
+Table staff_sessions {
+  id ulid [pk]
+  terminal_id ulid [not null, ref: > terminals.id]
+  user_id ulid [not null, ref: > users.id]
+  token_hash char(64) [not null, note: 'SHA-256 of the secret; the POS sends {id}|{secret} in X-Staff-Session']
+  started_at timestamp [not null]
+  last_used_at timestamp [note: 'written at most once a minute']
+  ended_at timestamp
+  end_reason varchar(20) [note: 'StaffSessionEnd: lock|replaced|expired|admin']
+  resumed_offline_at timestamp [note: 'F13: carried on without a PIN while the server was unreachable']
+  Indexes {
+    (terminal_id, ended_at)
+    user_id
+  }
+  Note: 'F1. timestamps, soft. One PIN sign-in on one terminal; one open session per terminal.'
+}
+
 Table shifts {
   id ulid [pk]
   outlet_id ulid [not null, ref: > outlets.id]
@@ -223,7 +242,7 @@ Table shifts {
   opening_float money [not null]
   closed_by ulid [ref: > users.id]
   closed_at timestamp
-  close_approval_id ulid [ref: > approvals.id]
+  close_approval_id ulid [ref: > approvals.id, note: 'indexed; the foreign key is added with approvals (F9)']
   expected_cash money
   counted_cash money
   difference money
@@ -231,7 +250,7 @@ Table shifts {
     (terminal_id, status)
     opened_at
   }
-  Note: 'timestamps. One open shift per terminal, checked with lockForUpdate on the terminal row.'
+  Note: 'timestamps, soft. One open shift per terminal, checked with lockForUpdate on the terminal row (OpenShift, F1).'
 }
 
 Table shift_cash_counts {

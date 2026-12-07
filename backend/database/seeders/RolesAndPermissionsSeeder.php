@@ -27,6 +27,17 @@ class RolesAndPermissionsSeeder extends Seeder
         'terminals.manage' => ['manager'],
         'printers.manage' => [],
         'scheduled_changes.manage' => [],
+
+        // F1: POS permissions of spec §0.7 (the prototype's PERMS). Later features enforce them.
+        'pos.use' => ['manager', 'cashier', 'waiter'],          // Order, Tables, Kitchen screens
+        'orders.bill' => ['manager', 'cashier', 'waiter'],      // Send and Print bill
+        'orders.pay' => ['manager', 'cashier'],                 // take payment
+        'drawer.open' => ['manager', 'cashier', 'reception'],   // open a shift, open the drawer
+        'cashup.close' => ['manager', 'cashier', 'reception'],
+        'approvals.grant' => ['manager'],                       // manager PIN for voids, discounts, refunds
+        'rooms.book' => ['manager', 'reception'],
+        'rooms.checkin' => ['manager', 'reception'],
+        'staff.manage' => ['manager'],                          // Admin → Staff; a manager can't edit an admin
     ];
 
     public function run(): void

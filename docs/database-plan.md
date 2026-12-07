@@ -109,8 +109,10 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - **Which copy wins** for menu and settings rows (`menu_*`, `modifier_*`, `tax_rates`, `settings`…): the latest `updated_at` (servers on NTP time); on an exact tie, the cloud. These rows carry `updated_by` and `origin` (`edge | cloud`). Sales, payments, rooms and shifts are only ever written on the hotel server.
 
 ### 5.2 Staff, shifts and cash-up (F1, F11)
-- `users` **already exists** (ULID, hashed `pin`). Add `short_name`, `phone`, `photo_path` and `default_outlet_id`.
+- `users` **already exists** (ULID, hashed `pin`). F1 adds `short_name`, `phone`, `photo_path` (private disk, uploaded with consent), `pin_lookup`, `pin_length` (the PIN pad checks at the person's own length) and `default_outlet_id`, and makes `email` optional (only admin and manager sign in to the admin panel).
+  - `pin_lookup`: a keyed HMAC of the PIN (app key). Admin → Staff uses it to refuse a PIN another active person at the same outlet uses; F9 uses it to find the manager behind an approval PIN. Sign-in still checks the bcrypt `pin`.
 - `outlet_user`: which outlets a person may sign in to.
+- `staff_sessions` (F1): one row per PIN sign-in on a terminal. The POS sends `{id}|{secret}` in `X-Staff-Session` beside its device token; only the secret's SHA-256 is stored. One open session per terminal: the next sign-in ends the last (`replaced`). It also ends on Lock, when the person is switched off (`admin`), and after `pos.auth.session_max_hours` (16, `expired`). `resumed_offline_at` is for F13's Carry on.
 - `shifts`: one open shift per terminal. **Expected cash** = opening float + cash payments − change + cash advances taken − cash advances refunded (all for this shift).
 - `shift_cash_counts` (one row per denomination), `cash_drawer_events` (no-sale), `shift_reports` (frozen X/Z snapshot JSON, so a reprinted Z report never changes).
 
@@ -418,7 +420,7 @@ Each feature creates its own migrations in its module's `Database/Migrations/` f
 | Feature | Module | Tables created |
 |---|---|---|
 | F0 | Core | `outlets`, `settings`, `outlet_order_types`, `terminals`, `document_sequences`, `idempotency_keys`, `sync_outbox`, `catalog_versions`, `scheduled_changes`, `printers` |
-| F1 | Auth | alter `users`; `outlet_user`; `shifts` (only open/close fields used until F11) |
+| F1 | Auth, Billing | alter `users`; `outlet_user`; `staff_sessions`; `shifts` (all columns; only the open fields are written until F11) |
 | F2 | Menu, Orders | `tax_rates`, `stations`, `menu_categories`, `menu_items`, `menu_item_outlet`, `menu_item_prices`, `modifier_groups`, `modifiers`, `menu_item_modifier_group`, `customers`, `orders`, `order_lines`, `order_line_modifiers`, `order_tax_lines` |
 | F4 | Orders | `buffet_sessions`, `buffet_session_rates` |
 | F5 | Kitchen, Printing | `kitchen_tickets`, `kitchen_ticket_lines`, `print_jobs` |

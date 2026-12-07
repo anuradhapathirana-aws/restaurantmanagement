@@ -131,6 +131,17 @@ describe('config', function (): void {
         expect($terminal->fresh()->last_seen_at)->not->toBeNull();
     });
 
+    it('sends the sign-in photo with the branding, or null when none is set', function (): void {
+        Sanctum::actingAs(Terminal::factory()->create());
+
+        $this->getJson('api/terminal/config')->assertJsonPath('data.branding.login_background_url', null);
+
+        app(UpdateSetting::class)->handle('business.login_background', 'branding/login-rooms.jpg', SettingScope::Global);
+
+        $this->getJson('api/terminal/config')
+            ->assertJsonPath('data.branding.login_background_url', fn (string $url): bool => str_ends_with($url, '/storage/branding/login-rooms.jpg'));
+    });
+
     it('tells the terminal where to connect for live updates, without the secret', function (): void {
         config([
             'broadcasting.connections.reverb.key' => 'pos-key',

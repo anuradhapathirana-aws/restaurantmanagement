@@ -97,11 +97,11 @@ class CoreSeeder extends Seeder
         );
     }
 
-    /** The prototype's hotel name and logos (spec §0.5), as installation settings. */
+    /** The prototype's hotel name, logos and sign-in photo (spec §0.5, §1), as installation settings. */
     private function branding(UpdateSetting $updateSetting): void
     {
         $disk = Storage::disk('public');
-        foreach (['logo-emblem.png', 'logo-full.png'] as $file) {
+        foreach (['logo-emblem.png', 'logo-full.png', 'login-rooms.jpg'] as $file) {
             $source = base_path("../docs/prototype/assets/{$file}");
             if (File::exists($source) && ! $disk->exists("branding/{$file}")) {
                 $disk->put("branding/{$file}", File::get($source));
@@ -111,5 +111,6 @@ class CoreSeeder extends Seeder
         $updateSetting->handle('business.name', 'Lavinia Bay Beach Hotel', SettingScope::Global);
         $updateSetting->handle('business.logo_emblem', 'branding/logo-emblem.png', SettingScope::Global);
         $updateSetting->handle('business.logo_full', 'branding/logo-full.png', SettingScope::Global);
+        $updateSetting->handle('business.login_background', 'branding/login-rooms.jpg', SettingScope::Global);
     }
 }

@@ -8,7 +8,8 @@ import { useSession } from '@/stores/session'
 import { useTerminal } from '@/stores/terminal'
 import { toast } from '@/stores/toast'
 import { homeView, resolveView, type View } from './nav'
-import { LoginPlaceholder, Placeholder } from './screens'
+import { SignInScreen } from '@/features/auth/components/SignInScreen'
+import { Placeholder } from './screens'
 import { Shell } from './Shell'
 
 function guard(view: View) {
@@ -50,7 +51,7 @@ export function posRouter(): PosRouter {
       /* Loaders are synchronous; nothing to show while they run. */
       HydrateFallback: () => null,
       children: [
-        { path: '/login', loader: loginGuard, element: <LoginPlaceholder /> },
+        { path: '/login', loader: loginGuard, element: <SignInScreen /> },
         ...SCREENS.map((s) => ({
           path: `/${s.view}`,
           loader: guard(s.view),

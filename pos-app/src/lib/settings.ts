@@ -34,7 +34,13 @@ export interface TerminalConfig {
     install_type: 'lan' | 'single_pc'
     modules: Partial<Record<ModuleName, boolean>>
   }
-  branding: { name: string; emblem_url: string | null; logo_url: string | null }
+  branding: {
+    name: string
+    emblem_url: string | null
+    logo_url: string | null
+    /** The sign-in screen's photo (business.login_background, F1). */
+    login_background_url: string | null
+  }
   realtime: { key: string | null; host: string | null; port: number; scheme: string }
   settings: { version: number; values: Record<string, SettingValue> }
   catalog_versions: Record<string, number>

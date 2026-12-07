@@ -31,6 +31,7 @@ final class BusinessSettings extends SettingGroup
             // Logos last: the two uploads sit side by side at the end of the Business tab.
             $this->define('logo_emblem', T::String, null, self::go(), 'Emblem logo', nullable: true, help: 'Rail, sign-in screen and the admin panel.', image: true),
             $this->define('logo_full', T::String, null, self::go(), 'Full logo', nullable: true, help: 'Bills, receipts and reports, printed in greyscale.', image: true),
+            $this->define('login_background', T::String, null, self::go(), 'Sign-in photo', nullable: true, help: 'Fills the POS sign-in screen. A wide photo, about 1920 × 1080. Without one, the screen is plain.', image: true),
         ];
     }
 }
