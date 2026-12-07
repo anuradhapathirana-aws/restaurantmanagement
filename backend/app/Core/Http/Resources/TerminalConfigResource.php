@@ -68,8 +68,28 @@ final class TerminalConfigResource extends JsonResource
                 'version' => $settings->version,
                 'values' => $settings->forTerminals(),
             ],
+            'realtime' => $this->realtime(),
             'catalog_versions' => app(CatalogVersions::class)->forOutlet((string) $outlet->getKey()),
             'server_time' => now()->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Where the POS connects for live updates (Reverb). One pos-app build serves every
+     * client, so these come from the server, not from the build. Only the public app
+     * key is sent, never the secret. A null host means "the server's own address".
+     *
+     * @return array{key: ?string, host: ?string, port: int, scheme: string}
+     */
+    private function realtime(): array
+    {
+        $reverb = config('broadcasting.connections.reverb');
+
+        return [
+            'key' => $reverb['key'] ?: null,
+            'host' => $reverb['options']['host'] ?: null,
+            'port' => (int) $reverb['options']['port'],
+            'scheme' => (string) $reverb['options']['scheme'],
         ];
     }
 

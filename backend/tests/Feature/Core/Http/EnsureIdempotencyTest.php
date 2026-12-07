@@ -60,6 +60,22 @@ it('returns 409 while the first request with that key is still running', functio
     $this->postJson('api/_test/write', ['name' => 'Bar'], ['Idempotency-Key' => $key])->assertStatus(409);
 });
 
+it('runs the request again when the first attempt was abandoned mid-request', function (): void {
+    $key = (string) Str::ulid();
+    IdempotencyKey::query()->create([
+        'terminal_id' => $this->terminal->id, 'key' => $key, 'method' => 'POST', 'path' => 'api/_test/write',
+        'request_hash' => hash('sha256', 'POST api/_test/write'."\n".json_encode(['name' => 'Bar'])),
+        'expires_at' => now()->addDay(),
+    ]);
+
+    $this->travel(config('pos.idempotency.abandon_after_seconds') + 1)->seconds();
+
+    $this->postJson('api/_test/write', ['name' => 'Bar'], ['Idempotency-Key' => $key])->assertCreated();
+    $this->postJson('api/_test/write', ['name' => 'Bar'], ['Idempotency-Key' => $key])
+        ->assertCreated()
+        ->assertHeader('Idempotent-Replayed', 'true');
+});
+
 it('keeps keys separate per terminal', function (): void {
     $key = (string) Str::ulid();
     $this->postJson('api/_test/write', ['name' => 'Bar'], ['Idempotency-Key' => $key])->assertCreated();

@@ -1,0 +1,63 @@
+/*
+ * Design tokens, copied exactly from the approved prototype
+ * (docs/prototype/demo-bistro-pos.html, :root and the two dark blocks; spec §0.2).
+ * Do not edit a value here without changing the prototype and the spec first.
+ * The theme follows the device (device.theme = system) or is forced with
+ * <html data-theme="light|dark"> (lib/theme.ts).
+ */
+:root{
+  --bg:#ECEFF3; --surface:#FFFFFF; --surface-2:#F4F6F9; --surface-3:#E2E7EE; --line:#CCD4DE; --line-strong:#97A3B4;
+  --fg:#0F1828; --muted:#3F4C5E; --faint:#5F6B7C;
+  --primary:#1C4F8D; --primary-hover:#163F71; --primary-soft:#E1EAF6; --on-primary:#FFFFFF;
+  --go:#127A4B; --go-hover:#0E623C; --go-soft:#DBF0E4; --on-go:#FFFFFF;
+  --warn:#A65A08; --warn-soft:#FBEBD6;
+  --billed:#5A3FB3; --billed-soft:#ECE7FA;
+  --reserved:#566173; --reserved-soft:#E5E9EF;
+  --danger:#B3261C; --danger-soft:#FAE2DF;
+  --on-status:#FFFFFF;
+  --rail:#14243B; --rail-hover:#1E3352; --rail-active:#2B4A75; --on-rail:#FFFFFF; --rail-muted:#B7C3D4;
+  --paper:#FFFEF7; --ink:#161616; --paper-rule:#B5B5AA;
+  --shadow:0 1px 2px rgba(15,24,40,.06),0 6px 18px rgba(15,24,40,.08);
+  --backdrop:rgba(10,18,30,.5);
+  --font-ui:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --font-mono:"IBM Plex Mono",ui-monospace,"Cascadia Mono",Consolas,monospace;
+  --r:8px; --r-sm:6px;
+  --tap-lg:40px; --tap:36px; --tap-sm:32px;
+  /* Spec §0.3 touch sizes not named in the prototype CSS: order-type tabs, categories / Send / Pay, free-tables tabs. */
+  --tap-tab:52px; --tap-main:48px; --tap-section:44px;
+  --cat-pop:#B7821B; --cat-sl:#BF5F1A; --cat-west:#2E6CAD; --cat-chi:#B3372D; --cat-des:#9E4A7E; --cat-hot:#76502F; --cat-jui:#218656; --cat-bar:#4F46B3; --cat-buf:#0E7C86;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0A0F18; --surface:#111A28; --surface-2:#152031; --surface-3:#1C293D; --line:#273650; --line-strong:#3D4E69;
+    --fg:#E9EEF5; --muted:#B0BCCD; --faint:#8E9BAE;
+    --primary:#6AA5F2; --primary-hover:#86B7F6; --primary-soft:#172C4C; --on-primary:#05132A;
+    --go:#40C182; --go-hover:#5FD096; --go-soft:#0F2E20; --on-go:#03170C;
+    --warn:#EFA54E; --warn-soft:#38250D;
+    --billed:#A894F6; --billed-soft:#251D47;
+    --reserved:#A1ACBC; --reserved-soft:#1F2734;
+    --danger:#F37A69; --danger-soft:#3C1813;
+    --on-status:#0A0F18;
+    --rail:#0D1522; --rail-hover:#172336; --rail-active:#22385A; --on-rail:#EEF3FA; --rail-muted:#9AA8BC;
+    --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4);
+    --backdrop:rgba(0,0,0,.62);
+    --cat-pop:#E2AE4A; --cat-sl:#E58C4C; --cat-west:#6EA4DE; --cat-chi:#E5736A; --cat-des:#D38AB7; --cat-hot:#C0956E; --cat-jui:#4FC287; --cat-bar:#958FEF; --cat-buf:#4FC3CC;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0A0F18; --surface:#111A28; --surface-2:#152031; --surface-3:#1C293D; --line:#273650; --line-strong:#3D4E69;
+  --fg:#E9EEF5; --muted:#B0BCCD; --faint:#8E9BAE;
+  --primary:#6AA5F2; --primary-hover:#86B7F6; --primary-soft:#172C4C; --on-primary:#05132A;
+  --go:#40C182; --go-hover:#5FD096; --go-soft:#0F2E20; --on-go:#03170C;
+  --warn:#EFA54E; --warn-soft:#38250D;
+  --billed:#A894F6; --billed-soft:#251D47;
+  --reserved:#A1ACBC; --reserved-soft:#1F2734;
+  --danger:#F37A69; --danger-soft:#3C1813;
+  --on-status:#0A0F18;
+  --rail:#0D1522; --rail-hover:#172336; --rail-active:#22385A; --on-rail:#EEF3FA; --rail-muted:#9AA8BC;
+  --shadow:0 1px 2px rgba(0,0,0,.45),0 6px 18px rgba(0,0,0,.4);
+  --backdrop:rgba(0,0,0,.62);
+  --cat-pop:#E2AE4A; --cat-sl:#E58C4C; --cat-west:#6EA4DE; --cat-chi:#E5736A; --cat-des:#D38AB7; --cat-hot:#C0956E; --cat-jui:#4FC287; --cat-bar:#958FEF; --cat-buf:#4FC3CC;
+  color-scheme:dark;
+}

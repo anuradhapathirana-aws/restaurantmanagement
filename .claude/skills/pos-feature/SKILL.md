@@ -37,7 +37,6 @@ Write `docs/features/fNN.md` with:
 - **Backend:** migrations, models, Actions, endpoints (with `Idempotency-Key` on writes), events, jobs, policies and permissions (`module.action`), Filament admin screens, seeders that copy the prototype's sample data.
 - **Frontend:** routes, components, stores and queries, keeping the prototype's DOM structure and text.
 - **Tests:** the Pest tests for each domain rule, and one Playwright test that replays the prototype flow.
-- **User manual:** the chapters to add or change in `backend/resources/manual/`, and their screenshots (`docs/user-manual.md`).
 - **Session log:** a dated line per session (done / next / open questions).
 
 Show the plan to the user and get approval before writing code.
@@ -63,19 +62,10 @@ Show the plan to the user and get approval before writing code.
   - Screenshot both, when a browser tool is available.
 - Go through the spec's **§14 acceptance checks** one by one, and report each as pass or fail.
 
-## 5a. Update the user manual (every feature)
-The manual in the admin portal (**Help → User manual**) is part of the feature. Follow `docs/user-manual.md`:
-- **List what changed for users:** new screens, buttons, fields, rules and messages.
-- **Write or update the chapters** in `backend/resources/manual/`:
-  - a new screen or task gets a new chapter; a changed one gets its steps, field table and messages updated;
-  - use plain words for hotel staff and numbered steps, with the exact on-screen wording in bold;
-  - set `roles`, `module` and `screen` in the front matter, so each user sees only their chapters.
-- **Take the screenshots** with `tools/manual-screens/capture.mjs`: add the shots to `screens.json`, run the tool against the seeded `restaurant_pos_manual` database, and look at every picture.
-- Run `php artisan test --filter=UserManual`, then read the chapter in the portal, in light and dark.
-- Plan the chapters in `docs/features/fNN.md` with the rest of the feature (step 3), under **User manual**.
+## 5a. User manual: not during features
+The user will ask for the manual (**Help → User manual**) to be updated once the whole system is built (`docs/user-manual.md` §5). Until then, don't write chapters or take screenshots in a feature session. Only keep `php artisan test --filter=UserManual` passing (for example, when a screen class a chapter names is renamed).
 
 ## 6. End of every session
-- Add a line to the session log in `docs/features/fNN.md`: what was done (including the manual chapters changed), what's next, any open questions for the client.
-- Don't call the feature done while its user manual chapters or screenshots are out of date (step 5a).
+- Add a line to the session log in `docs/features/fNN.md`: what was done, what's next, any open questions for the client.
 - Commit to the feature branch only when the user asks.
 - Before merging: run the `qa-security-reviewer` agent and `/code-review`. Also run `/security-review` for auth, payment, sync or webhook code.

@@ -299,7 +299,7 @@ The stack is fast enough. Rush-hour speed comes from these rules, built in from 
 ### 3.8 Configuration (settings)
 - Every per-client value lives in the `settings` table at three levels: **installation → outlet → terminal**. The lowest level that has a value wins.
 - Each setting is declared once in code (type, default, allowed scopes), so adding one needs no migration, and an optional module brings its own settings group.
-- Terminals get their settings through `GET /api/terminal/config`, cache them offline, and refresh them on a Reverb `SettingsChanged` event.
+- Terminals get their settings through `GET /api/terminal/config`, cache them offline, and refresh them on a Reverb `SettingsChanged` event. The same response tells the terminal where to connect to Reverb (`realtime`: public app key, host, port, scheme; never the secret), because one `pos-app` build serves every client.
 - Money uses configurable decimals and a rounding mode, an optional cash rounding, and tax rounded per bill or per line. Prices can be tax-exclusive (default) or tax-inclusive.
 - **Touch and non-touch terminals:** `device.input_mode` is set per terminal. Only the touch screen from the approved prototype is built now. A separate **compact screen for non-touch (mouse and keyboard) terminals** will be designed later, in the prototype and spec first.
 - Full catalogue and rules: [`configuration-plan.md`](configuration-plan.md).

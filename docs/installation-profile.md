@@ -54,6 +54,10 @@ Every installation has exactly these keys. A new key is added here first, then t
 - **A module runs only when its `.env` flag is on AND the licence includes it.** A client who edits `.env` can't switch on a module they haven't paid for.
 - **No internet check.** The licence is verified offline, so the POS keeps working on the LAN with no internet (CLAUDE.md).
 - When support expires, the system **keeps working**. Only updates stop, and the About page says "Support ended on …". The POS is never locked during service.
+- **Decided later (user, 7 Dec 2026):** the licence install hardening is built with the installer, after the main system is done. Until then the F0 behaviour stays (D4 in `features/f00.md`). The open points are IT-company decisions:
+  - Move the public key from `.env` / `config/pos.php` into the code as a constant, so a client can't swap in their own key.
+  - Replace the `APP_ENV=local` "all modules allowed" rule with an explicit developer flag, so a server left on `APP_ENV=local` isn't fully unlocked.
+  - How many terminals an installation allows with no licence (today: no limit).
 
 ## 4. What a client sees when a module is off
 

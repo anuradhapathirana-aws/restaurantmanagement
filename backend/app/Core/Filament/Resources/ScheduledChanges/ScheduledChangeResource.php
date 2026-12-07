@@ -128,7 +128,7 @@ class ScheduledChangeResource extends Resource
                     ->requiresConfirmation()
                     ->modalDescription('The change is saved now instead of at its time, and the terminals reload.')
                     ->action(function (ScheduledChange $record): void {
-                        $applied = app(ApplyScheduledChange::class)->handle($record->loadMissing('creator'));
+                        $applied = app(ApplyScheduledChange::class)->handle($record);
 
                         $applied
                             ? Notification::make()->title('Change applied.')->success()->send()

@@ -11,10 +11,12 @@ use App\Core\Models\Terminal;
 use App\Core\Numbering\Actions\TakeNumber;
 use App\Core\Numbering\DocumentType;
 use App\Core\Settings\Actions\UpdateSetting;
+use App\Core\Settings\Events\SettingsChanged;
 use App\Core\Terminals\Actions\GeneratePairingCode;
 use App\Core\Terminals\Actions\IssueDeviceToken;
 use Carbon\CarbonImmutable;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
 
 function installWithLicenceFor(int $terminals): void
@@ -113,6 +115,22 @@ it('moves an unused receipt sequence to the new bill prefix', function (): void 
         ->assertHasNoFormErrors();
 
     expect(app(TakeNumber::class)->handle(DocumentType::Receipt, $terminal->refresh()))->toBe('B07-000001');
+});
+
+it('tells a terminal moved to another outlet to reload its settings', function (): void {
+    Event::fake([SettingsChanged::class]);
+    signInAs('admin');
+    $terminal = Terminal::factory()->create(['settings_version' => 3]);
+    $oldOutletId = $terminal->outlet_id;
+    $newOutlet = Outlet::factory()->create();
+
+    Livewire::test(ManageTerminals::class)
+        ->callAction(TestAction::make('edit')->table($terminal), data: ['outlet_id' => $newOutlet->id])
+        ->assertHasNoFormErrors();
+
+    expect($terminal->refresh()->outlet_id)->toBe($newOutlet->id)
+        ->and($terminal->settings_version)->toBeNull();
+    Event::assertDispatched(SettingsChanged::class, fn (SettingsChanged $event): bool => $event->outletId === $oldOutletId);
 });
 
 it('makes a pairing code and shows it once', function (): void {

@@ -1,0 +1,70 @@
+/*
+ * Tailwind @theme names for the prototype tokens (tokens.css), so utilities such as
+ * bg-surface, text-muted, border-line, rounded-r, min-h-tap-main follow light and dark.
+ * `inline` makes each utility read the live CSS variable.
+ */
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-soft: var(--primary-soft);
+  --color-on-primary: var(--on-primary);
+  --color-go: var(--go);
+  --color-go-hover: var(--go-hover);
+  --color-go-soft: var(--go-soft);
+  --color-on-go: var(--on-go);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-billed: var(--billed);
+  --color-billed-soft: var(--billed-soft);
+  --color-reserved: var(--reserved);
+  --color-reserved-soft: var(--reserved-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-on-status: var(--on-status);
+  --color-rail: var(--rail);
+  --color-rail-hover: var(--rail-hover);
+  --color-rail-active: var(--rail-active);
+  --color-on-rail: var(--on-rail);
+  --color-rail-muted: var(--rail-muted);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-paper-rule: var(--paper-rule);
+  --color-backdrop: var(--backdrop);
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-cat-pop: var(--cat-pop);
+  --color-cat-sl: var(--cat-sl);
+  --color-cat-west: var(--cat-west);
+  --color-cat-chi: var(--cat-chi);
+  --color-cat-des: var(--cat-des);
+  --color-cat-hot: var(--cat-hot);
+  --color-cat-jui: var(--cat-jui);
+  --color-cat-bar: var(--cat-bar);
+  --color-cat-buf: var(--cat-buf);
+
+  --font-ui: var(--font-ui);
+  --font-mono: var(--font-mono);
+
+  --radius-r: var(--r);
+  --radius-r-sm: var(--r-sm);
+
+  --shadow-pos: var(--shadow);
+
+  /* Spec §0.3 touch sizes: min-h-tap-tab (52), -main (48), -section (44), -lg (40), -md (36), -sm (32). */
+  --spacing-tap-tab: var(--tap-tab);
+  --spacing-tap-main: var(--tap-main);
+  --spacing-tap-section: var(--tap-section);
+  --spacing-tap-lg: var(--tap-lg);
+  --spacing-tap-md: var(--tap);
+  --spacing-tap-sm: var(--tap-sm);
+}

@@ -1,0 +1,62 @@
+/* App shell and left rail, copied from the prototype (.app, .rail, .rbtn, .avatar, toasts; spec §0.1, §0.4). */
+@layer components {
+/* React mounts in #root, which the prototype does not have: let .app fill the screen as in the prototype. */
+#root{height:100%}
+.app{display:grid;grid-template-columns:78px minmax(0,1fr);gap:6px;height:100%;padding:6px max(6px,env(safe-area-inset-right,0px)) 6px max(6px,env(safe-area-inset-left,0px))}
+.app.locked{grid-template-columns:minmax(0,1fr)}
+.app.locked .rail{display:none}
+main{display:flex;flex-direction:column;min-width:0;min-height:0}
+@media (max-width:999px){
+  .app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);height:auto;min-height:100%;padding-left:max(10px,env(safe-area-inset-left,0px));padding-right:max(10px,env(safe-area-inset-right,0px))}
+}
+
+/* ---------- navigation rail ---------- */
+.rail{display:flex;flex-direction:column;gap:2px;background:var(--rail);color:var(--on-rail);border-radius:var(--r);padding:8px 5px;min-height:0;overflow-y:auto}
+.rail-brand{display:grid;place-items:center;padding:2px 0 8px}
+.brand-emblem{display:block;object-fit:contain}
+.login-brand .brand-emblem{filter:drop-shadow(0 1px 3px rgba(0,0,0,.6))}
+.paper-logo{display:block;width:150px;max-width:100%;margin:0 auto 4px;filter:grayscale(1) brightness(.35)}
+@media (max-width:999px){.rail-brand .brand-emblem{width:36px;height:36px}}
+.rnav{display:flex;flex-direction:column;gap:2px}
+.rbtn{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:54px;padding:6px 2px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--rail-muted);text-decoration:none;font-size:11.5px;font-weight:500;line-height:1.15;text-align:center}
+.rbtn svg{width:20px;height:20px}
+.rbtn:hover{background:var(--rail-hover);color:var(--on-rail)}
+.rbtn[aria-current="page"]{background:var(--rail-active);color:var(--on-rail);font-weight:600}
+.rbtn[aria-disabled="true"]{opacity:.45;cursor:not-allowed}
+.rbtn .badge{position:absolute;top:4px;right:7px}
+.rbtn.sm{min-height:46px}
+.rail-spacer{flex:1}
+.rail-clock{font-family:var(--font-mono);font-size:13px;font-weight:600;text-align:center;padding:4px 0 2px;color:var(--on-rail)}
+.netdot{width:10px;height:10px;border-radius:50%;background:var(--go)}
+.rbtn.off{color:var(--on-rail)}
+.rbtn.off .netdot{background:var(--danger)}
+.rbtn.warn .netdot{background:var(--reserved)}
+.srv-note{display:flex;gap:10px;align-items:flex-start;padding:8px 12px;margin-bottom:6px;border:1px solid var(--danger);border-radius:var(--r-sm);background:var(--danger-soft);color:var(--fg);font-size:13px}
+.srv-note strong{display:block;color:var(--danger)}
+.srv-note .netdot{flex:none;margin-top:4px;background:var(--danger)}
+.login-note{display:flex;gap:12px;align-items:center;padding:10px 12px;border:1px solid rgba(255,255,255,.34);border-radius:var(--r-sm);background:rgba(12,20,34,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.login-note p{margin:0;flex:1;color:rgba(255,255,255,.86)}
+.login-note strong{display:block;color:#FFFFFF}
+.login-note .btn{flex:none}
+.avatar{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--rail-active);color:var(--on-rail);font-weight:700;font-size:12px}
+@media (max-width:999px){
+  .rail{flex-direction:row;align-items:center;overflow-x:auto;overflow-y:hidden;padding:4px}
+  .rail-brand{padding:0 6px}
+  .rnav{flex-direction:row}
+  .rbtn{min-width:62px;min-height:48px}
+  .rail-spacer{display:none}
+  .rail-clock{padding:0 8px}
+}
+/* Sign-in hides the rail and the padding. */
+.app.locked{padding:0}
+.avatar.pic{padding:0;overflow:hidden;background:transparent;box-shadow:0 0 0 2px var(--surface),0 0 0 3px var(--line)}
+.avatar.pic svg,.avatar.pic img{grid-area:1/1;width:100%;height:100%;display:block;object-fit:cover;border-radius:50%}
+.rail .avatar.pic{box-shadow:0 0 0 2px var(--rail-active)}
+/* Toasts sit under open dialogs so they never cover a dialog's buttons; at most two show at once. */
+#toasts{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(118px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:45;width:min(460px,calc(100% - 24px));pointer-events:none}
+body.osk-open #toasts{bottom:calc(272px + env(safe-area-inset-bottom,0px))}
+.toast{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--fg);color:var(--bg);padding:6px 6px 6px 12px;min-height:38px;border-radius:var(--r-sm);box-shadow:var(--shadow);font-size:13px;font-weight:500;animation:pop .2s ease-out;pointer-events:none}
+.toast button{pointer-events:auto;flex:none;border:1px solid currentColor;background:transparent;color:inherit;font-weight:600;font-size:12.5px;min-height:28px;padding:0 10px;border-radius:var(--r-sm)}
+@keyframes pop{from{transform:translateY(8px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+}

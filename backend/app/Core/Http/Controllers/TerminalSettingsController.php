@@ -9,7 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
 /**
- * GET /api/terminal/settings?since={version}: the terminal's settings, or 304 when
+ * GET /api/terminal/settings?since={version}&outlet={id}: the terminal's settings, or 304 when
  * its cached version is still current (the reconnect and timer checks, architecture-plan §3.3).
  */
 final class TerminalSettingsController
@@ -20,7 +20,9 @@ final class TerminalSettingsController
         $settings = $repository->for($terminal);
         $terminal->recordSettingsVersion($settings->version);
 
-        if ($request->filled('since') && $request->integer('since') === $settings->version) {
+        // Versions count per outlet, so a terminal moved to another outlet could hold the same number.
+        $sameOutlet = ! $request->filled('outlet') || $request->string('outlet')->toString() === (string) $terminal->outlet_id;
+        if ($sameOutlet && $request->filled('since') && $request->integer('since') === $settings->version) {
             return response()->noContent(304);
         }
 

@@ -155,15 +155,15 @@ The tool uses the installed **Edge** (`MANUAL_BROWSER=chrome` for Chrome) and do
 
 Look at every new picture before committing it.
 
-## 5. Updating the manual with each feature
+## 5. Updating the manual
 
-At the end of every feature (the `pos-feature` skill, step 6):
+**The manual is not updated feature by feature.** The user decided (6 Dec 2026) to ask for the update once the system is finished. Until then, feature sessions add no chapters or screenshots; they only keep `UserManualTest` passing. When the user asks, go through every screen and task built since the last update:
 
 1. **List what changed for users:** new screens, new buttons, changed wording, new rules or messages.
 2. **Write or update the chapters:** new screen → a new chapter (front matter as in 3.1, part and order from 3.2); a changed screen → update its steps, fields table and messages.
 3. **Add or update the shots** in `screens.json` and take them again (section 4). Take *all* shots again when a shared look changes (`admin.css`, `AdminPanelProvider`).
 4. Run `php artisan test --filter=UserManual`: it fails on a missing screenshot, a broken link, a shot no chapter uses, or bad front matter.
 5. Open **Help → User manual** and read the chapter as a user would, in light and dark.
-6. Note in the feature's session log (`docs/features/fNN.md`) which chapters changed.
+6. Note in the session log which chapters changed.
 
 POS screens (`pos-app/`, from F1 onward) get their chapters here too, with `roles` set to the staff they are for **plus `manager`** (for example `[manager, cashier, waiter]`). Until the POS has its own help screen, admins and managers read them in the admin portal and train staff from them. Use **Print** for paper copies.

@@ -28,6 +28,11 @@ final class IssueTerminalTokenCommand extends Command
         $token = IssueDeviceToken::for($terminal, 'artisan');
         $terminal->forceFill(['paired_at' => now()])->save();
 
+        // Like pairing from the device: Admin → Activity shows when a token was made, and how.
+        activity('terminals')->performedOn($terminal)->event('paired')
+            ->withProperties(['device' => 'artisan', 'via' => 'pos:terminal:token'])
+            ->log("{$terminal->code} paired from the command line");
+
         $this->info("Device token for {$terminal->code}. It is shown once; store it in the terminal:");
         $this->line($token);
 

@@ -2,6 +2,5 @@
 
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+/* The server's browser pages are the admin portal; the POS runs from pos-app. */
+Route::redirect('/', '/admin');

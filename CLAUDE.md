@@ -31,7 +31,7 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
   - Filament 5 admin panel at `/admin`
   - spatie/laravel-permission, spatie/laravel-activitylog
   - mike42/escpos-php for KOT/BOT/receipts over TCP 9100
-- `pos-app/` (planned): React + TypeScript + Vite + Tailwind + shadcn/ui + TanStack Query + Zustand. One app for the POS, waiter tablet (PWA/Capacitor) and KDS/Bar screens (`/kds?station=kitchen|bar`).
+- `pos-app/`: React + TypeScript + Vite + Tailwind + shadcn/ui + TanStack Query + Zustand. One app for the POS, waiter tablet (PWA/Capacitor) and KDS/Bar screens (`/kds?station=kitchen|bar`).
 - `desktop/` (planned): Tauri shell for the Windows touch POS.
 - `installer/` (planned): client server setup, backups, updates.
 
@@ -141,12 +141,13 @@ The POS screens copy the prototype. The admin panel has no prototype, so these r
   - Any other action sets an icon that says what it does: for example bolt for Apply now, link for Pair, link-slash for Unpair, arrow-uturn-left for Undo.
 - Wording: short, plain labels, with the action as a verb ("Add a terminal", "Pair a device"). Nothing is deleted; rows are switched off.
 
-## User manual (update it with every feature)
+## User manual (updated at the end, when the user asks)
 - The product ships with a step-by-step user manual, in the admin portal's sidebar under **Help → User manual** (`App\Core\Filament\Pages\UserManual`). How it works, the writing style and the screenshot tool: `docs/user-manual.md`.
   - One Markdown chapter per screen or task in `backend/resources/manual/<slug>.md`, with flat front matter (title, summary, part, order, icon, roles, module, feature, screen).
   - Pictures of the real screens in `backend/public/manual/screens/`, taken by `tools/manual-screens/capture.mjs` from the shot list `backend/resources/manual/screens.json`, with numbered markers that match `[[1]]`, `[[2]]` in the text.
   - Each user sees only the chapters for their role, the screens they can open and the modules that are on; admins see all.
-- **A feature is not done until its manual chapters are written or updated and their screenshots taken again.** In every feature (F0–F25):
+- **Don't update the manual during feature work** (the user's decision, 6 Dec 2026). The user will ask for the manual update once the system is finished. Until then, features add no chapters or screenshots and don't retake shots; they only keep `UserManualTest` passing (for example, when a screen class a chapter names is renamed). The F0 chapters stay as they are.
+- When the user asks for the update, cover every screen and task built since the last one:
   - a new screen or task → a new chapter; a changed screen, button, field, rule or message → update the chapter, word for word as the screen says it;
   - add or update its shots in `screens.json`, take them again from the separate seeded `restaurant_pos_manual` database, and look at each picture;
   - a change to the shared admin look (`admin.css`, `AdminPanelProvider`) → take all shots again;
@@ -170,7 +171,7 @@ Full detail and budgets: `docs/architecture-plan.md` §3.6.
 - **Production:** Octane (FrankenPHP) + OPcache + Redis on a Linux server. Laragon is for development only.
 - **Budgets:** tap < 50 ms, LAN API p95 < 100 ms, Send → KOT < 2 s. Run the k6 20-terminal load test before each release.
 
-## Frontend conventions (`pos-app/`, planned)
+## Frontend conventions (`pos-app/`)
 - **Layout** (one app for POS, waiter tablet and KDS/Bar):
   ```
   pos-app/src/
@@ -206,6 +207,18 @@ php artisan test                  # run tests (Pest, incl. tests/Arch) on the se
 vendor/bin/pint                   # code style
 vendor/bin/phpstan analyse        # static analysis (Larastan)
 composer audit                    # known vulnerabilities in PHP packages
+```
+```powershell
+# pos-app/ (run from pos-app/)
+npm run dev                       # POS at http://localhost:5173 (proxies /api to :8000)
+#   connect it once: php artisan pos:terminal:token POS-01, then in the browser console posDev.connect("<token>")
+npm test                          # Vitest
+npm run e2e                       # Playwright on the installed Edge (API mocked; starts Vite on :5174)
+#   shared components, dev only: http://localhost:5173/__gallery
+npm run lint; npm run typecheck   # oxlint, TypeScript
+npm run build; npm audit
+```
+```powershell
 # user manual screenshots: docs/user-manual.md §4.2 (seeded restaurant_pos_manual DB on :8001, then)
 #   cd ../tools/manual-screens; node capture.mjs [file-prefix]
 ```
@@ -232,11 +245,11 @@ composer audit                    # known vulnerabilities in PHP packages
 | Planning any new module | Read `docs/architecture-plan.md` and the feature's section of `docs/prototype-spec.md`, then write the plan first (Workflow below) |
 | Laravel code: models, migrations, Actions, controllers, jobs, policies | `laravel-best-practices` skill + Boost `search-docs`; check tables with `database-schema` |
 | Backend tests (Pest) | `testing-best-practices` skill |
-| Filament admin or Blade Tailwind | `tailwindcss-development` skill + Boost `search-docs` (Filament 5) |
+| Filament admin screens | Boost `search-docs` (Filament 5) + "Admin panel UI" above; the look lives in `public/css/admin.css` (the backend has no Node or Tailwind build) |
 | Prototype changes (the design itself) | `frontend-design` skill (keep compact density and §3.5 UX rules); update `docs/prototype-spec.md` in the same change |
 | `pos-app/` React code | `vercel-react-best-practices` skill + Frontend conventions above |
 | shadcn components, theming, Tailwind in `pos-app/` | `shadcn` skill |
-| Writing or updating the user manual (every feature) | `docs/user-manual.md`; screenshots with `tools/manual-screens/capture.mjs` |
+| Writing or updating the user manual (only when the user asks, at the end) | `docs/user-manual.md`; screenshots with `tools/manual-screens/capture.mjs` |
 | Before merge or release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
 
 ## Workflow
@@ -249,11 +262,11 @@ composer audit                    # known vulnerabilities in PHP packages
   - installation profile: `docs/installation-profile.md` (editions, module flags, licence, installer; IT company only)
   - inventory: `docs/inventory-plan.md` (stock, recipes, purchasing; F14–F17)
   - testing: `docs/testing-plan.md` (test kinds, the separate test database, coverage per feature)
-  - user manual: `backend/resources/manual/` chapters and screenshots (`docs/user-manual.md`)
+  - user manual: not during features; only when the user asks (`docs/user-manual.md` §5)
   - UI and rules: `docs/prototype-spec.md`
   - this `CLAUDE.md`, if a convention or command changes
   - any other document the change affects
-- A feature is done when it passes the §14 acceptance checks in `docs/prototype-spec.md`, compared side by side with the prototype at 1366×768, light and dark, **and its user manual chapters and screenshots are up to date** (`docs/user-manual.md` §5).
+- A feature is done when it passes the §14 acceptance checks in `docs/prototype-spec.md`, compared side by side with the prototype at 1366×768, light and dark. The user manual is not part of this check: it is updated at the end, when the user asks (`docs/user-manual.md` §5).
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
 - Run `/code-review` before merging and `/security-review` on auth, payment, sync and webhook code.
 - Run the `qa-security-reviewer` agent before merging and before every client release.
