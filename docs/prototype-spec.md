@@ -276,14 +276,14 @@ The edition and module flags come from the **installation profile** ([`installat
    - A staff tile has the photo (round), full name, and role. The shift owner also shows "Cashier, on shift since 15:20".
    - Tiles have a darker frosted background so the text stays readable over the photo.
 2. **PIN:**
-   - "All staff" back button, large photo, name, "{Role}. Enter your 4-digit PIN."
+   - "All staff" back button, large photo, name, "{Role}. Enter your 4-digit PIN." (the number of digits is `security.pin_length`, default 4).
    - 4 dots + a big keypad.
    - Signs in automatically on the 4th digit.
    - A physical keyboard's digit keys also work.
    - Wrong PIN: "That PIN is not right. Try again."
 3. **Open a shift**, for a cashier, manager or receptionist (roles with a cash drawer) when their drawer has no open shift. Waiters go straight in. Reception sees "No shift is open at the front desk. Count the cash in the front desk drawer and enter it as the opening float."
    - Everyone else:
-   - "Count the cash in the drawer and enter it as the opening float."
+   - "No shift is open on this terminal. Count the cash in the drawer and enter it as the opening float."
    - Amount display, quick chips, keypad.
    - **Open shift with LKR 10,000** (green; disabled at 0). The default is 10,000.
    - Then the toast "Shift opened with a float of LKR 10,000."
@@ -291,7 +291,7 @@ The edition and module flags come from the **installation profile** ([`installat
 - After sign-in, the app goes to the screen that was open before the lock (default Order), and shows the toast "Signed in as {name}."
 - **Lock** (rail avatar) closes any dialog and the keyboard, signs the user out, and remembers the screen.
 
-**Backend:** device token (Sanctum) + `POST /auth/pin` (staff id, PIN), throttled. Shift open and close belong to F11's `Shift` model.
+**Backend:** device token (Sanctum) + `POST /auth/pin` (staff id, PIN), throttled, with a per-person lockout: "Too many wrong PINs. Try again in 5 minutes, or ask a manager." (`security.pin_max_attempts`, `security.pin_lockout_minutes`). The sign-in starts a staff session sent as `X-Staff-Session`. F1 opens the shift (`POST /shifts`); F11 closes it. A shift someone else already opened on this terminal skips step 3.
 
 **[demo only]**
 - "Demo terminal. Every PIN is 1234." and "Demo PIN for everyone: 1234".

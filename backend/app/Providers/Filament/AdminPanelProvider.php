@@ -72,9 +72,7 @@ class AdminPanelProvider extends PanelProvider
 
     public function panel(Panel $panel): Panel
     {
-        $this->discoverModuleScreens($panel);
-
-        return $panel
+        $panel
             ->default()
             ->id('admin')
             ->path('admin')
@@ -132,6 +130,11 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ]);
+
+        // After id(): discovery reads the panel's id for its component cache.
+        $this->discoverModuleScreens($panel);
+
+        return $panel;
     }
 
     public function boot(): void

@@ -13,5 +13,7 @@ parameters:
     databaseMigrationsPath:
         - database/migrations
         - app/Core/Database/Migrations
+        - app/Modules/Auth/Database/Migrations
+        - app/Modules/Billing/Database/Migrations
     # Models declare casts in a casts() method (Laravel 11+); read them from there.
     parseModelCastsMethod: true

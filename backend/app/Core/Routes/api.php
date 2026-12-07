@@ -7,7 +7,8 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | Core terminal API, mounted under /api by CoreServiceProvider.
-| POS writes in modules use the middleware ['auth:sanctum', 'terminal', 'idempotent'].
+| POS writes in modules use the middleware ['auth:sanctum', 'terminal', 'staff', 'idempotent']
+| ('staff' = the PIN-signed-in person, from the Auth module, F1).
 */
 
 Route::post('terminal/pair', PairTerminalController::class)

@@ -6,10 +6,14 @@ use App\Core\Filament\Resources\Printers\Pages\ManagePrinters;
 use App\Core\Filament\Resources\ScheduledChanges\Pages\ListScheduledChanges;
 use App\Core\Filament\Resources\Terminals\Pages\ManageTerminals;
 use App\Core\Settings\Actions\UpdateSetting;
+use App\Modules\Auth\Filament\Resources\Staff\Pages\ManageStaff;
+use App\Modules\Auth\Filament\Resources\Staff\StaffResource;
+use App\Providers\Filament\AdminPanelProvider;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Select;
+use Filament\Panel;
 use Filament\Support\Enums\Alignment;
 use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Enums\FiltersLayout;
@@ -40,11 +44,12 @@ it('keeps staff who are not admins or managers out of the admin panel', function
     $this->get('/admin/pos-settings')->assertForbidden();
 })->with(['cashier', 'waiter', 'reception', 'kitchen', 'bar']);
 
-it('gives a manager POS settings, Terminals and About only', function (): void {
+it('gives a manager POS settings, Terminals, Staff and About only', function (): void {
     signInAs('manager');
 
     $this->get('/admin/pos-settings')->assertOk();
     $this->get('/admin/terminals')->assertOk();
+    $this->get('/admin/staff')->assertOk();
     $this->get('/admin/about')->assertOk();
     $this->get('/admin/outlets')->assertForbidden();
     $this->get('/admin/printers')->assertForbidden();
@@ -84,6 +89,7 @@ it('shows lists without a search box, with filters closed until opened', functio
     ManagePrinters::class,
     ManageTerminals::class,
     ListScheduledChanges::class,
+    ManageStaff::class,
 ]);
 
 it('shows the hotel emblem with the words Admin Portal as the admin logo', function (): void {
@@ -126,4 +132,21 @@ it('gives every pop-up a small header band with the button\'s own icon, laid out
         ->and($pair->getModalIcon())->toBe(Heroicon::OutlinedLink)
         ->and($pair->getModalAlignment())->toBe(Alignment::Start)
         ->and(Action::make('pair')->modalIcon(Heroicon::OutlinedKey)->getModalIcon())->toBe(Heroicon::OutlinedKey);
+});
+
+it('builds the panel as a web request does, with module screens found after its id is set', function (): void {
+    // Filament reads its component cache (which needs the panel id) only outside the console,
+    // so pretend to be a web request; the Pest run itself is a console run.
+    $isConsole = new ReflectionProperty(app(), 'isRunningInConsole');
+    $before = $isConsole->getValue(app());
+    $isConsole->setValue(app(), false);
+
+    try {
+        $panel = (new AdminPanelProvider(app()))->panel(Panel::make());
+    } finally {
+        $isConsole->setValue(app(), $before);
+    }
+
+    expect($panel->getId())->toBe('admin')
+        ->and($panel->getResources())->toContain(StaffResource::class);
 });

@@ -20,6 +20,8 @@ class DatabaseSeeder extends Seeder
             );
 
             $admin->syncRoles(['admin']);
+
+            $this->call(StaffSeeder::class);
         }
     }
 }

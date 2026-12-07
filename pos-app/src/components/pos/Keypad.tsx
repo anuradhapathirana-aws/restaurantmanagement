@@ -42,10 +42,11 @@ export function NumpadDisplay({ value, unit }: { value: string; unit?: string })
   )
 }
 
-export function PinDots({ count }: { count: number }) {
+/** One dot per PIN digit: 4 by default, security.pin_length on the sign-in screen. */
+export function PinDots({ count, length = 4 }: { count: number; length?: number }) {
   return (
-    <div className="pin-dots" aria-label={`${count} of 4 digits entered`}>
-      {[0, 1, 2, 3].map((i) => (
+    <div className="pin-dots" aria-label={`${count} of ${length} digits entered`}>
+      {Array.from({ length }, (_, i) => (
         <i key={i} className={i < count ? 'on' : ''} />
       ))}
     </div>

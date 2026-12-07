@@ -5,6 +5,7 @@
 import { Outlet, useLocation } from 'react-router'
 import { OnScreenKeyboard } from '@/components/pos/OnScreenKeyboard'
 import { Toaster } from '@/components/pos/Toaster'
+import { SessionWatch } from '@/features/auth/components/SessionWatch'
 import { Rail } from './Rail'
 
 export function Shell() {
@@ -19,6 +20,7 @@ export function Shell() {
           <Outlet />
         </main>
       </div>
+      <SessionWatch />
       <OnScreenKeyboard />
       <Toaster />
     </>
