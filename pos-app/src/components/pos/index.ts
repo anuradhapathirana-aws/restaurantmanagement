@@ -1,0 +1,12 @@
+/* Shared POS components (spec §0.4). Features import from here. */
+export { ApprovalDialog } from './ApprovalDialog'
+export { APPROVAL_TEXT, type PinCheck } from './approvalText'
+export { Button, type ButtonProps } from './Button'
+export { Dialog, type DialogProps } from './Dialog'
+export { EmptyState } from './EmptyState'
+export { Icon, type PosIconName } from './icons'
+export { Keypad, NumpadDisplay, PinDots } from './Keypad'
+export { editBuf, KEYPAD_LIMITS, pressKey } from './keypadRules'
+export { OnScreenKeyboard } from './OnScreenKeyboard'
+export { PaperLine, PaperMod, PaperRow, PaperRule, PaperSlip } from './PaperSlip'
+export { Toaster } from './Toaster'

@@ -3,6 +3,7 @@
  * safe-area insets. Sign-in hides the rail and the padding (.app.locked).
  */
 import { Outlet, useLocation } from 'react-router'
+import { OnScreenKeyboard } from '@/components/pos/OnScreenKeyboard'
 import { Toaster } from '@/components/pos/Toaster'
 import { Rail } from './Rail'
 
@@ -18,6 +19,7 @@ export function Shell() {
           <Outlet />
         </main>
       </div>
+      <OnScreenKeyboard />
       <Toaster />
     </>
   )

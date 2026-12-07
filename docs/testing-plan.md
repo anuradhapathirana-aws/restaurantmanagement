@@ -12,8 +12,8 @@
 | Unit | Pest | `backend/tests/Unit/` | Logic with no framework or database: licence signatures, the module gate, money maths |
 | Feature | Pest | `backend/tests/Feature/` | Everything reachable through an Action or a request: domain rules, API endpoints, permissions, seeders |
 | Architecture | Pest `arch()` | `backend/tests/Arch/` | `CLAUDE.md` conventions: ULID base models, thin controllers, final Actions, core never depends on a module |
-| Frontend unit | Vitest | `pos-app/src/**/*.test.ts` | `lib/money.ts`, keypad rules, stores, nav visibility (from F0 session 3) |
-| Flow | Playwright | `pos-app/e2e/` | The prototype flow of each feature at 1366×768, light and dark (spec §14) |
+| Frontend unit | Vitest + Testing Library | `pos-app/src/**/*.test.ts(x)` | `lib/money.ts`, keypad rules, stores, nav visibility, shared components (from F0) |
+| Flow | Playwright | `pos-app/e2e/` | The prototype flow of each feature at 1366×768, light and dark (spec §14). Runs on the installed Edge, with the API mocked per test (`e2e/fixtures.ts`), so it needs no Laravel or database. Fails on any console error. |
 | Load | k6 | `loadtest/` (planned) | 20 terminals at peak against the §3.6 budgets, before each release |
 
 ## 2. Rules
@@ -25,7 +25,7 @@
 - Module-gated behaviour gets a test with the module on **and** off (installation-profile §5).
 - Name tests by their result: `it('returns 428 when the Idempotency-Key header is missing')`.
 - `UserManualTest` fails on a missing screenshot, broken link or bad front matter. Feature sessions keep it passing; the manual itself is updated at the end, when the user asks (`docs/user-manual.md` §5).
-- Before merging a feature: `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`, then the `qa-security-reviewer` agent and `/code-review`.
+- Before merging a feature: `php artisan test`, `vendor/bin/pint`, `vendor/bin/phpstan analyse`; in `pos-app/`: `npm test`, `npm run e2e`, `npm run lint`, `npm run typecheck`; then the `qa-security-reviewer` agent and `/code-review`.
 
 ## 3. Static analysis
 - Larastan level 5 (`backend/phpstan.neon`). It reads model columns from `database/migrations` **and** `app/Core/Database/Migrations`. Add each module's `Database/Migrations` folder there when the module gets its first migration.

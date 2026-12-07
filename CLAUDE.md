@@ -213,6 +213,8 @@ composer audit                    # known vulnerabilities in PHP packages
 npm run dev                       # POS at http://localhost:5173 (proxies /api to :8000)
 #   connect it once: php artisan pos:terminal:token POS-01, then in the browser console posDev.connect("<token>")
 npm test                          # Vitest
+npm run e2e                       # Playwright on the installed Edge (API mocked; starts Vite on :5174)
+#   shared components, dev only: http://localhost:5173/__gallery
 npm run lint; npm run typecheck   # oxlint, TypeScript
 npm run build; npm audit
 ```

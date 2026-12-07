@@ -56,6 +56,21 @@ export function posRouter(): PosRouter {
           loader: guard(s.view),
           element: <Placeholder title={s.title} feature={s.feature} />,
         })),
+        /* [development only] The shared components in their prototype states (f00.md §3.6). Not in production builds. */
+        ...(import.meta.env.DEV
+          ? [
+              {
+                path: '/__gallery',
+                lazy: async () => {
+                  const [{ Gallery }, { galleryLoader }] = await Promise.all([
+                    import('./gallery/Gallery'),
+                    import('./gallery/galleryLoader'),
+                  ])
+                  return { Component: Gallery, loader: galleryLoader }
+                },
+              },
+            ]
+          : []),
         { path: '*', loader: () => redirect('/order') },
       ],
     },
