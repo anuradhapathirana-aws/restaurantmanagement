@@ -7,7 +7,7 @@
  * - The server checks the PIN (F9 passes `verify`); the PIN is never kept on the terminal.
  * - "Demo PIN: 1234" is [demo only] and is not shown.
  */
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from './Button'
 import { Dialog } from './Dialog'
 import { Keypad, PinDots } from './Keypad'
@@ -36,23 +36,28 @@ export function ApprovalDialog({
   const [reason, setReason] = useState(reasons[0] ?? '')
   const [entered, setEntered] = useState('')
   const [err, setErr] = useState('')
-  const [checking, setChecking] = useState(false)
+  // Refs, not state: two fast taps in one frame must both see the latest digits, and a
+  // tap while the PIN is being checked must not start a second check.
+  const pin = useRef('')
+  const checking = useRef(false)
 
   const press = async (k: string) => {
-    if (checking) return
+    if (checking.current) return
     setErr('')
-    const next =
-      k === 'c' ? '' : k === 'b' ? entered.slice(0, -1) : entered.length < 4 ? entered + k : entered
+    const now = pin.current
+    const next = k === 'c' ? '' : k === 'b' ? now.slice(0, -1) : now.length < 4 ? now + k : now
+    pin.current = next
     setEntered(next)
     if (next.length !== 4) return
-    setChecking(true)
+    checking.current = true
     const result = await verify(next, reason).catch((): PinCheck => ({ ok: false, error: 'unreachable' }))
-    setChecking(false)
+    checking.current = false
     if (result.ok) {
       onApproved(result.approver, reason)
       return
     }
     setErr(APPROVAL_TEXT[result.error])
+    pin.current = ''
     setEntered('')
   }
 

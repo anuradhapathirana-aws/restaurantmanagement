@@ -36,7 +36,7 @@ final class SettingsRepository
             : [(string) $target->getKey(), null];
 
         $version = $this->versions->version($outletId, CatalogKind::Settings);
-        $cacheKey = 'settings:'.($terminalId !== null ? "terminal:{$terminalId}" : "outlet:{$outletId}").":v{$version}";
+        $cacheKey = "settings:outlet:{$outletId}:".($terminalId !== null ? "terminal:{$terminalId}:" : '')."v{$version}";
 
         $stored = $this->cache->remember($cacheKey, now()->addDay(), fn (): array => $this->stored($outletId, $terminalId));
 

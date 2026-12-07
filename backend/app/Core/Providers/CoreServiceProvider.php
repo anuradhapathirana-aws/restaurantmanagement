@@ -87,7 +87,11 @@ final class CoreServiceProvider extends ServiceProvider
         $router->aliasMiddleware('terminal', AuthenticateTerminal::class);
         $router->aliasMiddleware('idempotent', EnsureIdempotency::class);
 
-        RateLimiter::for('terminal-pairing', fn (Request $request): Limit => Limit::perMinute(5)->by((string) $request->ip()));
+        // Per device, and for the whole server: guessing from many addresses is slowed too.
+        RateLimiter::for('terminal-pairing', fn (Request $request): array => [
+            Limit::perMinute(5)->by((string) $request->ip()),
+            Limit::perMinute(30)->by('terminal-pairing:all'),
+        ]);
 
         Route::prefix('api')->middleware('api')->group(app_path('Core/Routes/api.php'));
 

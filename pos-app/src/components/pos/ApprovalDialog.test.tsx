@@ -64,6 +64,16 @@ describe('manager approval (spec §0.4)', () => {
     expect(onApproved).toHaveBeenCalledWith('Ruwan (manager)', 'Customer changed mind')
   })
 
+  it('keeps every digit of fast taps and checks the PIN once', async () => {
+    const { verify } = setup()
+    await act(async () => {
+      // All in one frame, before React re-renders: each tap must see the digits before it.
+      for (const digit of '12345') fireEvent.click(screen.getByRole('button', { name: digit }))
+    })
+    expect(verify).toHaveBeenCalledTimes(1)
+    expect(verify).toHaveBeenCalledWith('1234', 'Customer changed mind')
+  })
+
   it('lets a signed-in manager approve without a PIN', () => {
     const { onApproved, verify } = setup('Ruwan')
     expect(screen.getByText('You are signed in as a manager, so you can approve this yourself.')).toBeTruthy()

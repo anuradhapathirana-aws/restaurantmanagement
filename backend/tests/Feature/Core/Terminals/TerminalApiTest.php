@@ -6,7 +6,9 @@ use App\Core\Licensing\Modules;
 use App\Core\Models\Terminal;
 use App\Core\Settings\Actions\UpdateSetting;
 use App\Core\Terminals\Actions\GeneratePairingCode;
+use App\Core\Terminals\Actions\PairTerminal;
 use App\Models\User;
+use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
 
 function withOrderTypes(Terminal $terminal): Terminal
@@ -68,6 +70,29 @@ describe('pairing', function (): void {
         }
 
         $this->postJson('api/terminal/pair', ['code' => '000000', 'device_name' => 'PC'])->assertTooManyRequests();
+    });
+
+    it('slows guessing from many addresses too, after 30 tries a minute in all', function (): void {
+        foreach (range(1, 30) as $try) {
+            $this->withServerVariables(['REMOTE_ADDR' => "10.0.0.{$try}"])
+                ->postJson('api/terminal/pair', ['code' => '000000', 'device_name' => 'PC'])->assertUnprocessable();
+        }
+
+        $this->withServerVariables(['REMOTE_ADDR' => '10.0.1.1'])
+            ->postJson('api/terminal/pair', ['code' => '000000', 'device_name' => 'PC'])->assertTooManyRequests();
+    });
+
+    it('cancels every outstanding code after too many wrong codes', function (): void {
+        $terminal = Terminal::factory()->create();
+        $code = app(GeneratePairingCode::class)->handle($terminal);
+        $wrong = $code === '000000' ? '000001' : '000000';
+
+        foreach (range(1, PairTerminal::MAX_WRONG_CODES) as $try) {
+            expect(fn () => app(PairTerminal::class)->handle($wrong, 'PC'))->toThrow(ValidationException::class);
+        }
+
+        expect($terminal->fresh()->pairing_code_hash)->toBeNull()
+            ->and(fn () => app(PairTerminal::class)->handle($code, 'PC'))->toThrow(ValidationException::class);
     });
 });
 
@@ -147,6 +172,18 @@ describe('settings', function (): void {
         $this->getJson("api/terminal/settings?since={$version}")->assertStatus(304);
         $values = $this->getJson('api/terminal/settings?since=0')->assertOk()->json('data.values');
         expect($values['orders.after_send'])->toBe('clear');
+    });
+
+    it('sends the settings again when the terminal holds the same version from another outlet', function (): void {
+        $terminal = Terminal::factory()->create();
+        app(UpdateSetting::class)->handle('orders.after_send', 'clear', SettingScope::Terminal, $terminal->id);
+        Sanctum::actingAs($terminal);
+        $version = $this->getJson('api/terminal/settings')->assertOk()->json('data.version');
+
+        $this->getJson("api/terminal/settings?since={$version}&outlet={$terminal->outlet_id}")->assertStatus(304);
+        $this->getJson("api/terminal/settings?since={$version}&outlet=01ANOTHEROUTLET00000000000")
+            ->assertOk()
+            ->assertJsonPath('data.values', fn (array $values): bool => $values['orders.after_send'] === 'clear');
     });
 
     it('records the settings version the terminal now holds', function (): void {

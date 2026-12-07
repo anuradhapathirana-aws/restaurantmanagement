@@ -70,6 +70,9 @@ return [
     'idempotency' => [
         // Long enough for a terminal outbox to replay after a long outage.
         'keep_hours' => 168,
+        // A key still unfinished after this long belongs to a request whose worker died;
+        // the device's retry then runs again instead of getting 409 until the key expires.
+        'abandon_after_seconds' => 120,
     ],
 
 ];

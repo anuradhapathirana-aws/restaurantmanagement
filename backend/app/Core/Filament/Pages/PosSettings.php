@@ -17,6 +17,7 @@ use App\Core\Settings\SettingType;
 use App\Models\User;
 use BackedEnum;
 use Carbon\CarbonImmutable;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Field;
@@ -66,6 +67,10 @@ class PosSettings extends Page
 
     /** @var array<string, mixed> */
     public ?array $data = [];
+
+    private ?ResolvedSettings $resolvedSettings = null;
+
+    private ?string $resolvedFor = null;
 
     public static function canAccess(): bool
     {
@@ -147,7 +152,6 @@ class PosSettings extends Page
                                 ->mapWithKeys(fn (Terminal $terminal): array => [$terminal->id => "{$terminal->code} · {$terminal->name}"])
                                 ->all())
                             ->native(false)
-                            ->searchable()
                             ->visible(fn (): bool => $this->scope() === SettingScope::Terminal)
                             ->live()
                             ->afterStateUpdated(fn () => $this->loadValues()),
@@ -246,6 +250,8 @@ class PosSettings extends Page
     /** Fill the form with the values that apply at the chosen level. */
     public function loadValues(): void
     {
+        $this->resolvedSettings = null;
+
         if (! $this->hasTarget()) {
             $this->form->fill([]);
 
@@ -292,10 +298,22 @@ class PosSettings extends Page
             default => TextInput::make(self::fieldName($fullKey))->maxLength(1000),
         };
 
+        $required = ! $definition->nullable && $definition->type !== SettingType::Bool && $definition->type !== SettingType::List;
+        if ($required && $field instanceof TextInput && $definition->type === SettingType::String) {
+            // Laravel's "required" refuses a value of only spaces, but a single space is a real
+            // thousand separator: refuse only an empty value, and keep the required marker.
+            $required = false;
+            $field->markAsRequired()->rule(fn (): Closure => function (string $attribute, mixed $value, Closure $fail): void {
+                if ($value === null || $value === '') {
+                    $fail('The :attribute field is required.');
+                }
+            });
+        }
+
         return $field
             ->label($definition->label)
             ->hintIcon($definition->help === null ? null : Heroicon::OutlinedInformationCircle, $definition->help)
-            ->required(! $definition->nullable && $definition->type !== SettingType::Bool && $definition->type !== SettingType::List)
+            ->required($required)
             ->visible(fn (): bool => $definition->allows($this->scope()))
             ->disabled(fn (): bool => ! app(SettingsAccess::class)->canEdit($this->user(), $definition, $this->scope()))
             ->hint(fn (): string => $this->sourceText($definition))
@@ -344,7 +362,8 @@ class PosSettings extends Page
 
     private function fromFormState(SettingDefinition $definition, mixed $value): mixed
     {
-        if (is_string($value)) {
+        // Trim, but keep a value that is only spaces: a single space is a real thousand separator.
+        if (is_string($value) && trim($value) !== '') {
             $value = trim($value);
         }
         if ($value === '' || $value === []) {
@@ -373,11 +392,21 @@ class PosSettings extends Page
         }
     }
 
+    /**
+     * Every field's hint asks for these, so they are looked up once per request and
+     * target (private, so Livewire never sends them to the browser). Cleared on reload.
+     */
     private function resolved(): ResolvedSettings
     {
-        $repository = app(SettingsRepository::class);
+        $target = $this->scope()->value.'|'.$this->scopeRef();
+        if ($this->resolvedFor === $target && $this->resolvedSettings !== null) {
+            return $this->resolvedSettings;
+        }
 
-        return match ($this->scope()) {
+        $repository = app(SettingsRepository::class);
+        $this->resolvedFor = $target;
+
+        return $this->resolvedSettings = match ($this->scope()) {
             SettingScope::Global => $repository->for(),
             SettingScope::Outlet => $repository->for(Outlet::query()->findOrFail($this->scopeRef())),
             SettingScope::Terminal => $repository->for(Terminal::query()->findOrFail($this->scopeRef())),

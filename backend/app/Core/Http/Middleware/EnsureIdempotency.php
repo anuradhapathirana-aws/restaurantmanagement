@@ -21,6 +21,8 @@ use Symfony\Component\HttpFoundation\Response;
  * - same key, different request → 422
  * - same key while the first request is still running → 409
  * - a failed request keeps no key, so the device can retry
+ * - a key left unfinished longer than abandon_after_seconds (the worker died mid-request)
+ *   is dropped, so the device's retry runs instead of getting 409 for a week
  *
  * Runs after AuthenticateTerminal: keys are per terminal.
  */
@@ -44,7 +46,7 @@ final class EnsureIdempotency
         $hash = hash('sha256', $request->method().' '.$request->path()."\n".$request->getContent());
 
         $seen = IdempotencyKey::query()->where('terminal_id', $terminal->getKey())->where('key', $key)->first();
-        if ($seen !== null) {
+        if ($seen !== null && ! $this->dropIfAbandoned($seen, $hash)) {
             return $this->replay($seen, $hash);
         }
 
@@ -80,6 +82,26 @@ final class EnsureIdempotency
         ])->save();
 
         return $response;
+    }
+
+    /**
+     * Deletes a pending key for this same request once it is older than the timeout.
+     * The delete is conditional, so of two retries racing here only one wins the row.
+     */
+    private function dropIfAbandoned(IdempotencyKey $seen, string $hash): bool
+    {
+        if ($seen->response_status !== null || ! hash_equals($seen->request_hash, $hash)) {
+            return false;
+        }
+        $cutoff = now()->subSeconds((int) config('pos.idempotency.abandon_after_seconds'));
+        if ($seen->created_at === null || $seen->created_at->greaterThan($cutoff)) {
+            return false;
+        }
+
+        return IdempotencyKey::query()
+            ->whereKey($seen->getKey())
+            ->whereNull('response_status')
+            ->delete() === 1;
     }
 
     private function replay(IdempotencyKey $seen, string $hash): Response

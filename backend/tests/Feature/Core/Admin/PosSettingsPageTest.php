@@ -32,6 +32,22 @@ describe('saving', function (): void {
         expect(storedSettings())->toBe(['global:discounts.cashier_limit_percent' => '15.00']);
     });
 
+    it('keeps a single space as the thousand separator', function (): void {
+        signInAs('admin');
+
+        Livewire::test(PosSettings::class)
+            ->fillForm(['locale__thousand_separator' => ' '])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        expect(app(SettingsRepository::class)->for()->string('locale.thousand_separator'))->toBe(' ');
+
+        Livewire::test(PosSettings::class)
+            ->fillForm(['locale__thousand_separator' => ''])
+            ->call('save')
+            ->assertHasFormErrors(['locale__thousand_separator']);
+    });
+
     it('stores nothing when nothing changed, so inherited values stay inherited', function (): void {
         signInAs('admin');
 

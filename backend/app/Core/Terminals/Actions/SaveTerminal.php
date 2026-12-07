@@ -2,10 +2,13 @@
 
 namespace App\Core\Terminals\Actions;
 
+use App\Core\Catalog\Actions\BumpCatalogVersion;
+use App\Core\Enums\CatalogKind;
 use App\Core\Licensing\Modules;
 use App\Core\Models\DocumentSequence;
 use App\Core\Models\Terminal;
 use App\Core\Numbering\DocumentType;
+use App\Core\Settings\Events\SettingsChanged;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +23,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class SaveTerminal
 {
-    public function __construct(private readonly Modules $modules) {}
+    public function __construct(
+        private readonly Modules $modules,
+        private readonly BumpCatalogVersion $bumpVersion,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $data
@@ -43,9 +49,19 @@ final class SaveTerminal
                 $this->moveReceiptSequence($terminal);
             }
 
+            $movedFrom = $terminal->exists && $terminal->isDirty('outlet_id') ? (string) $terminal->getOriginal('outlet_id') : null;
+            if ($movedFrom !== null) {
+                // Its recorded version belongs to the old outlet; Admin shows "Never loaded" until it reloads.
+                $terminal->settings_version = null;
+            }
+
             $event = $terminal->exists ? 'updated' : 'created';
             $changes = $terminal->getDirty();
             $terminal->save();
+
+            if ($movedFrom !== null) {
+                $this->tellTerminalItMoved($movedFrom);
+            }
 
             activity('terminals')->performedOn($terminal)->causedBy($by)->event($event)
                 ->withProperties(['changes' => $changes])
@@ -53,6 +69,18 @@ final class SaveTerminal
 
             return $terminal;
         });
+    }
+
+    /**
+     * The moved terminal still listens on its old outlet's channel: bumping that outlet's
+     * settings version makes it reload its config, which carries the new outlet, and it
+     * then listens there. Other terminals of the old outlet reload too, which is harmless.
+     */
+    private function tellTerminalItMoved(string $oldOutletId): void
+    {
+        foreach ($this->bumpVersion->handle(CatalogKind::Settings, $oldOutletId) as $outletId => $version) {
+            SettingsChanged::dispatch($outletId, $version);
+        }
     }
 
     /** @throws ValidationException */

@@ -11,9 +11,12 @@ import { refreshConfig, useTerminal } from '@/stores/terminal'
 
 /** Reloads the config if the server holds a newer settings version than this terminal. */
 async function checkSettingsVersion(): Promise<void> {
-  const version = useTerminal.getState().settings?.version
+  const { settings, config } = useTerminal.getState()
   try {
-    const changed = await api('terminal/settings', { query: { since: version } })
+    // The outlet too: versions count per outlet, so a terminal moved in Admin could hold the same number.
+    const changed = await api('terminal/settings', {
+      query: { since: settings?.version, outlet: config?.outlet.id },
+    })
     useTerminal.setState({ server: true })
     if (changed) await refreshConfig()
   } catch {
