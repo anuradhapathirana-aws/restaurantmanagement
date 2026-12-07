@@ -245,7 +245,7 @@ npm run build; npm audit
 | Planning any new module | Read `docs/architecture-plan.md` and the feature's section of `docs/prototype-spec.md`, then write the plan first (Workflow below) |
 | Laravel code: models, migrations, Actions, controllers, jobs, policies | `laravel-best-practices` skill + Boost `search-docs`; check tables with `database-schema` |
 | Backend tests (Pest) | `testing-best-practices` skill |
-| Filament admin or Blade Tailwind | `tailwindcss-development` skill + Boost `search-docs` (Filament 5) |
+| Filament admin screens | Boost `search-docs` (Filament 5) + "Admin panel UI" above; the look lives in `public/css/admin.css` (the backend has no Node or Tailwind build) |
 | Prototype changes (the design itself) | `frontend-design` skill (keep compact density and §3.5 UX rules); update `docs/prototype-spec.md` in the same change |
 | `pos-app/` React code | `vercel-react-best-practices` skill + Frontend conventions above |
 | shadcn components, theming, Tailwind in `pos-app/` | `shadcn` skill |

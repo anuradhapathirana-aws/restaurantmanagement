@@ -63,12 +63,12 @@ class RecentChanges extends TableWidget
     /** For a setting: which one and its new value, e.g. "orders.after_send → clear (Outlet)". */
     private static function detail(Activity $activity): ?string
     {
-        $key = $activity->getExtraProperty('key');
+        $key = $activity->getProperty('key');
         if (! is_string($key)) {
             return null;
         }
 
-        $new = $activity->getExtraProperty('new');
+        $new = $activity->getProperty('new');
         $value = match (true) {
             $new === null => 'reset',
             is_bool($new) => $new ? 'on' : 'off',
@@ -76,7 +76,7 @@ class RecentChanges extends TableWidget
             default => (string) $new,
         };
 
-        $scope = SettingScope::tryFrom((string) $activity->getExtraProperty('scope'))?->getLabel() ?? 'Installation';
+        $scope = SettingScope::tryFrom((string) $activity->getProperty('scope'))?->getLabel() ?? 'Installation';
 
         return "{$key} → {$value} ({$scope})";
     }
