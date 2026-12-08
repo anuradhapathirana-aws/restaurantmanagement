@@ -60,6 +60,7 @@ export const CONFIG = {
       'security.pin_length': 4,
       'security.auto_lock_idle_minutes': 0,
       'orders.undo_seconds': 6,
+      'orders.buffet_grace_minutes': 90,
       'privacy.phone_country_code': 94,
       'cashup.opening_float_default': '10000.00',
       'cashup.float_quick_amounts': ['5000.00', '10000.00', '15000.00', '20000.00'],

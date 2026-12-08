@@ -24,6 +24,16 @@ import {
   type LineOption,
 } from '@/features/orders/cartRules'
 import { emptyGuest } from '@/features/orders/guest'
+import {
+  changeCount,
+  chooseSession,
+  currentSession,
+  emptyBuffet,
+  removeCover,
+  tapCover,
+} from '@/features/orders/buffet'
+import type { GuestKind, MenuIndex } from '@/features/menu/selectors'
+import type { BuffetSession } from '@/features/menu/types'
 
 /** How long Undo works after a removal: orders.undo_seconds (prototype undo(): 6 s; 0 = no Undo). */
 export const undoMs = (): number => (useTerminal.getState().settings?.int('orders.undo_seconds') ?? 6) * 1000
@@ -37,6 +47,9 @@ interface Saved {
 interface UndoEntry {
   orderId: string
   lines: CartLine[]
+  /** Buffet counters go back with the cover lines, so they never disagree. */
+  buffet: DraftOrder['buffet']
+  guests: number
   at: number
 }
 
@@ -92,11 +105,16 @@ export async function hydrateCart(defaultType: OrderTypeCode): Promise<void> {
   })
 }
 
-/** Carts saved before F3 have no guest fields: they load with empty ones. */
+/** Carts saved before F3 have no guest fields, and before F4 no buffet state: they load with empty ones. */
 function withGuest(orders: Record<string, DraftOrder> | undefined): Record<string, DraftOrder> {
   const out: Record<string, DraftOrder> = {}
   for (const [id, o] of Object.entries(orders ?? {})) {
-    out[id] = { ...o, customer: { ...emptyGuest(), ...o.customer }, guests: o.guests ?? 0 }
+    out[id] = {
+      ...o,
+      customer: { ...emptyGuest(), ...o.customer },
+      guests: o.guests ?? 0,
+      buffet: o.buffet ?? (o.type === 'buffet' ? emptyBuffet() : null),
+    }
   }
   return out
 }
@@ -126,6 +144,7 @@ function emptyOrder(type: OrderTypeCode): DraftOrder {
     discount: null,
     customer: emptyGuest(),
     guests: 0,
+    buffet: type === 'buffet' ? emptyBuffet() : null,
   }
 }
 
@@ -187,7 +206,15 @@ function snapshot(order: DraftOrder, what: string): void {
     toast(what)
     return
   }
-  useCart.setState({ undo: { orderId: order.id, lines: order.lines, at: Date.now() } })
+  useCart.setState({
+    undo: {
+      orderId: order.id,
+      lines: order.lines,
+      buffet: order.buffet,
+      guests: order.guests,
+      at: Date.now(),
+    },
+  })
   toast(what, { label: 'Undo', run: undoRemoval })
 }
 
@@ -202,7 +229,7 @@ export function undoRemoval(): void {
     if (!order) return { undo: null }
     // As the prototype's undo(): the restored order comes back on screen.
     return {
-      ...putOrder(s, { ...order, lines: u.lines }),
+      ...putOrder(s, { ...order, lines: u.lines, buffet: u.buffet, guests: u.guests }),
       activeId: order.id,
       orderType: order.type,
       undo: null,
@@ -212,6 +239,12 @@ export function undoRemoval(): void {
 }
 
 function removeFrom(order: DraftOrder, line: CartLine): void {
+  if (line.guestKind && order.buffet) {
+    // A cover line: its counter goes to 0, with no Undo (prototype remove-line, station none).
+    useCart.setState((s) => putOrder(s, removeCover(order, line)))
+    toast(`${line.name} removed.`)
+    return
+  }
   if (line.ticket === null) snapshot(order, `${line.name} removed.`)
   useCart.setState((s) => putOrder(s, { ...order, lines: order.lines.filter((l) => l.id !== line.id) }))
   if (line.ticket !== null) toast(`${line.name} removed.`)
@@ -300,4 +333,53 @@ export function changeGuests(delta: number): void {
     if (!order) return {}
     return putOrder(s, { ...order, guests: Math.min(99, Math.max(1, order.guests + delta)) })
   })
+}
+
+/* ---------- buffet (spec §4) ---------- */
+
+/** Adults / Children − and + (prototype bufcount). */
+export function changeBuffetCount(
+  index: MenuIndex,
+  session: BuffetSession,
+  kind: GuestKind,
+  delta: number,
+): void {
+  useCart.setState((s) => {
+    const order = activeOrder(s)
+    if (!order?.buffet) return {}
+    return putOrder(s, changeCount(order, index, session, kind, delta, ulid))
+  })
+}
+
+/** A session chip (prototype bufsession): the covers move to its dishes and prices. */
+export function chooseBuffetSession(index: MenuIndex, session: BuffetSession): void {
+  const order = activeOrder()
+  if (!order?.buffet) return
+  useCart.setState((s) => putOrder(s, chooseSession(order, index, session, ulid)))
+  toast(`${session.name} buffet prices applied.`)
+}
+
+/**
+ * A cover card tapped on a buffet order raises that counter (prototype addItem's buffet
+ * branch); a card of another session switches to it. False: not a buffet order, or not a
+ * cover dish, so the caller adds it as an ordinary line.
+ */
+export function addBuffetCover(index: MenuIndex, itemId: string, qty: number, graceMinutes: number): boolean {
+  if (!index.covers.has(itemId)) return false
+  let state = useCart.getState()
+  if (!activeOrder(state) && state.orderType === 'buffet') {
+    useCart.setState(newDraft(state, 'buffet'))
+    state = useCart.getState()
+  }
+  const order = activeOrder(state)
+  if (!order?.buffet) return false
+  const session = currentSession(order, index, new Date(), graceMinutes)
+  const done = session ? tapCover(order, index, session, itemId, qty, ulid) : null
+  if (!done) return false
+  useCart.setState((s) => ({
+    ...putOrder(s, done.order),
+    flash: { lineId: done.line.id, n: (s.flash?.n ?? 0) + 1 },
+  }))
+  if (done.switched) toast(`${done.switched.name} buffet prices applied.`)
+  return true
 }

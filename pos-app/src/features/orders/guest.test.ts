@@ -31,6 +31,7 @@ const order = (
   discount: null,
   customer: { ...emptyGuest(), ...customer },
   guests: 0,
+  buffet: null,
 })
 
 const LABELS: Record<OrderTypeCode, string> = {

@@ -4,11 +4,22 @@
  * the cart on this terminal at once; only the saved-guest hint asks the server.
  */
 import type { OrderTypeCode } from '@/lib/settings'
-import { applySavedGuest, changeGuests, chooseRoom, setGuestField, toggleSaveGuest } from '@/stores/cart'
+import type { GuestKind, MenuIndex } from '@/features/menu/selectors'
+import type { BuffetSession } from '@/features/menu/types'
+import {
+  applySavedGuest,
+  changeBuffetCount,
+  changeGuests,
+  chooseBuffetSession,
+  chooseRoom,
+  setGuestField,
+  toggleSaveGuest,
+} from '@/stores/cart'
 import { useSavedGuestLookup } from '../api'
 import type { DraftOrder, GuestDetails } from '../cartRules'
 import { useTerminal } from '@/stores/terminal'
 import { canSaveGuest, DEFAULT_COUNTRY_CODE, PERSONAL_TYPES } from '../guest'
+import { emptyBuffet, priceNote, sessionHours } from '../buffet'
 
 const LATER = 'Comes with a later update.'
 
@@ -26,6 +37,8 @@ interface ContextBarProps {
   /** The hotel server answered the last call: the saved-guest hint needs it. */
   online: boolean
   rooms: InHouseRoom[]
+  /** Buffet: the menu, the order's session (or the one running now) and the money format. */
+  buffet: { index: MenuIndex; session: BuffetSession | null; money: (v: string) => string } | null
 }
 
 type FieldKey = Exclude<keyof GuestDetails, 'save' | 'room'>
@@ -76,6 +89,67 @@ function GuestsStepper({ guests }: { guests: number }) {
   )
 }
 
+function BuffetStepper({
+  kind,
+  label,
+  n,
+  onChange,
+}: {
+  kind: GuestKind
+  label: string
+  n: number
+  onChange: (kind: GuestKind, d: number) => void
+}) {
+  return (
+    <div className="stepper" aria-label={label}>
+      <span className="lbl">{label}</span>
+      <button type="button" aria-label={`One less ${label.toLowerCase()}`} onClick={() => onChange(kind, -1)}>
+        −
+      </button>
+      <span>{n}</span>
+      <button type="button" aria-label={`One more ${label.toLowerCase()}`} onClick={() => onChange(kind, 1)}>
+        +
+      </button>
+    </div>
+  )
+}
+
+/** The buffet bar (spec §4; prototype ctxHTML buffet): session chips, Adults, Children, prices. */
+function BuffetBar({
+  order,
+  index,
+  session,
+  money,
+}: {
+  order: DraftOrder
+  index: MenuIndex
+  session: BuffetSession
+  money: (v: string) => string
+}) {
+  const b = order.buffet ?? emptyBuffet()
+  const count = (kind: GuestKind, d: number) => changeBuffetCount(index, session, kind, d)
+  return (
+    <div className="ctx">
+      <div className="chips" role="group" aria-label="Buffet session">
+        {index.buffetSessions.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            className={`optchip${s.id === session.id ? ' on' : ''}`}
+            title={sessionHours(s)}
+            onClick={() => chooseBuffetSession(index, s)}
+          >
+            {s.name}
+          </button>
+        ))}
+      </div>
+      <BuffetStepper kind="adult" label="Adults" n={b.adults} onChange={count} />
+      <BuffetStepper kind="child" label="Children" n={b.children} onChange={count} />
+      <span className="ctx-note">{priceNote(index, session, money)}</span>
+    </div>
+  )
+}
+
 /** Save to guest list and the saved-guest hint (spec §3.1). */
 function GuestExtra({ order, online }: { order: DraftOrder; online: boolean }) {
   const c = order.customer
@@ -113,7 +187,7 @@ function GuestExtra({ order, online }: { order: DraftOrder; online: boolean }) {
   )
 }
 
-export function ContextBar({ type, order, tablesOn, online, rooms }: ContextBarProps) {
+export function ContextBar({ type, order, tablesOn, online, rooms, buffet }: ContextBarProps) {
   if (type === 'dine_in' && tablesOn) {
     // A Dine-in order with its table (Guests, Move table) comes with F6.
     if (order) return null
@@ -129,7 +203,12 @@ export function ContextBar({ type, order, tablesOn, online, rooms }: ContextBarP
       </div>
     )
   }
-  if (!order || type === 'buffet') return null // the buffet bar comes with F4
+  if (!order) return null
+  if (type === 'buffet') {
+    // No buffet sessions set up in Admin: no bar (cover dishes are then ordinary lines).
+    if (!buffet?.session) return null
+    return <BuffetBar order={order} index={buffet.index} session={buffet.session} money={buffet.money} />
+  }
 
   if (type === 'dine_in') {
     // Without the Tables module, Dine-in is a quick order with an optional table no. or name.

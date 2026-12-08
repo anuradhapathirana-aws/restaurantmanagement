@@ -35,6 +35,8 @@ export interface CartLine {
   ticket: string | null
   taxRateId: string
   taxRate: string
+  /** A buffet order's cover line (spec §4): which counter it follows. */
+  guestKind?: 'adult' | 'child'
 }
 
 export interface OrderDiscount {
@@ -53,8 +55,17 @@ export interface DraftOrder {
   discount: OrderDiscount | null
   /** The context bar's fields (spec §3; prototype o.customer). */
   customer: GuestDetails
-  /** Guests on a Dine-in order without tables (spec §3); Buffet and tables set it later (F4, F6). */
+  /** Guests: the Dine-in stepper without tables (spec §3), adults + children on a buffet order (F4). */
   guests: number
+  /** A buffet order's session and counters (spec §4); null on every other type. */
+  buffet: BuffetState | null
+}
+
+export interface BuffetState {
+  /** Null until the cashier changes something: the screen shows the session running now. */
+  sessionId: string | null
+  adults: number
+  children: number
 }
 
 /** Prototype o.customer: every type's fields, so switching tabs keeps what was typed. */

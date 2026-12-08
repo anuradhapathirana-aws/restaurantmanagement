@@ -1279,5 +1279,23 @@
       "name": "VAT 18%",
       "rate": "18.00"
     }
+  ],
+  "buffet_sessions": [
+    {
+      "id": "01m97gdr30lunch0000000000a",
+      "name": "Lunch",
+      "starts_at": "12:00",
+      "ends_at": "15:30",
+      "adult_item_id": "01m97gdr1wfxavkpmhfd4zhmea",
+      "child_item_id": "01m97gdr1xddzg1b0ygadkhn83"
+    },
+    {
+      "id": "01m97gdr30dinner000000000b",
+      "name": "Dinner",
+      "starts_at": "19:00",
+      "ends_at": "22:30",
+      "adult_item_id": "01m97gdr1yp46pwa0km69rjrmm",
+      "child_item_id": "01m97gdr1zq00vrxscbxma10b5"
+    }
   ]
 }

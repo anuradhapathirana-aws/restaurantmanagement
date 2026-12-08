@@ -510,9 +510,10 @@ The edition and module flags come from the **installation profile** ([`installat
 
 ## 4. Buffet (F4)
 
-- The Buffet tab opens the **Buffet** category automatically.
+- The Buffet tab opens the **Buffet** category automatically and clears the search.
 - **Context bar:**
-  - Session chips **Lunch** (12:00 to 15:30) / **Dinner** (19:00 to 22:30). The default is the current time: Lunch before 17:00.
+  - Session chips **Lunch** (12:00 to 15:30) / **Dinner** (19:00 to 22:30), from Admin → Menu → Buffet sessions; the hours show as the chip's tooltip.
+  - The default is the session running now. A session stays the default for `orders.buffet_grace_minutes` (90) after it ends, then the next one to start takes over; before the first session of the day, the first one. With the seeded sessions that is the prototype's "Lunch before 17:00" (F4 decision D1).
   - **Adults − n +**, **Children − n +**.
   - A price note: "LKR 3,500 adult, LKR 1,800 child".
 - **Cover lines:**
@@ -522,8 +523,10 @@ The edition and module flags come from the **installation profile** ([`installat
 - **Tapping a buffet card** (adult or child) raises that counter, exactly like +. A card from the other session switches the session.
 - Cover lines have **no station**: they never print a KOT/BOT, they show a "Buffet" chip, and Send stays disabled for them.
 - Extra drinks and à la carte dishes on a buffet order work like any other line (sent to the bar or kitchen).
-- Service charge applies. Removing a cover line sets that counter to 0.
-- **Prices in the prototype:** lunch 3,500 / 1,800; dinner 4,500 / 2,200 (codes 801–804). The real prices are an admin setting **[to confirm with the client]**.
+- Service charge applies. Removing a cover line sets that counter to 0 ("{name} removed.", no Undo).
+- **Prices:** each session points at an adult and a child **cover dish**; the price is that dish's Buffet price (Admin → Menu → Dishes, codes 801–804), so prices per order type, tax and the price-change log work as for any dish (F4 decision D2). Seeded as the prototype: lunch 3,500 / 1,800; dinner 4,500 / 2,200.
+- On other order types a cover card is an ordinary "Buffet" line with no counters (F4 decision D4).
+- **Admin → Menu → Buffet sessions** (not in the prototype; the server's rules, F4 review): active sessions of one outlet may not overlap ("These hours overlap {name} ({hours})."); a session needs two different cover dishes ("Pick a different dish for children."), and a cover dish belongs to one active session only ("{code} {name} is already a cover of {session}."), so a cover line always says which session it was sold for. *To confirm with the owner.*
 
 ---
 

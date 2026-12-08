@@ -59,6 +59,18 @@ export interface TaxRate {
   rate: string
 }
 
+/** A buffet session of the outlet (spec §4): its hours and its adult and child cover dishes. */
+export interface BuffetSession {
+  id: string
+  /** "Lunch" */
+  name: string
+  /** "12:00" */
+  starts_at: string
+  ends_at: string
+  adult_item_id: string
+  child_item_id: string
+}
+
 export interface Menu {
   version: number
   categories: MenuCategory[]
@@ -68,6 +80,8 @@ export interface Menu {
   items: MenuItem[]
   modifier_groups: ModifierGroup[]
   tax_rates: TaxRate[]
+  /** In chip order. Missing in a menu cached before F4. */
+  buffet_sessions?: BuffetSession[]
 }
 
 /** The Popular list shows as the first category; it has no row of its own on the server. */

@@ -3,6 +3,7 @@
 namespace App\Modules\Menu\Models;
 
 use App\Core\Enums\ChangeOrigin;
+use App\Core\Enums\OrderType;
 use App\Core\Models\BaseModel;
 use App\Modules\Menu\Enums\MenuItemKind;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -60,6 +61,19 @@ class MenuItem extends BaseModel
     public function prices(): HasMany
     {
         return $this->hasMany(MenuItemPrice::class);
+    }
+
+    /**
+     * The price for an order type at an outlet: (outlet + type), then (type), then (outlet),
+     * then the base price (database-plan §5.4). Reads the loaded `prices`. No outlet: the
+     * order type's price for every outlet.
+     */
+    public function priceFor(?string $outletId, OrderType $type): string
+    {
+        $find = fn (?string $outlet, ?OrderType $orderType): ?string => $this->prices
+            ->first(fn (MenuItemPrice $p): bool => $p->outlet_id === $outlet && $p->order_type === $orderType)?->price;
+
+        return $find($outletId, $type) ?? $find(null, $type) ?? $find($outletId, null) ?? $this->base_price;
     }
 
     /** @return BelongsToMany<ModifierGroup, $this> */

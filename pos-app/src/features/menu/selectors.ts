@@ -3,7 +3,15 @@
  * BY_BARCODE, inCat, itemsHTML's search). Never per tap.
  */
 import type { OrderTypeCode } from '@/lib/settings'
-import { POPULAR, type Menu, type MenuItem, type ModifierGroup, type Station, type TaxRate } from './types'
+import {
+  POPULAR,
+  type BuffetSession,
+  type Menu,
+  type MenuItem,
+  type ModifierGroup,
+  type Station,
+  type TaxRate,
+} from './types'
 
 export interface MenuIndex {
   menu: Menu
@@ -15,7 +23,13 @@ export interface MenuIndex {
   taxRates: Map<string, TaxRate>
   /** Category id (or POPULAR) → its dishes in menu order. */
   byCategory: Map<string, MenuItem[]>
+  /** The outlet's buffet sessions in chip order. */
+  buffetSessions: BuffetSession[]
+  /** Cover dish id → its session and guest kind. */
+  covers: Map<string, { session: BuffetSession; kind: GuestKind }>
 }
+
+export type GuestKind = 'adult' | 'child'
 
 export function indexMenu(menu: Menu): MenuIndex {
   const byId = new Map(menu.items.map((i) => [i.id, i]))
@@ -26,6 +40,12 @@ export function indexMenu(menu: Menu): MenuIndex {
   )
   for (const c of menu.categories) byCategory.set(c.id, [])
   for (const item of menu.items) byCategory.get(item.category_id)?.push(item)
+  const buffetSessions = menu.buffet_sessions ?? []
+  const covers = new Map<string, { session: BuffetSession; kind: GuestKind }>()
+  for (const s of buffetSessions) {
+    covers.set(s.adult_item_id, { session: s, kind: 'adult' })
+    covers.set(s.child_item_id, { session: s, kind: 'child' })
+  }
   return {
     menu,
     byId,
@@ -35,6 +55,8 @@ export function indexMenu(menu: Menu): MenuIndex {
     stations: new Map(menu.stations.map((s) => [s.id, s])),
     taxRates: new Map(menu.tax_rates.map((t) => [t.id, t])),
     byCategory,
+    buffetSessions,
+    covers,
   }
 }
 

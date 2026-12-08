@@ -31,6 +31,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $rider_note
  * @property string|null $room_booking_room_id
  * @property int $guests
+ * @property string|null $buffet_session_id
+ * @property int $adults buffet guests
+ * @property int $children
  * @property string $terminal_id
  * @property DiscountType|null $discount_type
  * @property string|null $discount_value
@@ -66,6 +69,9 @@ class Order extends CoreModel
             'rounding_amount' => 'decimal:2',
             'advance_applied' => 'decimal:2',
             'balance_due' => 'decimal:2',
+            'guests' => 'integer',
+            'adults' => 'integer',
+            'children' => 'integer',
             'pickup_at' => 'datetime',
             'held_at' => 'datetime',
             'bill_printed_at' => 'datetime',

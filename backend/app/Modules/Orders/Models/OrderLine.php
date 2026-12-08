@@ -3,7 +3,9 @@
 namespace App\Modules\Orders\Models;
 
 use App\Core\Models\CoreModel;
+use App\Modules\Menu\Enums\GuestKind;
 use App\Modules\Orders\Enums\LineStatus;
+use App\Modules\Orders\Enums\OrderLineKind;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -12,6 +14,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Sent lines are never edited, only voided.
  *
  * @property string $order_id
+ * @property string $menu_item_id
+ * @property int $position
+ * @property OrderLineKind $kind
+ * @property GuestKind|null $guest_kind adult or child, on a buffet cover line
  * @property string $item_code
  * @property string $item_name
  * @property string $unit_price before options
@@ -31,6 +37,8 @@ class OrderLine extends CoreModel
     {
         return [
             'status' => LineStatus::class,
+            'kind' => OrderLineKind::class,
+            'guest_kind' => GuestKind::class,
             'quantity' => 'integer',
             'position' => 'integer',
             'unit_price' => 'decimal:2',

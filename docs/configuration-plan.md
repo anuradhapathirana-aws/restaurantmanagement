@@ -175,9 +175,12 @@ The service charge rate is per outlet and order type, in `outlet_order_types` (n
 |---|---|---|---|
 | `default_guests` | int | 2 (capped at the table's seats) | G/O |
 | `undo_seconds` | int | 6 | G/O |
+| `buffet_grace_minutes` | int 0–240 | 90 | G/O |
 | `after_send` | enum stay / clear / tables | **stay** | G/O/T |
 | `after_bill` | enum stay / clear / tables | **stay** | G/O/T |
 | `after_payment` | enum clear / tables | **clear** | G/O/T |
+
+**Buffet default session** (`buffet_grace_minutes`, spec §4, F4 D1): a new buffet order starts with the session running now. After a session ends it stays the default this many minutes, for late guests; then the next session takes over. With Lunch ending 15:30 and 90 minutes, Dinner becomes the default at 17:00, as the prototype.
 
 **What the cart does after Send, Print bill and payment** (`after_*`, spec §2.8):
 - `stay` keeps the order on screen.

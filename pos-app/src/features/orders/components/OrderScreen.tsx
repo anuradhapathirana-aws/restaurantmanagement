@@ -10,6 +10,7 @@ import { itemGroups, searchItems } from '@/features/menu/selectors'
 import { POPULAR, type MenuItem } from '@/features/menu/types'
 import {
   activeOrder,
+  addBuffetCover,
   addToOrder,
   chooseOrderType,
   hydrateCart,
@@ -26,6 +27,7 @@ import { BarcodeScanner, looksLikeBarcode } from '../scanner'
 import { CartPanel, type CartView } from './CartPanel'
 import { ContextBar, type InHouseRoom } from './ContextBar'
 import { orderLabel } from '../guest'
+import { buffetCategory, currentSession } from '../buffet'
 import { AddByCodeDialog, OptionsDialog, OrderNoteDialog } from './Dialogs'
 import {
   chosenOptions,
@@ -88,6 +90,25 @@ export function OrderScreen() {
   }, [hydrated, types, orderType, tablesOn])
 
   const dineNoTable = orderType === 'dine_in' && tablesOn && !order
+  const graceMinutes = settings?.int('orders.buffet_grace_minutes') ?? 90
+  // The order's session, or the one running now while the cashier hasn't changed anything (F4 D1).
+  // Checked each minute, so an untouched buffet order follows the session running now.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  const session = order?.buffet && index ? currentSession(order, index, now, graceMinutes) : null
+
+  /** Order-type tab; Buffet opens the Buffet category and clears the search (prototype otype). */
+  const pickType = (t: typeof orderType) => {
+    chooseOrderType(t, tablesOn)
+    if (t !== 'buffet' || !index) return
+    const buf = buffetCategory(index)
+    if (buf) setCat(buf)
+    setQuery('')
+    if (gridRef.current) gridRef.current.scrollTop = 0
+  }
 
   /* ---------- adding dishes (prototype addItem) ---------- */
 
@@ -100,6 +121,9 @@ export function OrderScreen() {
         toast(NO_TABLE)
         return
       }
+      // A cover card on a buffet order raises that counter, like + (prototype addItem).
+      if ((cur?.buffet || (!cur && type === 'buffet')) && addBuffetCover(index, item.id, qty, graceMinutes))
+        return
       const groups = itemGroups(index, item)
       if (groups.length) {
         // Repeat the choices of this dish's newest unsent line, so Add raises that line.
@@ -112,7 +136,7 @@ export function OrderScreen() {
       }
       addToOrder(lineInput(index, item, cur?.type ?? type), qty)
     },
-    [index, tablesOn, updateModal],
+    [index, tablesOn, updateModal, graceMinutes],
   )
 
   const openCode = useCallback(
@@ -171,7 +195,7 @@ export function OrderScreen() {
 
   /* ---------- search (prototype searchEnter) ---------- */
 
-  const clearSearch = useCallback(() => setQuery(''), [])
+  const clearSearch = useCallback(() => setQuery(''), [setQuery])
 
   const searchEnter = () => {
     if (!index) return
@@ -275,7 +299,7 @@ export function OrderScreen() {
           : index.menu.tax_rates[0]
     const typeLabel = typeInfo?.label ?? order.type
     return {
-      title: orderLabel(order, { typeLabel, tablesOn }),
+      title: orderLabel(order, { typeLabel, tablesOn, buffetSession: session?.name }),
       typeLabel,
       serviceLabel: `Service ${rateLabel(shownRate)}%`,
       hasService,
@@ -287,7 +311,7 @@ export function OrderScreen() {
         : 'Tax',
       totals: t,
     }
-  }, [order, index, types, rules, tablesOn])
+  }, [order, index, types, rules, tablesOn, session])
 
   if (!index) {
     return (
@@ -313,8 +337,15 @@ export function OrderScreen() {
         }}
       />
       <div className="pane menu-pane">
-        <OrderTypeTabs types={types} current={orderType} onPick={(t) => chooseOrderType(t, tablesOn)} />
-        <ContextBar type={orderType} order={order} tablesOn={tablesOn} online={server} rooms={NO_ROOMS} />
+        <OrderTypeTabs types={types} current={orderType} onPick={pickType} />
+        <ContextBar
+          type={orderType}
+          order={order}
+          tablesOn={tablesOn}
+          online={server}
+          rooms={NO_ROOMS}
+          buffet={order?.buffet ? { index, session, money: fmt.money } : null}
+        />
         <SearchRow
           query={query}
           inputRef={searchRef}

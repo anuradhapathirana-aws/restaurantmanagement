@@ -190,6 +190,8 @@ test('Takeaway: taps, options, Add by code, search, scans, remove and Undo, note
 test('Buffet adds a 10% service charge before VAT', async ({ page, errors: _errors }) => {
   await openOrderScreen(page)
   await page.getByRole('tab', { name: 'Buffet' }).click()
+  // The Buffet tab opens the Buffet category (F4); the dishes are under Popular.
+  await page.locator('.cats .cat', { hasText: 'Popular' }).click()
   await tile(page, 'Egg Hoppers (2)').click()
   await tile(page, 'Watalappan').click()
   // 1,000 + 100 service; VAT 18% on 1,100 = 198.

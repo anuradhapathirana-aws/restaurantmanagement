@@ -131,8 +131,9 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `menu_item_prices`: optional overrides. Resolution order: (outlet + order type) → (order type) → (outlet) → `menu_items.base_price`.
 - `modifier_groups` → `modifiers`, linked to dishes by `menu_item_modifier_group`.
 - `tax_rates` per item. `is_default` marks the rate new dishes start with (exactly one; not a setting).
-- **Built in F2:** every table above except `buffet_sessions` (F4). `stations.stock_location_id` is a plain indexed ULID until F14 adds its foreign key. The prototype's menu is seeded on every installation (`MenuSeeder`, decision F2 D7).
+- **Built in F2:** every table above except `buffet_sessions` (built in F4). `stations.stock_location_id` is a plain indexed ULID until F14 adds its foreign key. The prototype's menu is seeded on every installation (`MenuSeeder`, decision F2 D7).
 - `buffet_sessions` + `buffet_session_rates`: a session maps adult/child to a **cover menu item** (codes 801–804), so covers are ordinary order lines with no station.
+- **Built in F4** (Menu module, beside the dishes they point at): `buffet_sessions` (with `updated_by` / `origin` like the other admin-managed menu rows) and `buffet_session_rates` (a link row, removed outright: `CoreModel`), plus the `orders.buffet_session_id` foreign key. Active sessions of one outlet may not overlap. `ApplyBuffetCovers` (Orders) turns an order's session and counters into its cover lines (`kind = buffet_cover`, `guest_kind`, the Buffet price and tax copied, no station); Send and Hold (F5, F13) call it. A cover that goes (a counter at 0, another session) is **voided**, never deleted, and logged (`activity('orders')`, event `buffet_covers_removed`, counts before and after). One active session per cover dish, and adult and child dishes differ. Seeded by `BuffetSessionSeeder`: Lunch 12:00–15:30 (801 / 802), Dinner 19:00–22:30 (803 / 804).
 
 ### 5.5 Tables and reservations (F6, F7, F8)
 - **Module Tables is optional** (POS Lite has it off; `installation-profile.md`). Its tables are still always migrated, just left empty.
@@ -428,7 +429,7 @@ Each feature creates its own migrations in its module's `Database/Migrations/` f
 | F0 | Core | `outlets`, `settings`, `outlet_order_types`, `terminals`, `document_sequences`, `idempotency_keys`, `sync_outbox`, `catalog_versions`, `scheduled_changes`, `printers` |
 | F1 | Auth, Billing | alter `users`; `outlet_user`; `staff_sessions`; `shifts` (all columns; only the open fields are written until F11) |
 | F2 | Menu, Orders | `tax_rates`, `stations`, `menu_categories`, `menu_items`, `menu_item_outlet`, `menu_item_prices`, `modifier_groups`, `modifiers`, `menu_item_modifier_group`, `customers`, `orders`, `order_lines`, `order_line_modifiers`, `order_tax_lines` |
-| F4 | Orders | `buffet_sessions`, `buffet_session_rates` |
+| F4 | Menu | `buffet_sessions`, `buffet_session_rates`; foreign key `orders.buffet_session_id` |
 | F5 | Kitchen, Printing | `kitchen_tickets`, `kitchen_ticket_lines`, `print_jobs` |
 | F6 | Tables | `floor_sections`, `dining_tables`, `order_tables` |
 | F8 | Tables, Billing | `table_reservations`, `reservation_tables`, `advances` |
