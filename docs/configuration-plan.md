@@ -263,10 +263,11 @@ Not in the prototype; these defaults are proposed in [`inventory-plan.md`](inven
 | `auto_lock_idle_minutes` | int | 0 (off) | G/T |
 
 ### privacy
-| Key | Type | Default | Scope |
-|---|---|---|---|
-| `unsaved_details_days` | int | 30 | G |
-| `allow_anonymous_reservations` | bool | true | G |
+| Key | Type | Default | Scope | Notes |
+|---|---|---|---|---|
+| `unsaved_details_days` | int | 30 | G | |
+| `allow_anonymous_reservations` | bool | true | G | |
+| `phone_country_code` | int 1–999 | 94 | G | (F3) a local number (`077 123 4567`) is matched as `+94771234567`, so a saved guest is found however the number is typed |
 
 ### sync (module Sync, only with the cloud node)
 | Key | Type | Default | Scope | Notes |

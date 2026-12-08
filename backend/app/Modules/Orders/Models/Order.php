@@ -7,7 +7,9 @@ use App\Core\Models\CoreModel;
 use App\Core\Models\Outlet;
 use App\Core\Models\Terminal;
 use App\Modules\Orders\Enums\DiscountType;
+use App\Modules\Orders\Enums\GuestPrivacy;
 use App\Modules\Orders\Enums\OrderStatus;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -19,6 +21,16 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $number
  * @property OrderType $order_type
  * @property OrderStatus $status
+ * @property GuestPrivacy $guest_privacy
+ * @property string|null $customer_id
+ * @property string|null $customer_name
+ * @property string|null $customer_phone
+ * @property string|null $delivery_address
+ * @property CarbonInterface|null $pickup_at
+ * @property string|null $external_ref
+ * @property string|null $rider_note
+ * @property string|null $room_booking_room_id
+ * @property int $guests
  * @property string $terminal_id
  * @property DiscountType|null $discount_type
  * @property string|null $discount_value
@@ -41,6 +53,7 @@ class Order extends CoreModel
         return [
             'order_type' => OrderType::class,
             'status' => OrderStatus::class,
+            'guest_privacy' => GuestPrivacy::class,
             'discount_type' => DiscountType::class,
             'discount_value' => 'decimal:2',
             'service_rate' => 'decimal:2',
@@ -65,6 +78,12 @@ class Order extends CoreModel
     public function outlet(): BelongsTo
     {
         return $this->belongsTo(Outlet::class);
+    }
+
+    /** @return BelongsTo<Customer, $this> */
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
     }
 
     /** @return BelongsTo<Terminal, $this> */

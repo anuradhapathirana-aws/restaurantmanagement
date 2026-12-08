@@ -24,6 +24,8 @@ import { lastOpenLine, rulesFrom, tileBadges, totals, DEFAULT_RULES } from '../c
 import { rateLabel, useFormatters } from '../format'
 import { BarcodeScanner, looksLikeBarcode } from '../scanner'
 import { CartPanel, type CartView } from './CartPanel'
+import { ContextBar, type InHouseRoom } from './ContextBar'
+import { orderLabel } from '../guest'
 import { AddByCodeDialog, OptionsDialog, OrderNoteDialog } from './Dialogs'
 import {
   chosenOptions,
@@ -38,6 +40,9 @@ import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
 
 const NO_TABLE = 'Select a table first, then add dishes.'
 
+/** Checked-in rooms for Room service: the Rooms module fills them in F12. */
+const NO_ROOMS: InHouseRoom[] = []
+
 type Modal =
   { kind: 'code'; state: CodeState } | { kind: 'options'; state: OptionsState } | { kind: 'note' } | null
 
@@ -46,6 +51,7 @@ export function OrderScreen() {
   const config = useTerminal((s) => s.config)
   const settings = useTerminal((s) => s.settings)
   const user = useSession((s) => s.user)
+  const server = useTerminal((s) => s.server)
   const fmt = useFormatters()
 
   const types = useMemo(() => config?.outlet.order_types ?? [], [config])
@@ -269,7 +275,7 @@ export function OrderScreen() {
           : index.menu.tax_rates[0]
     const typeLabel = typeInfo?.label ?? order.type
     return {
-      title: order.type === 'dine_in' && tablesOn ? 'Dine-in' : typeLabel,
+      title: orderLabel(order, { typeLabel, tablesOn }),
       typeLabel,
       serviceLabel: `Service ${rateLabel(shownRate)}%`,
       hasService,
@@ -308,17 +314,7 @@ export function OrderScreen() {
       />
       <div className="pane menu-pane">
         <OrderTypeTabs types={types} current={orderType} onPick={(t) => chooseOrderType(t, tablesOn)} />
-        {dineNoTable ? (
-          <div className="ctx">
-            <div className="ctx-main">
-              <strong>No table yet</strong>
-              <span className="ctx-note">Dine-in orders start from a table.</span>
-            </div>
-            <button type="button" className="btn sm primary" title="Comes with a later update." disabled>
-              Select table
-            </button>
-          </div>
-        ) : null}
+        <ContextBar type={orderType} order={order} tablesOn={tablesOn} online={server} rooms={NO_ROOMS} />
         <SearchRow
           query={query}
           inputRef={searchRef}

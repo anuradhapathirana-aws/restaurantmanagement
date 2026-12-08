@@ -488,6 +488,23 @@ The edition and module flags come from the **installation profile** ([`installat
   - Dine-in clears the active order; the cashier picks a table.
   - Other types open (or reuse) an empty draft of that type.
 - Field edits update the cart title as the cashier types.
+- Each order keeps its own details, so switching tabs and coming back shows them again.
+
+### 3.1 Guest details and privacy (added with F3, Dec 2026; `database-plan.md` §4)
+- **Save to guest list** chip at the end of the Takeaway, Pickup and Delivery bars, off by default.
+  - Disabled (faded, as a disabled button) until a name and a phone (9+ digits) are typed: tooltip "Enter a name and phone first."
+  - Enabled tooltip: "Only when the guest agrees. Their name and phone are kept for next time."
+  - Changing the phone turns it off: a new number is a new guest, who must agree again.
+  - Send never overwrites a saved guest's name or address; it only fills in what is empty. The order keeps what was typed.
+  - What is stored: no details typed = **anonymous** (shown by its number, the bill says "Guest"); details typed with the chip off = **this order only**; chip on = **saved** (found by phone or added to the guest list).
+- **Saved guest:** when the phone matches a saved guest (exact match, hotel server only), a row under the fields shows "Saved guest: {name}." with **Use these details**. It fills the name and address and turns the chip on. With no match or no server, nothing shows.
+- **Details needed at Send** (checked by the server; the POS shows the same message as a toast):
+  - Delivery without a phone or address: "Enter a phone number and address for the rider."
+  - PickMe without an order no.: "Enter the PickMe order no."; Uber Eats: "Enter the Uber Eats order no."
+  - A pickup time that can't be read: "Enter the pickup time as hours and minutes, e.g. 20:15." Pickup at is stored as today at that time, or tomorrow if the time has passed.
+  - Takeaway and Pickup need no details.
+- Phone numbers are matched in international form (`07X XXX XXXX` → `+947X XXX XXXX`, country code from `privacy.phone_country_code`).
+- Room service chips list the checked-in rooms from the hotel server (Rooms module, F12). With none, the bar shows "Deliver to" and the note only, and the cart title says "Room service".
 
 ---
 

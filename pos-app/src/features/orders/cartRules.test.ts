@@ -284,6 +284,8 @@ describe('adding dishes', () => {
     note: '',
     openedAt: 0,
     discount: null,
+    customer: { name: '', phone: '', address: '', ref: '', time: '', room: '', save: false },
+    guests: 0,
   }
   let n = 0
   const id = () => `l${++n}`

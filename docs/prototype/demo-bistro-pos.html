@@ -192,6 +192,10 @@ main{display:flex;flex-direction:column;min-width:0;min-height:0}
 .ctx .optchip{min-height:var(--tap-sm)}
 .fi{display:flex;align-items:center;flex:1 1 150px;min-width:0;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);min-height:var(--tap-sm);padding-left:9px;cursor:text}
 .fi.wide{flex:2 1 260px}
+/* The chip sits after the fields; the saved-guest hint gets its own row under them (spec §3.1). */
+.guest-extra{display:contents}
+.guest-extra .optchip[disabled]{opacity:.42;cursor:not-allowed}
+.guest-hint{display:flex;align-items:center;gap:6px;flex-basis:100%;padding-bottom:2px}
 .fi span{font-size:11.5px;font-weight:500;color:var(--muted);white-space:nowrap}
 .fi input{flex:1;min-width:0;height:30px;border:0;background:transparent;padding:0 8px;outline:0;font-size:13px}
 .fi:focus-within{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
@@ -847,6 +851,8 @@ const PAY_LABEL = {cash:'Cash', visa:'Visa', master:'Mastercard', amex:'AMEX', b
 const CARD_METHODS = ['visa','master','amex'];
 const REF_LABEL = {bank:'Transfer reference', cheque:'Cheque number and bank', voucher:'Voucher code'};
 const DENOMS = [5000,2000,1000,500,100,50,20,10,5,2,1];
+/* [demo only] The guest list. The real POS asks the server for one exact phone match (F3, decision D2). */
+const SAVED_GUESTS = {'771234567':{name:'Kasun Perera', address:'No. 45, Temple Road, Mount Lavinia'}, '712223344':{name:'Dilani Jayawardena', address:'No. 12, Galle Road, Colombo 03'}};
 
 /* ================= state ================= */
 const seq = {oid:0, order:118, line:0, ticket:0, kot:37, bot:14, offKot:0, offBot:0, bill:1086, booking:229, z:41, res:11, adv:230};
@@ -878,7 +884,7 @@ function mkOrder(type, opt = {}) {
   /* The order number comes from the server when the order is first saved (Send, Hold, Print bill, or a table opened).
      Until then the cart says "new order" (decision D1, F2). */
   const o = {id, no:'A-' + pad(++seq.order), saved:!!(opt.at || (opt.tableIds && opt.tableIds.length)), type, tableIds:opt.tableIds || [], guests:opt.guests || 0,
-    customer:{name:'', phone:'', address:'', ref:'', time:'', room:'', ...(opt.customer || {})}, lines:[], note:opt.note || '',
+    customer:{name:'', phone:'', address:'', ref:'', time:'', room:'', save:false, ...(opt.customer || {})}, lines:[], note:opt.note || '',
     status:'open', openedAt:opt.at || Date.now(), billedAt:null, disc:null, split:null,
     buffet: type === 'buffet' ? {session: new Date().getHours() < 17 ? 'lunch' : 'dinner', adults:0, kids:0} : null};
   S.orders[id] = o;
@@ -1227,7 +1233,7 @@ function ctxHTML(o) {
   }
   if (!o) return '';
   const f = (k, label, ph, type = 'text', wide = false) => `<label class="fi ${wide ? 'wide' : ''}"><span>${label}</span><input type="${type}" data-bind="${k}" value="${esc(o.customer[k])}" placeholder="${ph}" id="c-${k}" aria-label="${label}"></label>`;
-  if (t === 'take') return `<div class="ctx"><div class="fields">${f('name','Name','e.g. Kasun')}${f('phone','Phone','07X XXX XXXX','tel')}</div></div>`;
+  if (t === 'take') return `<div class="ctx"><div class="fields">${f('name','Name','e.g. Kasun')}${f('phone','Phone','07X XXX XXXX','tel')}</div>${guestExtraHTML(o)}</div>`;
   if (t === 'buffet') {
     const b = o.buffet, step = (k, label, n) => `<div class="stepper" aria-label="${label}"><span class="lbl">${label}</span><button data-act="bufcount" data-k="${k}" data-d="-1" aria-label="One less ${label.toLowerCase()}">−</button><span>${n}</span><button data-act="bufcount" data-k="${k}" data-d="1" aria-label="One more ${label.toLowerCase()}">+</button></div>`;
     return `<div class="ctx">
@@ -1236,16 +1242,35 @@ function ctxHTML(o) {
       <span class="ctx-note">${money(ITEM[BUFFET[b.session].adult].price)} adult, ${money(ITEM[BUFFET[b.session].child].price)} child</span>
     </div>`;
   }
-  if (t === 'pickup') return `<div class="ctx"><div class="fields">${f('name','Name','e.g. Kasun')}${f('phone','Phone','07X XXX XXXX','tel')}${f('time','Pickup at','e.g. 20:15','tel')}</div></div>`;
+  if (t === 'pickup') return `<div class="ctx"><div class="fields">${f('name','Name','e.g. Kasun')}${f('phone','Phone','07X XXX XXXX','tel')}${f('time','Pickup at','e.g. 20:15','tel')}</div>${guestExtraHTML(o)}</div>`;
   if (t === 'room') {
     const inHouse = S.bookings.filter(b => b.status === 'checked-in');
     return `<div class="ctx"><div class="ctx-main"><span class="lbl">Deliver to</span>
       <div class="chips">${inHouse.map(b => `<button class="optchip ${o.customer.room === b.id ? 'on' : ''}" data-act="room-order" data-id="${b.id}">Room ${b.roomId}, ${esc(b.guest)}</button>`).join('')}</div>
       <span class="ctx-note">Checked-in rooms only. The bill can go on the room account.</span></div></div>`;
   }
-  if (t === 'delivery') return `<div class="ctx"><div class="fields">${f('name','Name','e.g. Dilani')}${f('phone','Phone','07X XXX XXXX','tel')}${f('address','Address','No. 12, Galle Road, Colombo 03','text',true)}</div></div>`;
+  if (t === 'delivery') return `<div class="ctx"><div class="fields">${f('name','Name','e.g. Dilani')}${f('phone','Phone','07X XXX XXXX','tel')}${f('address','Address','No. 12, Galle Road, Colombo 03','text',true)}</div>${guestExtraHTML(o)}</div>`;
   const app = t === 'pickme' ? 'PickMe' : 'Uber Eats';
   return `<div class="ctx"><div class="fields">${f('ref', app + ' order no.', t === 'pickme' ? 'PM-00000' : 'UE-XXXX')}${f('name','Rider note','Rider pickup')}</div><span class="ctx-note" title="Orders from ${app} can also arrive automatically once the integration is on.">Imports automatically when the integration is on</span></div>`;
+}
+/* Guest privacy (F3, database-plan §4): no details = anonymous, details typed = this order only,
+   Save to guest list = saved (only when the guest agrees). A phone that matches a saved guest offers their details. */
+const phoneKey = p => { const d = (p || '').replace(/\D/g, ''); return d.length >= 9 ? d.slice(-9) : ''; };
+function guestExtraHTML(o) {
+  const c = o.customer, can = !!(c.name.trim() && phoneKey(c.phone));
+  const g = S.server && SAVED_GUESTS[phoneKey(c.phone)];
+  const hint = g && !(c.name === g.name && c.address === g.address)
+    ? `<span class="guest-hint"><span class="ctx-note">Saved guest: ${esc(g.name)}.</span><button class="btn sm" data-act="guest-use">Use these details</button></span>` : '';
+  return `<span class="guest-extra" id="guest-extra"><button class="optchip ${c.save && can ? 'on' : ''}" data-act="guest-save" aria-pressed="${!!(c.save && can)}" ${can ? 'title="Only when the guest agrees. Their name and phone are kept for next time."' : 'disabled title="Enter a name and phone first."'}>Save to guest list</button>${hint}</span>`;
+}
+/* What the server checks at Send (F3 rules, enforced from F5). */
+function guestProblem(o) {
+  const c = o.customer;
+  if (o.type === 'delivery' && (!phoneKey(c.phone) || !c.address.trim())) return 'Enter a phone number and address for the rider.';
+  if (o.type === 'pickme' && !c.ref.trim()) return 'Enter the PickMe order no.';
+  if (o.type === 'uber' && !c.ref.trim()) return 'Enter the Uber Eats order no.';
+  if (o.type === 'pickup' && c.time.trim() && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(c.time.trim())) return 'Enter the pickup time as hours and minutes, e.g. 20:15.';
+  return '';
 }
 function itemsHTML() {
   const q = S.q.trim().toLowerCase();
@@ -2500,9 +2525,14 @@ const A = {
     refreshModal(pinHTML);
   },
   'approve-self'() { const c = S.mctx; closeModal(); c.onOk(S.user.short, c.reason); },
+  'guest-save'() { const o = activeOrder(); o.customer.save = !o.customer.save; render(); },
+  'guest-use'() { const o = activeOrder(), g = SAVED_GUESTS[phoneKey(o.customer.phone)]; if (!g) return; o.customer.name = g.name; o.customer.address = g.address; o.customer.save = true; render(); },
   'room-order'(el) { const o = activeOrder(); o.customer.room = el.dataset.id; render(); },
   send() {
-    const o = activeOrder(); const ts = sendOrder(o);
+    const o = activeOrder();
+    const problem = guestProblem(o);
+    if (problem) { toast(problem); return; }
+    const ts = sendOrder(o);
     S.lastSent = ts.map(t => t.id);
     /* In the real POS the cart clears only after the server confirms the Send, so nothing is lost if it fails. */
     const left = afterStep(o, 'send');
@@ -2956,7 +2986,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const t = e.target;
   if (t.id === 'menu-search') { S.q = t.value; $('#items').innerHTML = itemsHTML(); $('.sclear').hidden = !S.q; document.querySelectorAll('.cat').forEach(c => c.classList.toggle('on', !S.q && c.dataset.cat === S.cat)); return; }
-  if (t.dataset.bind) { const o = activeOrder(); if (o) { o.customer[t.dataset.bind] = t.value; const h = $('#cart-title'); if (h) h.textContent = orderLabel(o); } return; }
+  if (t.dataset.bind) { const o = activeOrder(); if (o) { o.customer[t.dataset.bind] = t.value; if (t.dataset.bind === 'phone') o.customer.save = false; const h = $('#cart-title'); if (h) h.textContent = orderLabel(o); const gx = $('#guest-extra'); if (gx) gx.outerHTML = guestExtraHTML(o); } return; }
   if ((t.id === 'mod-note' || t.id === 'line-note') && S.mctx) { S.mctx.note = t.value; return; }
   if (t.id === 'note-text' && S.mctx) { S.mctx.note = t.value; return; }
   if (t.id === 'payref' && S.mctx) { S.mctx.ref = t.value; return; }
