@@ -68,4 +68,4 @@ The user will ask for the manual (**Help → User manual**) to be updated once t
 ## 6. End of every session
 - Add a line to the session log in `docs/features/fNN.md`: what was done, what's next, any open questions for the client.
 - Commit to the feature branch only when the user asks.
-- Before merging: run the `qa-security-reviewer` agent and `/code-review`. Also run `/security-review` for auth, payment, sync or webhook code.
+- Before merging: tests, Pint, PHPStan, typecheck and lint must pass. The `qa-security-reviewer` agent, `/code-review` and `/security-review` wait for the end of the project (CLAUDE.md, Workflow). Ask the owner about any architectural or security question as it comes up.

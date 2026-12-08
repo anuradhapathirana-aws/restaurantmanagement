@@ -6,6 +6,7 @@ use App\Core\Models\CoreModel;
 use App\Modules\Menu\Enums\GuestKind;
 use App\Modules\Orders\Enums\LineStatus;
 use App\Modules\Orders\Enums\OrderLineKind;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -29,6 +30,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $tax_rate_id
  * @property string $tax_rate
  * @property LineStatus $status
+ * @property string|null $station_id NULL = no ticket (buffet covers, counter items)
+ * @property string|null $note
+ * @property CarbonInterface|null $sent_at
+ * @property CarbonInterface|null $voided_at
+ * @property string $created_by
  */
 class OrderLine extends CoreModel
 {

@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Modules\Printing;
+
+use App\Modules\Kitchen\Events\TicketsReprinted;
+use App\Modules\Kitchen\Events\TicketsSent;
+use App\Modules\Printing\Listeners\QueueTicketPrints;
+use App\Modules\Printing\Models\PrintJob;
+use App\Modules\Printing\Policies\PrintJobPolicy;
+use App\Modules\Printing\Transport\EscposTransport;
+use App\Modules\Printing\Transport\PrinterTransport;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+/** Printing (F5): queued ESC/POS print jobs for tickets, later bills, receipts and reports. */
+final class PrintingServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(PrinterTransport::class, EscposTransport::class);
+    }
+
+    public function boot(): void
+    {
+        Gate::policy(PrintJob::class, PrintJobPolicy::class);
+        Event::listen(TicketsSent::class, [QueueTicketPrints::class, 'sent']);
+        Event::listen(TicketsReprinted::class, [QueueTicketPrints::class, 'reprinted']);
+    }
+}

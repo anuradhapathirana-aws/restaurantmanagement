@@ -42,6 +42,7 @@ final class CoreServiceProvider extends ServiceProvider
         Catalogue\TaxSettings::class,
         Catalogue\DiscountSettings::class,
         Catalogue\OrderSettings::class,
+        Catalogue\KitchenSettings::class,
         Catalogue\ReceiptSettings::class,
         Catalogue\CashupSettings::class,
         Catalogue\SecuritySettings::class,

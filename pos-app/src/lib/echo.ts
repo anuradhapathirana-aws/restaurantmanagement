@@ -16,6 +16,12 @@ export interface RealtimeHandlers {
   onSettingsChanged: (version: number) => void
   /** The admin changed the menu (MenuChanged, F2). */
   onMenuChanged?: (version: number) => void
+  /** A print failed after its last try (PrintFailed, F5 D6). */
+  onPrintFailed?: (event: { job: string; message: string }) => void
+  /** New kitchen or bar tickets (TicketsSent, F5). */
+  onTicketsSent?: (event: { tickets: string[] }) => void
+  /** A ticket moved on a kitchen or bar screen (TicketAdvanced, F5). */
+  onTicketAdvanced?: (event: { ticket: string; status: string }) => void
 }
 
 export type Disconnect = () => void
@@ -46,6 +52,15 @@ export function connectRealtime(config: TerminalConfig, handlers: RealtimeHandle
   })
   echo.private(channel).listen('.MenuChanged', (event: { version: number }) => {
     handlers.onMenuChanged?.(event.version)
+  })
+  echo.private(channel).listen('.PrintFailed', (event: { job: string; message: string }) => {
+    handlers.onPrintFailed?.(event)
+  })
+  echo.private(channel).listen('.TicketsSent', (event: { tickets: string[] }) => {
+    handlers.onTicketsSent?.(event)
+  })
+  echo.private(channel).listen('.TicketAdvanced', (event: { ticket: string; status: string }) => {
+    handlers.onTicketAdvanced?.(event)
   })
 
   return () => {

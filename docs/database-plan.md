@@ -163,6 +163,10 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `printers.connection`: `network` (ESC/POS over TCP 9100) or `windows` (a printer installed on the Windows PC, for the POS Lite USB counter printer; `host` holds the Windows printer name).
 - `print_jobs` (morph to whatever is printed) gives the retry, failure alert and "COPY" history.
 - `kitchen_tickets.printed_offline_at`: the Tauri POS printed this ticket itself while the hotel server was unreachable. When it uploads, the server creates no print job for it (architecture-plan §3.3a).
+- **Built in F5:** `kitchen_tickets` and `kitchen_ticket_lines` (Kitchen module, `CoreModel`: never deleted), `print_jobs` (Printing, `CoreModel`; `printable_type` uses the morph name `kitchen_ticket`).
+  - `SendOrder` (Orders) makes the order on its first Send, with an id made on the terminal (F5 D2), and its number from `document_sequences`. It prices every line from the server's menu (`Menu\SellableItems`), voids unsent lines the terminal no longer has, applies the guest details and buffet covers, and calls `CreateTicketsForOrder` (Kitchen): one ticket per station, numbered per station (`KOT-0001`), lines marked sent. Then it recalculates the totals.
+  - After the commit, `TicketsSent` queues one print job per ticket (`kitchen.kot_copies` slips) on the station's printer. A station with no printer, or with a switched-off one, prints nothing.
+  - A station's ticket prefix is fixed once it has tickets: its sequence keeps the prefix.
 
 ### 5.7a Terminal database (on each device, not in MySQL)
 Each terminal keeps a small local database: SQLite in the Tauri POS, IndexedDB on tablets and KDS screens (architecture-plan §3.3a). It is a **copy and a queue**, never a second source of truth.

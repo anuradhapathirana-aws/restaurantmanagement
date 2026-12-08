@@ -6,6 +6,7 @@ use App\Modules\Menu\Models\BuffetSession;
 use App\Modules\Menu\Models\MenuCategory;
 use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\ModifierGroup;
+use App\Modules\Menu\Models\Station;
 use App\Modules\Menu\Models\TaxRate;
 use App\Modules\Menu\Policies\MenuPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -16,7 +17,7 @@ final class MenuServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
-        foreach ([BuffetSession::class, MenuCategory::class, MenuItem::class, ModifierGroup::class, TaxRate::class] as $model) {
+        foreach ([BuffetSession::class, MenuCategory::class, MenuItem::class, ModifierGroup::class, Station::class, TaxRate::class] as $model) {
             Gate::policy($model, MenuPolicy::class);
         }
     }

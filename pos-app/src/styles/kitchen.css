@@ -1,0 +1,32 @@
+/*
+ * Kitchen and bar display (spec §5; prototype .kds-view, .printers, .board, .col, .kt).
+ * Item text is larger: read from a distance.
+ */
+@layer components {
+.kds-view{flex:1;min-height:0;overflow-y:auto;padding-bottom:6px}
+.printers{display:flex;gap:4px;flex-wrap:wrap}
+.pchip{display:inline-flex;align-items:center;gap:5px;font-size:12px;border:1px solid var(--line);border-radius:999px;padding:2px 9px;background:var(--surface)}
+.pchip i{width:7px;height:7px;border-radius:50%;background:var(--go)}
+.pchip code{font-family:var(--font-mono);font-size:11px;color:var(--muted)}
+.board{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:start}
+@media (max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.col{padding:6px;display:flex;flex-direction:column;gap:6px;min-height:120px}
+.col h2{display:flex;justify-content:space-between;align-items:center;font-size:14px;padding:0 2px}
+.col h2 span{font-size:12px;background:var(--surface-3);border-radius:999px;padding:0 8px;font-variant-numeric:tabular-nums}
+.kt{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface);padding:7px 9px 9px;display:flex;flex-direction:column;gap:6px;border-top:4px solid var(--primary)}
+.kt.warn{border-top-color:var(--warn)}
+.kt.late{border-top-color:var(--danger)}
+.kt.void{border-top-color:var(--danger);background:var(--danger-soft)}
+.kt header{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.kno{font-family:var(--font-mono);font-weight:600;font-size:13px}
+.kage{font-size:12.5px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+.kt.warn .kage{color:var(--warn)}
+.kt.late .kage{color:var(--danger)}
+.ksrc{font-size:12.5px}
+.kt ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.kt li{display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px;font-size:14.5px;font-weight:600}
+.kt li small{display:block;font-size:12px;font-weight:500;color:var(--muted)}
+.kq{font-family:var(--font-mono);font-weight:600}
+.voidtag{font-family:var(--font-mono);font-weight:600;font-size:12.5px;color:var(--danger);letter-spacing:.1em}
+.kt .btn{width:100%}
+}

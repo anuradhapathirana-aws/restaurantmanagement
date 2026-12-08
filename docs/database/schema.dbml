@@ -703,11 +703,12 @@ Table kitchen_ticket_lines {
   item_name varchar(120) [not null]
   modifiers_text varchar(255)
   note varchar(255)
+  position tinyint [default: 0, note: 'order on the slip']
   Indexes {
     kitchen_ticket_id
     order_line_id
   }
-  Note: 'A line appears on its first ticket and again on a VOID ticket.'
+  Note: 'timestamps. A line appears on its first ticket and again on a VOID ticket.'
 }
 
 Table printers {
@@ -731,6 +732,7 @@ Table print_jobs {
   printable_id ulid [not null]
   document varchar(20) [not null, note: 'kot|void|bill|receipt|advance_receipt|x_report|z_report']
   is_copy boolean [default: false, note: 'prints COPY']
+  copies tinyint [default: 1, note: 'slips this job prints (kitchen.kot_copies; 1 for a reprint)']
   status varchar(10) [not null, note: 'queued|printing|done|failed']
   attempts tinyint [default: 0]
   last_error text

@@ -38,6 +38,9 @@ import {
   type OptionsState,
 } from '../dishes'
 import { FunctionBar } from './FunctionBar'
+import { ReprintDialog, ViewTicketsDialog } from './TicketDialogs'
+import { closeTickets, sendActiveOrder, useSentTickets } from '../sendFlow'
+import type { AfterStep } from '@/stores/cart'
 import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
 
 const NO_TABLE = 'Select a table first, then add dishes.'
@@ -46,7 +49,11 @@ const NO_TABLE = 'Select a table first, then add dishes.'
 const NO_ROOMS: InHouseRoom[] = []
 
 type Modal =
-  { kind: 'code'; state: CodeState } | { kind: 'options'; state: OptionsState } | { kind: 'note' } | null
+  | { kind: 'code'; state: CodeState }
+  | { kind: 'options'; state: OptionsState }
+  | { kind: 'note' }
+  | { kind: 'reprint'; orderId: string; label: string }
+  | null
 
 export function OrderScreen() {
   const { index, failed } = useMenu()
@@ -63,6 +70,9 @@ export function OrderScreen() {
   const orders = useCart((s) => s.orders)
   const activeId = useCart((s) => s.activeId)
   const order = activeOrder({ orders, activeId })
+  const sending = useCart((s) => s.sending)
+  const sentTickets = useSentTickets()
+  const kdsOn = config?.installation.modules.kds !== false
 
   const [cat, setCat] = useState<string>(POPULAR)
   const [query, setQuery] = useState('')
@@ -244,7 +254,7 @@ export function OrderScreen() {
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return
       const m = modalRef.current
-      if ((!m || m.kind === 'code') && scanner.key(e.key)) {
+      if ((!m || m.kind === 'code') && !useSentTickets.getState().open && scanner.key(e.key)) {
         if (e.key === 'Enter') e.preventDefault()
         return
       }
@@ -258,7 +268,7 @@ export function OrderScreen() {
         }
         return
       }
-      if (m) return
+      if (m || useSentTickets.getState().open) return
       if (e.key === '/') {
         e.preventDefault()
         searchRef.current?.focus()
@@ -324,6 +334,17 @@ export function OrderScreen() {
   const userCan = (p: string) => canDo(user, p)
   const hasSent = !!order?.lines.some((l) => l.ticket !== null && l.ticket !== 'Buffet')
 
+  const send = () => {
+    if (!order || !view) return
+    void sendActiveOrder({
+      sessionId: session?.id ?? null,
+      countryCode: settings?.int('privacy.phone_country_code') ?? 94,
+      label: view.title,
+      after: (settings?.string('orders.after_send') ?? 'stay') as AfterStep,
+      tablesOn,
+    })
+  }
+
   return (
     <section className="order-view">
       <CategoryList
@@ -370,6 +391,7 @@ export function OrderScreen() {
           hasSent={hasSent}
           can={userCan}
           role={user?.role ?? ''}
+          onReprint={() => order && view && updateModal({ kind: 'reprint', orderId: order.id, label: view.title })}
         />
       </div>
       <CartPanel
@@ -379,8 +401,11 @@ export function OrderScreen() {
         dineNoTable={dineNoTable}
         openCount={openOrderCount({ orders, activeId })}
         canPay={userCan('orders.pay')}
+        canSend={userCan('orders.bill')}
+        sending={!!order && sending === order.id}
         fmt={fmt}
         onNote={() => updateModal({ kind: 'note' })}
+        onSend={send}
       />
 
       {modal?.kind === 'code' ? (
@@ -421,6 +446,12 @@ export function OrderScreen() {
           }}
           onClose={() => updateModal(null)}
         />
+      ) : null}
+      {modal?.kind === 'reprint' ? (
+        <ReprintDialog orderId={modal.orderId} label={modal.label} onClose={() => updateModal(null)} />
+      ) : null}
+      {sentTickets.open && sentTickets.last.length ? (
+        <ViewTicketsDialog tickets={sentTickets.last} kdsOn={kdsOn} onClose={closeTickets} />
       ) : null}
       {modal?.kind === 'note' && order ? (
         <OrderNoteDialog

@@ -38,7 +38,8 @@ class Printer extends BaseModel
     /** What the printer chips show: the IP ("192.168.1.51"), or "USB" for a Windows printer (prototype COUNTER_PRINTER). */
     public function address(): string
     {
-        return $this->connection === PrinterConnection::Network ? $this->host : 'USB';
+        // getAttribute: inside the model, $this->connection is Eloquent's database connection name.
+        return $this->getAttribute('connection') === PrinterConnection::Network ? $this->host : 'USB';
     }
 
     protected static function newFactory(): PrinterFactory
