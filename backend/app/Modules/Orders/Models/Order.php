@@ -1,0 +1,87 @@
+<?php
+
+namespace App\Modules\Orders\Models;
+
+use App\Core\Enums\OrderType;
+use App\Core\Models\CoreModel;
+use App\Core\Models\Outlet;
+use App\Core\Models\Terminal;
+use App\Modules\Orders\Enums\DiscountType;
+use App\Modules\Orders\Enums\OrderStatus;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+/**
+ * One bill, whatever its type. Never deleted (voided instead), so not soft-deletable.
+ * Totals are always set by RecalculateOrder.
+ *
+ * @property string $outlet_id
+ * @property string $number
+ * @property OrderType $order_type
+ * @property OrderStatus $status
+ * @property string $terminal_id
+ * @property DiscountType|null $discount_type
+ * @property string|null $discount_value
+ * @property string $service_rate
+ * @property string $subtotal
+ * @property string $line_discount_total
+ * @property string $discount_amount
+ * @property string $service_amount
+ * @property string $tax_amount
+ * @property string $total
+ * @property string $rounding_amount
+ * @property string $advance_applied
+ * @property string $balance_due
+ */
+class Order extends CoreModel
+{
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'order_type' => OrderType::class,
+            'status' => OrderStatus::class,
+            'discount_type' => DiscountType::class,
+            'discount_value' => 'decimal:2',
+            'service_rate' => 'decimal:2',
+            'subtotal' => 'decimal:2',
+            'line_discount_total' => 'decimal:2',
+            'discount_amount' => 'decimal:2',
+            'service_amount' => 'decimal:2',
+            'tax_amount' => 'decimal:2',
+            'total' => 'decimal:2',
+            'rounding_amount' => 'decimal:2',
+            'advance_applied' => 'decimal:2',
+            'balance_due' => 'decimal:2',
+            'pickup_at' => 'datetime',
+            'held_at' => 'datetime',
+            'bill_printed_at' => 'datetime',
+            'paid_at' => 'datetime',
+            'voided_at' => 'datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Outlet, $this> */
+    public function outlet(): BelongsTo
+    {
+        return $this->belongsTo(Outlet::class);
+    }
+
+    /** @return BelongsTo<Terminal, $this> */
+    public function terminal(): BelongsTo
+    {
+        return $this->belongsTo(Terminal::class);
+    }
+
+    /** @return HasMany<OrderLine, $this> */
+    public function lines(): HasMany
+    {
+        return $this->hasMany(OrderLine::class)->orderBy('position');
+    }
+
+    /** @return HasMany<OrderTaxLine, $this> */
+    public function taxLines(): HasMany
+    {
+        return $this->hasMany(OrderTaxLine::class);
+    }
+}

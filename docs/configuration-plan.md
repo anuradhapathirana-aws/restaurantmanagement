@@ -159,7 +159,7 @@ The timezone stays in `APP_TIMEZONE` (.env), because it must be known before the
 | `prices_include_tax` | bool | **false** | G | false = VAT added on top (prototype) |
 | `rounding_level` | enum per_bill_rate / per_line | **per_bill_rate** | G | where tax is rounded (§5) |
 | `service_charge_taxable` | bool | true | G | VAT on net + service (prototype) |
-| `default_tax_rate_id` | ulid → tax_rates | VAT 18% | G | for new menu items. Declared by the Menu module in F2, together with `tax_rates` |
+| ~~`default_tax_rate_id`~~ | – | – | – | **Not a setting** (F2): the default rate for new menu items is `tax_rates.is_default` (one row), edited in Admin → Settings → Tax rates. A setting would store the same thing twice |
 
 The service charge rate is per outlet and order type, in `outlet_order_types` (not a setting).
 

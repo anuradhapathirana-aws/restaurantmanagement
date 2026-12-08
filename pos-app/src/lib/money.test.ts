@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   add,
   compare,
+  divide,
   formatMoney,
   formatNumber,
   formatWhole,
@@ -109,5 +110,22 @@ describe('formatting (spec §0.6)', () => {
     }
     expect(formatMoney('12084.38', eu)).toBe('12.084,38 €')
     expect(formatNumber('1650', { ...LKR, decimals: 0 })).toBe('1,650')
+  })
+})
+
+describe('divide', () => {
+  it('divides exactly and rounds with the mode', () => {
+    expect(divide('10', '3', 2)).toBe('3.33')
+    expect(divide('20', '3', 2)).toBe('6.67')
+    expect(divide('-20', '3', 2)).toBe('-6.67')
+    expect(divide('1', '8', 2, 'half_up')).toBe('0.13')
+    expect(divide('1', '8', 2, 'half_even')).toBe('0.12')
+    expect(divide('1.0000001', '8', 2, 'half_even')).toBe('0.13')
+    expect(divide('5', '-2', 0, 'down')).toBe('-2')
+    expect(divide('1180', '5', 0)).toBe('236')
+  })
+
+  it('refuses division by zero', () => {
+    expect(() => divide('1', '0', 2)).toThrow(RangeError)
   })
 })

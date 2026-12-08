@@ -8,6 +8,10 @@ use App\Core\Filament\Resources\Terminals\Pages\ManageTerminals;
 use App\Core\Settings\Actions\UpdateSetting;
 use App\Modules\Auth\Filament\Resources\Staff\Pages\ManageStaff;
 use App\Modules\Auth\Filament\Resources\Staff\StaffResource;
+use App\Modules\Menu\Filament\Resources\Categories\Pages\ManageCategories;
+use App\Modules\Menu\Filament\Resources\Dishes\Pages\ListDishes;
+use App\Modules\Menu\Filament\Resources\OptionGroups\Pages\ManageOptionGroups;
+use App\Modules\Menu\Filament\Resources\TaxRates\Pages\ManageTaxRates;
 use App\Providers\Filament\AdminPanelProvider;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
@@ -30,6 +34,11 @@ dataset('admin screens', [
     'Printers' => ['/admin/printers'],
     'Scheduled changes' => ['/admin/scheduled-changes'],
     'About this installation' => ['/admin/about'],
+    'Dishes' => ['/admin/dishes'],
+    'Add a dish' => ['/admin/dishes/create'],
+    'Categories' => ['/admin/categories'],
+    'Option groups' => ['/admin/option-groups'],
+    'Tax rates' => ['/admin/tax-rates'],
 ]);
 
 it('lets an admin open every core screen', function (string $url): void {
@@ -44,10 +53,13 @@ it('keeps staff who are not admins or managers out of the admin panel', function
     $this->get('/admin/pos-settings')->assertForbidden();
 })->with(['cashier', 'waiter', 'reception', 'kitchen', 'bar']);
 
-it('gives a manager POS settings, Terminals, Staff and About only', function (): void {
+it('gives a manager POS settings, Terminals, Staff, the menu and About only', function (): void {
     signInAs('manager');
 
     $this->get('/admin/pos-settings')->assertOk();
+    $this->get('/admin/dishes')->assertOk();
+    $this->get('/admin/option-groups')->assertOk();
+    $this->get('/admin/tax-rates')->assertOk();
     $this->get('/admin/terminals')->assertOk();
     $this->get('/admin/staff')->assertOk();
     $this->get('/admin/about')->assertOk();
@@ -90,6 +102,10 @@ it('shows lists without a search box, with filters closed until opened', functio
     ManageTerminals::class,
     ListScheduledChanges::class,
     ManageStaff::class,
+    ListDishes::class,
+    ManageCategories::class,
+    ManageOptionGroups::class,
+    ManageTaxRates::class,
 ]);
 
 it('shows the hotel emblem with the words Admin Portal as the admin logo', function (): void {

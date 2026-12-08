@@ -102,6 +102,7 @@ class AdminPanelProvider extends PanelProvider
             // Compact spacing, the coloured sidebar and the filter card (plain CSS, no build step).
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => self::stylesheet())
             ->navigationGroups([
+                NavigationGroup::make('Menu'),
                 NavigationGroup::make('Settings'),
                 NavigationGroup::make('System'),
                 // The user manual (resources/manual) sits last, for every panel user.

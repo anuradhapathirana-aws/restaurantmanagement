@@ -38,6 +38,9 @@ class RolesAndPermissionsSeeder extends Seeder
         'rooms.book' => ['manager', 'reception'],
         'rooms.checkin' => ['manager', 'reception'],
         'staff.manage' => ['manager'],                          // Admin → Staff; a manager can't edit an admin
+
+        // F2: Admin → Menu (categories, dishes, option groups) and Admin → Settings → Tax rates
+        'menu.manage' => ['manager'],
     ];
 
     public function run(): void

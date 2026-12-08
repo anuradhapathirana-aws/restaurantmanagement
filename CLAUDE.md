@@ -46,6 +46,7 @@ Restaurant and hotel POS. Order types are Dine-in (with tables), Buffet, Takeawa
   - **Admin screens (Filament):** core screens live in `app/Core/Filament/{Resources,Pages}` (discovered by `AdminPanelProvider`). A module's screens go in `app/Modules/<Name>/Filament/{Resources,Pages}`; the panel discovers them only while the module is on, so a switched-off module shows none. Saves go through the same Actions as the API, never straight to the model.
 - **Domain models** extend `App\Core\Models\BaseModel`, which gives ULID keys, soft deletes and `$guarded = ['id']`. Migrations use `$table->ulid('id')->primary()`, `foreignUlid(...)`, `ulidMorphs(...)`, `timestamps()` and `softDeletes()`. **Never use auto-increment IDs or `morphs()` for domain data.**
   - `App\Models\User` also uses ULIDs (it stays in `app/Models` for Laravel auth).
+  - Money rows that are never deleted (orders and their lines) and menu link rows that are removed outright, never soft-deleted (`menu_item_outlet`, `menu_item_prices`; price removals are logged), extend `CoreModel` instead (ULIDs, no soft deletes). `tests/Arch` lists them by name.
 - **Business logic goes in single-purpose Action classes** (e.g. `FireOrderToKitchen`, `MergeTables`, `BookRoom`). Controllers stay thin. Validate with Form Requests and return API Resources.
 - **Money:** `decimal(12,2)` columns, never floats. Copy price and tax onto order lines at the time of sale.
 - **Concurrency:** check room availability and change table state inside `DB::transaction` with `lockForUpdate()`.

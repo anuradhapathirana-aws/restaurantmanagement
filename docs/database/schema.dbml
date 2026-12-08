@@ -317,7 +317,7 @@ Table tax_rates {
   origin varchar(5) [not null, default: 'edge', note: 'edge|cloud: where the last change was made; the latest updated_at wins, the cloud wins a tie']
   name varchar(50) [not null, note: 'VAT 18%, Exempt']
   rate rate [not null]
-  is_default boolean [default: false]
+  is_default boolean [default: false, note: 'exactly one: the rate new dishes start with (not a setting)']
   is_active boolean [default: true]
   Note: 'timestamps, soft'
 }

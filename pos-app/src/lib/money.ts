@@ -126,6 +126,34 @@ export function percentOf(
   return toText(roundDec({ v: x.v * r.v, s: x.s + r.s + 2 }, places, mode))
 }
 
+/** a ÷ b rounded to `places` decimals, e.g. a share of the service charge. Throws on b = 0. */
+export function divide(
+  a: string | number,
+  b: string | number,
+  places: number,
+  mode: RoundingMode = 'half_up',
+): string {
+  const x = parse(a)
+  const y = parse(b)
+  if (y.v === 0n) throw new RangeError('Division by zero')
+  // x / y = (x.v / 10^x.s) / (y.v / 10^y.s); scale the numerator so the quotient has `places` + 1 extra digits.
+  const extra = 6
+  let num = x.v * pow10(y.s + places + extra)
+  let den = y.v * pow10(x.s)
+  if (den < 0n) {
+    num = -num
+    den = -den
+  }
+  // Truncated quotient with enough digits; the remainder decides any tie exactly.
+  const q = num / den
+  const exact = num % den === 0n
+  const scaled: Dec = { v: q, s: places + extra }
+  if (exact) return toText(roundDec(scaled, places, mode))
+  // Not exact: nudge past any tie, away from the truncation, so half modes round the right way.
+  const nudged: Dec = { v: q * 10n + (num < 0n ? -1n : 1n), s: places + extra + 1 }
+  return toText(roundDec(nudged, places, mode))
+}
+
 /** -1, 0 or 1. */
 export function compare(a: string | number, b: string | number): -1 | 0 | 1 {
   const x = parse(a)

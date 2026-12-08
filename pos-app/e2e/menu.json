@@ -1,0 +1,1283 @@
+{
+  "version": 1,
+  "categories": [
+    {
+      "id": "01m97gdqx0d0ny932hxcx87xxt",
+      "name": "Buffet",
+      "colour_light": "#0E7C86",
+      "colour_dark": "#4FC3CC"
+    },
+    {
+      "id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "name": "Sri Lankan",
+      "colour_light": "#BF5F1A",
+      "colour_dark": "#E58C4C"
+    },
+    {
+      "id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "name": "Western",
+      "colour_light": "#2E6CAD",
+      "colour_dark": "#6EA4DE"
+    },
+    {
+      "id": "01m97gdqx3mkgb2r3a77r0qp35",
+      "name": "Chinese",
+      "colour_light": "#B3372D",
+      "colour_dark": "#E5736A"
+    },
+    {
+      "id": "01m97gdqx4cnvhf0nz0p94pb0t",
+      "name": "Desserts",
+      "colour_light": "#9E4A7E",
+      "colour_dark": "#D38AB7"
+    },
+    {
+      "id": "01m97gdqx4cnvhf0nz0p94pb0v",
+      "name": "Tea & coffee",
+      "colour_light": "#76502F",
+      "colour_dark": "#C0956E"
+    },
+    {
+      "id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "name": "Juices & mocktails",
+      "colour_light": "#218656",
+      "colour_dark": "#4FC287"
+    },
+    {
+      "id": "01m97gdqx5r3y43a1xyhmgy5xv",
+      "name": "Beer & cocktails",
+      "colour_light": "#4F46B3",
+      "colour_dark": "#958FEF"
+    }
+  ],
+  "popular": [
+    "01m97gdqzkj4ck4zdt0x4h2ysp",
+    "01m97gdqzvfg5hqyavxrrxqx17",
+    "01m97gdr01hxkrda15b9mytqng",
+    "01m97gdr03zdd5t6kr1df4etkp",
+    "01m97gdr0bn50zmfktvrx6v866",
+    "01m97gdr0f8sdq57svdh659596",
+    "01m97gdr0q5f4kxrmb8nj2dsv8",
+    "01m97gdr0sr07k5wcjb3v6h538",
+    "01m97gdr16tfra454xpggp987h",
+    "01m97gdr1dwdqv04pfr4p97gbw",
+    "01m97gdr1k83qpbks9yvfqzwqn",
+    "01m97gdr1pyewxzg22egeg36j0"
+  ],
+  "stations": [
+    {
+      "id": "01m97gdqwwxbsk47yng56j3cg0",
+      "code": "kitchen",
+      "name": "Kitchen"
+    },
+    {
+      "id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "code": "bar",
+      "name": "Bar"
+    }
+  ],
+  "items": [
+    {
+      "id": "01m97gdqzkj4ck4zdt0x4h2ysp",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "101",
+      "name": "Chicken Kottu",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1650.00",
+        "buffet": "1650.00",
+        "takeaway": "1650.00",
+        "pickup": "1650.00",
+        "delivery": "1650.00",
+        "pickme": "1650.00",
+        "ubereats": "1650.00",
+        "room_service": "1650.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqxj379xrhsvbq8y8cs4", "01m97gdqx7grb2qj5j00088117"]
+    },
+    {
+      "id": "01m97gdqzvfg5hqyavxrrxqx17",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "102",
+      "name": "Rice & Curry, Chicken",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1450.00",
+        "buffet": "1450.00",
+        "takeaway": "1450.00",
+        "pickup": "1450.00",
+        "delivery": "1450.00",
+        "pickme": "1450.00",
+        "ubereats": "1450.00",
+        "room_service": "1450.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqx7grb2qj5j00088117", "01m97gdqyv6cxvpnt9n0ev0a05"]
+    },
+    {
+      "id": "01m97gdqzyjpk37c7pa01bpb6j",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "103",
+      "name": "Rice & Curry, Fish",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1550.00",
+        "buffet": "1550.00",
+        "takeaway": "1550.00",
+        "pickup": "1550.00",
+        "delivery": "1550.00",
+        "pickme": "1550.00",
+        "ubereats": "1550.00",
+        "room_service": "1550.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqx7grb2qj5j00088117", "01m97gdqyv6cxvpnt9n0ev0a05"]
+    },
+    {
+      "id": "01m97gdr01hxkrda15b9mytqng",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "104",
+      "name": "Egg Hoppers (2)",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "450.00",
+        "buffet": "450.00",
+        "takeaway": "450.00",
+        "pickup": "450.00",
+        "delivery": "450.00",
+        "pickme": "450.00",
+        "ubereats": "450.00",
+        "room_service": "450.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr022fyfd17zc76dndkg",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "105",
+      "name": "String Hoppers Set",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "750.00",
+        "buffet": "750.00",
+        "takeaway": "750.00",
+        "pickup": "750.00",
+        "delivery": "750.00",
+        "pickme": "750.00",
+        "ubereats": "750.00",
+        "room_service": "750.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr03zdd5t6kr1df4etkp",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "106",
+      "name": "Devilled Chicken",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1850.00",
+        "buffet": "1850.00",
+        "takeaway": "1850.00",
+        "pickup": "1850.00",
+        "delivery": "1850.00",
+        "pickme": "1850.00",
+        "ubereats": "1850.00",
+        "room_service": "1850.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqx7grb2qj5j00088117"]
+    },
+    {
+      "id": "01m97gdr05mh4g9yakycq8fr5s",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8g",
+      "code": "107",
+      "name": "Lamprais",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2100.00",
+        "buffet": "2100.00",
+        "takeaway": "2100.00",
+        "pickup": "2100.00",
+        "delivery": "2100.00",
+        "pickme": "2100.00",
+        "ubereats": "2100.00",
+        "room_service": "2100.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr067akq4x14bkgkwbpm",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "code": "201",
+      "name": "Chicken Burger",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1750.00",
+        "buffet": "1750.00",
+        "takeaway": "1750.00",
+        "pickup": "1750.00",
+        "delivery": "1750.00",
+        "pickme": "1750.00",
+        "ubereats": "1750.00",
+        "room_service": "1750.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqz3k2mrxh0rv27db2w1", "01m97gdqz6byn32ajen17aa7b5"]
+    },
+    {
+      "id": "01m97gdr08p74ak0wjsgkbzxtw",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "code": "202",
+      "name": "Fish & Chips",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2400.00",
+        "buffet": "2400.00",
+        "takeaway": "2400.00",
+        "pickup": "2400.00",
+        "delivery": "2400.00",
+        "pickme": "2400.00",
+        "ubereats": "2400.00",
+        "room_service": "2400.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0961895bg6nqmy6jzj",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "code": "203",
+      "name": "Spaghetti Carbonara",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1950.00",
+        "buffet": "1950.00",
+        "takeaway": "1950.00",
+        "pickup": "1950.00",
+        "delivery": "1950.00",
+        "pickme": "1950.00",
+        "ubereats": "1950.00",
+        "room_service": "1950.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0a56e0y95xs9v73myr",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "code": "204",
+      "name": "Caesar Salad",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1450.00",
+        "buffet": "1450.00",
+        "takeaway": "1450.00",
+        "pickup": "1450.00",
+        "delivery": "1450.00",
+        "pickme": "1450.00",
+        "ubereats": "1450.00",
+        "room_service": "1450.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0bn50zmfktvrx6v866",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "code": "205",
+      "name": "Club Sandwich",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1350.00",
+        "buffet": "1350.00",
+        "takeaway": "1350.00",
+        "pickup": "1350.00",
+        "delivery": "1350.00",
+        "pickme": "1350.00",
+        "ubereats": "1350.00",
+        "room_service": "1350.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0dvf3d4tkx18f2fyv0",
+      "category_id": "01m97gdqx2at1cg7pyktdyjk8h",
+      "code": "206",
+      "name": "Grilled Chicken & Mash",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2300.00",
+        "buffet": "2300.00",
+        "takeaway": "2300.00",
+        "pickup": "2300.00",
+        "delivery": "2300.00",
+        "pickme": "2300.00",
+        "ubereats": "2300.00",
+        "room_service": "2300.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0f8sdq57svdh659596",
+      "category_id": "01m97gdqx3mkgb2r3a77r0qp35",
+      "code": "301",
+      "name": "Mixed Fried Rice",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1700.00",
+        "buffet": "1700.00",
+        "takeaway": "1700.00",
+        "pickup": "1700.00",
+        "delivery": "1700.00",
+        "pickme": "1700.00",
+        "ubereats": "1700.00",
+        "room_service": "1700.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqx7grb2qj5j00088117"]
+    },
+    {
+      "id": "01m97gdr0hq85byxpy6szzr24f",
+      "category_id": "01m97gdqx3mkgb2r3a77r0qp35",
+      "code": "302",
+      "name": "Chicken Noodles",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1600.00",
+        "buffet": "1600.00",
+        "takeaway": "1600.00",
+        "pickup": "1600.00",
+        "delivery": "1600.00",
+        "pickme": "1600.00",
+        "ubereats": "1600.00",
+        "room_service": "1600.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqyzecy49k85y0e0drc9", "01m97gdqx7grb2qj5j00088117"]
+    },
+    {
+      "id": "01m97gdr0kmdv933da64c94w1w",
+      "category_id": "01m97gdqx3mkgb2r3a77r0qp35",
+      "code": "303",
+      "name": "Hot Butter Cuttlefish",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2200.00",
+        "buffet": "2200.00",
+        "takeaway": "2200.00",
+        "pickup": "2200.00",
+        "delivery": "2200.00",
+        "pickme": "2200.00",
+        "ubereats": "2200.00",
+        "room_service": "2200.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0mcy0c0ab45adjjrpw",
+      "category_id": "01m97gdqx3mkgb2r3a77r0qp35",
+      "code": "304",
+      "name": "Sweet & Sour Chicken",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1900.00",
+        "buffet": "1900.00",
+        "takeaway": "1900.00",
+        "pickup": "1900.00",
+        "delivery": "1900.00",
+        "pickme": "1900.00",
+        "ubereats": "1900.00",
+        "room_service": "1900.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0ndgvr7ghv9jbdm59v",
+      "category_id": "01m97gdqx3mkgb2r3a77r0qp35",
+      "code": "305",
+      "name": "Chilli Paste Prawns",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2600.00",
+        "buffet": "2600.00",
+        "takeaway": "2600.00",
+        "pickup": "2600.00",
+        "delivery": "2600.00",
+        "pickme": "2600.00",
+        "ubereats": "2600.00",
+        "room_service": "2600.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqx7grb2qj5j00088117"]
+    },
+    {
+      "id": "01m97gdr0q5f4kxrmb8nj2dsv8",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0t",
+      "code": "401",
+      "name": "Watalappan",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "550.00",
+        "buffet": "550.00",
+        "takeaway": "550.00",
+        "pickup": "550.00",
+        "delivery": "550.00",
+        "pickme": "550.00",
+        "ubereats": "550.00",
+        "room_service": "550.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0rh325cv9n4ctcp9xp",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0t",
+      "code": "402",
+      "name": "Chocolate Lava Cake",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "950.00",
+        "buffet": "950.00",
+        "takeaway": "950.00",
+        "pickup": "950.00",
+        "delivery": "950.00",
+        "pickme": "950.00",
+        "ubereats": "950.00",
+        "room_service": "950.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0sr07k5wcjb3v6h538",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0t",
+      "code": "403",
+      "name": "Ice Cream (2 scoops)",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "600.00",
+        "buffet": "600.00",
+        "takeaway": "600.00",
+        "pickup": "600.00",
+        "delivery": "600.00",
+        "pickme": "600.00",
+        "ubereats": "600.00",
+        "room_service": "600.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0tq1z084gwt06re8k4",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0t",
+      "code": "404",
+      "name": "Fruit Salad",
+      "kind": "dish",
+      "barcode": null,
+      "prices": {
+        "dine_in": "650.00",
+        "buffet": "650.00",
+        "takeaway": "650.00",
+        "pickup": "650.00",
+        "delivery": "650.00",
+        "pickme": "650.00",
+        "ubereats": "650.00",
+        "room_service": "650.00"
+      },
+      "station_id": "01m97gdqwwxbsk47yng56j3cg0",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr0vs6rqdfs4792p42g3",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0v",
+      "code": "501",
+      "name": "Ceylon Tea",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "350.00",
+        "buffet": "350.00",
+        "takeaway": "350.00",
+        "pickup": "350.00",
+        "delivery": "350.00",
+        "pickme": "350.00",
+        "ubereats": "350.00",
+        "room_service": "350.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqz9szv621qe3nzkt5eb", "01m97gdqzbkmhjhdfvpem921vf"]
+    },
+    {
+      "id": "01m97gdr0xdjhrg1xz26gywazk",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0v",
+      "code": "502",
+      "name": "Cappuccino",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "750.00",
+        "buffet": "750.00",
+        "takeaway": "750.00",
+        "pickup": "750.00",
+        "delivery": "750.00",
+        "pickme": "750.00",
+        "ubereats": "750.00",
+        "room_service": "750.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzd8nfcqwfywwatyj6g", "01m97gdqzfzgzqfen41jh546df"]
+    },
+    {
+      "id": "01m97gdr133e8ys6e2wq02d2jg",
+      "category_id": "01m97gdqx4cnvhf0nz0p94pb0v",
+      "code": "503",
+      "name": "Café Latte",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "800.00",
+        "buffet": "800.00",
+        "takeaway": "800.00",
+        "pickup": "800.00",
+        "delivery": "800.00",
+        "pickme": "800.00",
+        "ubereats": "800.00",
+        "room_service": "800.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzd8nfcqwfywwatyj6g", "01m97gdqzfzgzqfen41jh546df"]
+    },
+    {
+      "id": "01m97gdr16tfra454xpggp987h",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "601",
+      "name": "Fresh Lime Juice",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "550.00",
+        "buffet": "550.00",
+        "takeaway": "550.00",
+        "pickup": "550.00",
+        "delivery": "550.00",
+        "pickme": "550.00",
+        "ubereats": "550.00",
+        "room_service": "550.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzgtap0dad6bkkvxm2t"]
+    },
+    {
+      "id": "01m97gdr18cwbxhybcgmc56pxt",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "602",
+      "name": "King Coconut",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "400.00",
+        "buffet": "400.00",
+        "takeaway": "400.00",
+        "pickup": "400.00",
+        "delivery": "400.00",
+        "pickme": "400.00",
+        "ubereats": "400.00",
+        "room_service": "400.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr19r83rs4mfd2yjh2z9",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "603",
+      "name": "Mango Lassi",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "800.00",
+        "buffet": "800.00",
+        "takeaway": "800.00",
+        "pickup": "800.00",
+        "delivery": "800.00",
+        "pickme": "800.00",
+        "ubereats": "800.00",
+        "room_service": "800.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1a7n885t9jfcseacja",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "604",
+      "name": "Passion Fruit Mojito",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "950.00",
+        "buffet": "950.00",
+        "takeaway": "950.00",
+        "pickup": "950.00",
+        "delivery": "950.00",
+        "pickme": "950.00",
+        "ubereats": "950.00",
+        "room_service": "950.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzgtap0dad6bkkvxm2t"]
+    },
+    {
+      "id": "01m97gdr1dwdqv04pfr4p97gbw",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "605",
+      "name": "Iced Coffee",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "850.00",
+        "buffet": "850.00",
+        "takeaway": "850.00",
+        "pickup": "850.00",
+        "delivery": "850.00",
+        "pickme": "850.00",
+        "ubereats": "850.00",
+        "room_service": "850.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzgtap0dad6bkkvxm2t"]
+    },
+    {
+      "id": "01m97gdr1fpmw6x070ggxbq1ht",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "606",
+      "name": "Bottled water (500 ml)",
+      "kind": "retail",
+      "barcode": "4792024000105",
+      "prices": {
+        "dine_in": "200.00",
+        "buffet": "200.00",
+        "takeaway": "200.00",
+        "pickup": "200.00",
+        "delivery": "200.00",
+        "pickme": "200.00",
+        "ubereats": "200.00",
+        "room_service": "200.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1gsd81j45b8x3qtjq8",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "607",
+      "name": "Cola can (330 ml)",
+      "kind": "retail",
+      "barcode": "4792024000211",
+      "prices": {
+        "dine_in": "350.00",
+        "buffet": "350.00",
+        "takeaway": "350.00",
+        "pickup": "350.00",
+        "delivery": "350.00",
+        "pickme": "350.00",
+        "ubereats": "350.00",
+        "room_service": "350.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1j6bawhe00eqs6vxjz",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xt",
+      "code": "608",
+      "name": "Fresh milk packet (180 ml)",
+      "kind": "retail",
+      "barcode": "4796004520031",
+      "prices": {
+        "dine_in": "180.00",
+        "buffet": "180.00",
+        "takeaway": "180.00",
+        "pickup": "180.00",
+        "delivery": "180.00",
+        "pickme": "180.00",
+        "ubereats": "180.00",
+        "room_service": "180.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1k83qpbks9yvfqzwqn",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xv",
+      "code": "701",
+      "name": "Lion Lager (625 ml)",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1200.00",
+        "buffet": "1200.00",
+        "takeaway": "1200.00",
+        "pickup": "1200.00",
+        "delivery": "1200.00",
+        "pickme": "1200.00",
+        "ubereats": "1200.00",
+        "room_service": "1200.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1pyewxzg22egeg36j0",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xv",
+      "code": "702",
+      "name": "Arrack Sour",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1800.00",
+        "buffet": "1800.00",
+        "takeaway": "1800.00",
+        "pickup": "1800.00",
+        "delivery": "1800.00",
+        "pickme": "1800.00",
+        "ubereats": "1800.00",
+        "room_service": "1800.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzgtap0dad6bkkvxm2t"]
+    },
+    {
+      "id": "01m97gdr1r6bmneth2h7kmbqb6",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xv",
+      "code": "703",
+      "name": "Classic Mojito",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1900.00",
+        "buffet": "1900.00",
+        "takeaway": "1900.00",
+        "pickup": "1900.00",
+        "delivery": "1900.00",
+        "pickme": "1900.00",
+        "ubereats": "1900.00",
+        "room_service": "1900.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": ["01m97gdqzgtap0dad6bkkvxm2t"]
+    },
+    {
+      "id": "01m97gdr1t74cjfr3c4tf68cns",
+      "category_id": "01m97gdqx5r3y43a1xyhmgy5xv",
+      "code": "704",
+      "name": "House Red (glass)",
+      "kind": "drink",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2200.00",
+        "buffet": "2200.00",
+        "takeaway": "2200.00",
+        "pickup": "2200.00",
+        "delivery": "2200.00",
+        "pickme": "2200.00",
+        "ubereats": "2200.00",
+        "room_service": "2200.00"
+      },
+      "station_id": "01m97gdqwzbsf6r0z8q3wt10d7",
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1wfxavkpmhfd4zhmea",
+      "category_id": "01m97gdqx0d0ny932hxcx87xxt",
+      "code": "801",
+      "name": "Lunch buffet, adult",
+      "kind": "buffet_cover",
+      "barcode": null,
+      "prices": {
+        "dine_in": "3500.00",
+        "buffet": "3500.00",
+        "takeaway": "3500.00",
+        "pickup": "3500.00",
+        "delivery": "3500.00",
+        "pickme": "3500.00",
+        "ubereats": "3500.00",
+        "room_service": "3500.00"
+      },
+      "station_id": null,
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1xddzg1b0ygadkhn83",
+      "category_id": "01m97gdqx0d0ny932hxcx87xxt",
+      "code": "802",
+      "name": "Lunch buffet, child",
+      "kind": "buffet_cover",
+      "barcode": null,
+      "prices": {
+        "dine_in": "1800.00",
+        "buffet": "1800.00",
+        "takeaway": "1800.00",
+        "pickup": "1800.00",
+        "delivery": "1800.00",
+        "pickme": "1800.00",
+        "ubereats": "1800.00",
+        "room_service": "1800.00"
+      },
+      "station_id": null,
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1yp46pwa0km69rjrmm",
+      "category_id": "01m97gdqx0d0ny932hxcx87xxt",
+      "code": "803",
+      "name": "Dinner buffet, adult",
+      "kind": "buffet_cover",
+      "barcode": null,
+      "prices": {
+        "dine_in": "4500.00",
+        "buffet": "4500.00",
+        "takeaway": "4500.00",
+        "pickup": "4500.00",
+        "delivery": "4500.00",
+        "pickme": "4500.00",
+        "ubereats": "4500.00",
+        "room_service": "4500.00"
+      },
+      "station_id": null,
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    },
+    {
+      "id": "01m97gdr1zq00vrxscbxma10b5",
+      "category_id": "01m97gdqx0d0ny932hxcx87xxt",
+      "code": "804",
+      "name": "Dinner buffet, child",
+      "kind": "buffet_cover",
+      "barcode": null,
+      "prices": {
+        "dine_in": "2200.00",
+        "buffet": "2200.00",
+        "takeaway": "2200.00",
+        "pickup": "2200.00",
+        "delivery": "2200.00",
+        "pickme": "2200.00",
+        "ubereats": "2200.00",
+        "room_service": "2200.00"
+      },
+      "station_id": null,
+      "available": true,
+      "tax_rate_id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "modifier_group_ids": []
+    }
+  ],
+  "modifier_groups": [
+    {
+      "id": "01m97gdqx7grb2qj5j00088117",
+      "name": "Spice level",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqxdm2pk910kfb3x8sv5",
+          "name": "Mild",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqxh24hmfvfyvmpqf22k",
+          "name": "Medium",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqxj379xrhsvbq8y8cs3",
+          "name": "Hot",
+          "price_delta": "0.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqxj379xrhsvbq8y8cs4",
+      "name": "Protein",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqyhfd5xyr1pf8ewemvm",
+          "name": "Chicken",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqymkdkhb3y8z362pqjh",
+          "name": "Egg",
+          "price_delta": "-150.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqypzzdk0zrrcz782psx",
+          "name": "Cheese & chicken",
+          "price_delta": "350.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqysj65stam858q7139f",
+          "name": "Vegetable",
+          "price_delta": "-250.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqyv6cxvpnt9n0ev0a05",
+      "name": "Extras",
+      "selection": "multi",
+      "min_select": 0,
+      "max_select": null,
+      "options": [
+        {
+          "id": "01m97gdqywa7yjs4hkwvs00sem",
+          "name": "Papadam",
+          "price_delta": "100.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqyxtgs0heewnpjgn2jm",
+          "name": "Boiled egg",
+          "price_delta": "150.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqyxtgs0heewnpjgn2jn",
+          "name": "Extra curry",
+          "price_delta": "250.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqyzecy49k85y0e0drc9",
+      "name": "Protein",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqz0zp7fse253nfxc38b",
+          "name": "Chicken",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqz205ydn93r726vt5wc",
+          "name": "Seafood",
+          "price_delta": "450.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqz205ydn93r726vt5wd",
+          "name": "Vegetable",
+          "price_delta": "-200.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqz3k2mrxh0rv27db2w1",
+      "name": "Add-ons",
+      "selection": "multi",
+      "min_select": 0,
+      "max_select": null,
+      "options": [
+        {
+          "id": "01m97gdqz4g8tde1d2b9encphw",
+          "name": "Cheese",
+          "price_delta": "250.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqz5se7dqa4k4ryrcwcz",
+          "name": "Bacon",
+          "price_delta": "400.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqz5se7dqa4k4ryrcwd0",
+          "name": "Fried egg",
+          "price_delta": "150.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqz6byn32ajen17aa7b5",
+      "name": "Side",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqz7pggfhxx95rrhstd3",
+          "name": "Fries",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqz8awnwaa9ts5xg3yqc",
+          "name": "Salad",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqz8awnwaa9ts5xg3yqd",
+          "name": "Sweet potato fries",
+          "price_delta": "300.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqz9szv621qe3nzkt5eb",
+      "name": "Style",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqz9szv621qe3nzkt5ec",
+          "name": "Plain tea",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqza28c3gwj9qxtcxt90",
+          "name": "Milk tea",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqza28c3gwj9qxtcxt91",
+          "name": "Ginger tea",
+          "price_delta": "50.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqzbkmhjhdfvpem921vf",
+      "name": "Sugar",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqzbkmhjhdfvpem921vg",
+          "name": "Normal",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqzc9yq9k9sbcx3a8852",
+          "name": "Less sugar",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqzc9yq9k9sbcx3a8853",
+          "name": "No sugar",
+          "price_delta": "0.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqzd8nfcqwfywwatyj6g",
+      "name": "Size",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqzehkt7y7qvqkjcxqf7",
+          "name": "Regular",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqzehkt7y7qvqkjcxqf8",
+          "name": "Large",
+          "price_delta": "200.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqzfzgzqfen41jh546df",
+      "name": "Milk",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqzfzgzqfen41jh546dg",
+          "name": "Full cream",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqzgtap0dad6bkkvxm2s",
+          "name": "Oat milk",
+          "price_delta": "250.00",
+          "is_default": false
+        }
+      ]
+    },
+    {
+      "id": "01m97gdqzgtap0dad6bkkvxm2t",
+      "name": "Ice",
+      "selection": "single",
+      "min_select": 1,
+      "max_select": 1,
+      "options": [
+        {
+          "id": "01m97gdqzhpcpn5x3kw4500bqt",
+          "name": "Regular ice",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqzjj7fa51abns9ts7dz",
+          "name": "Less ice",
+          "price_delta": "0.00",
+          "is_default": false
+        },
+        {
+          "id": "01m97gdqzjj7fa51abns9ts7e0",
+          "name": "No ice",
+          "price_delta": "0.00",
+          "is_default": false
+        }
+      ]
+    }
+  ],
+  "tax_rates": [
+    {
+      "id": "01m97gdqwedr9br2xjq3hz7dtx",
+      "name": "VAT 18%",
+      "rate": "18.00"
+    }
+  ]
+}

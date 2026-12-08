@@ -52,6 +52,14 @@ class Terminal extends BaseModel implements AuthenticatableContract
         }
     }
 
+    /** The menu version this terminal now holds (GET /api/menu, F2). Written only when it changes. */
+    public function recordMenuVersion(int $version): void
+    {
+        if ($this->menu_version !== $version) {
+            $this->forceFill(['menu_version' => $version])->saveQuietly();
+        }
+    }
+
     /** @return BelongsTo<Outlet, $this> */
     public function outlet(): BelongsTo
     {

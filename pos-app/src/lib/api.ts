@@ -48,6 +48,8 @@ export interface ApiOptions {
   /** Reuse the outbox entry's key; a new ULID is made when a write has none. */
   idempotencyKey?: string
   signal?: AbortSignal
+  /** Extra request headers, e.g. If-None-Match for a cached catalogue. */
+  headers?: Record<string, string>
 }
 
 /* The prototype's wording (status dialog, F13). Each screen adds what the person can do next. */
@@ -73,7 +75,7 @@ export function apiUrl(path: string, query?: ApiOptions['query']): string {
 /** Calls the API and returns the parsed JSON, or null for 204 and 304. */
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T | null> {
   const method = options.method ?? 'GET'
-  const headers: Record<string, string> = { Accept: 'application/json' }
+  const headers: Record<string, string> = { ...options.headers, Accept: 'application/json' }
   const token = readDevice()?.token
   if (token) headers.Authorization = `Bearer ${token}`
   const sentSession = staffSession
