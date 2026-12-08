@@ -74,17 +74,31 @@ final class Seating
             'is_primary' => $primary,
             'joined_at' => now(),
         ]);
-        $table->forceFill(['status' => self::statusFor($order)])->save();
+        self::setStatus($table, self::statusFor($order));
     }
 
-    /** Lets the order's rows at these locked tables go, and frees the tables. @param  Collection<int, DiningTable>  $tables */
+    /**
+     * Lets the order's rows at these locked tables go, and frees the tables.
+     *
+     * @param  Collection<int, DiningTable>  $tables
+     */
     public static function release(Order $order, Collection $tables): void
     {
         OrderTable::query()->where('order_id', $order->getKey())->whereIn('dining_table_id', $tables->modelKeys())
             ->whereNull('released_at')->update(['released_at' => now()]);
         foreach ($tables as $table) {
-            $table->forceFill(['status' => TableStatus::Free])->save();
+            self::setStatus($table, TableStatus::Free);
         }
+    }
+
+    /**
+     * Writes the status straight to the row: the same table may be held by another model in this
+     * transaction (a merge frees it, then seats it again), so a save() on a stale copy could skip it.
+     */
+    private static function setStatus(DiningTable $table, TableStatus $status): void
+    {
+        DiningTable::query()->whereKey($table->getKey())->update(['status' => $status, 'updated_at' => now()]);
+        $table->setAttribute('status', $status)->syncOriginalAttribute('status');
     }
 
     /** Marks the order's first table (in floor order) as its main one. */

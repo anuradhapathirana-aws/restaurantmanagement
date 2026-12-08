@@ -59,6 +59,23 @@ export interface DraftOrder {
   guests: number
   /** A buffet order's session and counters (spec §4); null on every other type. */
   buffet: BuffetState | null
+  /** Dine-in with the Tables module: the tables it sits at, primary first (F6). */
+  tables?: TableRef[]
+  /**
+   * The guests and note as the server last had them (an order opened from a table, F6 D4):
+   * a change made here since then is kept when the order is opened again; otherwise the
+   * server's newer values win (another terminal's Send, a merge).
+   */
+  base?: { guests: number; note: string }
+}
+
+/** A table as the cart keeps it on a dine-in order (F6). */
+export interface TableRef {
+  id: string
+  code: string
+  section: string
+  seats: number
+  shape: 'rect' | 'round' | 'u_shape' | 't_shape' | 'long'
 }
 
 export interface BuffetState {

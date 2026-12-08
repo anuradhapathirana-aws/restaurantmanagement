@@ -90,6 +90,24 @@ describe('the floor plan', function (): void {
         expect($t7['status'])->toBe('occupied')
             ->and($t7['order'])->toMatchArray(['id' => $id, 'number' => 'A-0119', 'guests' => 4, 'total' => Order::find($id)->total, 'tables' => ['T7', 'T8']]);
     });
+
+    it('counts the tables in use on the sign-in screen', function (): void {
+        seatAt('T1');
+        seatAt('T7');
+        seatAt('T8');
+        floorPost('tables/merge', ['table_ids' => [($this->table)('T7')->id, ($this->table)('T8')->id]])->assertOk();
+
+        $this->getJson('api/auth/staff')->assertOk()->assertJsonPath('data.tables_in_use', 3);
+    });
+
+    it('keeps a table taken once it joined a merge, even after its own order merged away', function (): void {
+        seatAt('T7');
+        seatAt('T8');
+        floorPost('tables/merge', ['table_ids' => [($this->table)('T7')->id, ($this->table)('T8')->id]])->assertOk();
+
+        expect(($this->table)('T8')->status)->toBe(TableStatus::Occupied);
+        floorPost('tables/'.($this->table)('T8')->id.'/seat')->assertUnprocessable()->assertJsonPath('message', 'Table T8 is no longer free.');
+    });
 });
 
 describe('seating a free table', function (): void {

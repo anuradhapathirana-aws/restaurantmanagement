@@ -42,8 +42,17 @@ import { ReprintDialog, ViewTicketsDialog } from './TicketDialogs'
 import { closeTickets, sendActiveOrder, useSentTickets } from '../sendFlow'
 import type { AfterStep } from '@/stores/cart'
 import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
+import { goTo } from '@/app/navigate'
+import { pickNewTable } from '@/features/tables/pick'
 
 const NO_TABLE = 'Select a table first, then add dishes.'
+
+/** A dish tapped on Dine-in with no table (prototype addItem): pick the table first. */
+function needTable(): void {
+  toast(NO_TABLE)
+  pickNewTable()
+  goTo('/tables')
+}
 
 /** Checked-in rooms for Room service: the Rooms module fills them in F12. */
 const NO_ROOMS: InHouseRoom[] = []
@@ -128,7 +137,7 @@ export function OrderScreen() {
       const type = useCart.getState().orderType
       const cur = activeOrder()
       if (!cur && type === 'dine_in' && tablesOn) {
-        toast(NO_TABLE)
+        needTable()
         return
       }
       // A cover card on a buffet order raises that counter, like + (prototype addItem).
@@ -152,7 +161,7 @@ export function OrderScreen() {
   const openCode = useCallback(
     (first = '') => {
       if (useCart.getState().orderType === 'dine_in' && tablesOn && !activeOrder()) {
-        toast(NO_TABLE)
+        needTable()
         return
       }
       updateModal({ kind: 'code', state: { buf: codeKey('', first), qty: 1, added: '' } })
@@ -391,7 +400,9 @@ export function OrderScreen() {
           hasSent={hasSent}
           can={userCan}
           role={user?.role ?? ''}
-          onReprint={() => order && view && updateModal({ kind: 'reprint', orderId: order.id, label: view.title })}
+          onReprint={() =>
+            order && view && updateModal({ kind: 'reprint', orderId: order.id, label: view.title })
+          }
         />
       </div>
       <CartPanel

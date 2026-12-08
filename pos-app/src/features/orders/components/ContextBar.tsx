@@ -20,8 +20,11 @@ import type { DraftOrder, GuestDetails } from '../cartRules'
 import { useTerminal } from '@/stores/terminal'
 import { canSaveGuest, DEFAULT_COUNTRY_CODE, PERSONAL_TYPES } from '../guest'
 import { emptyBuffet, priceNote, sessionHours } from '../buffet'
-
-const LATER = 'Comes with a later update.'
+import { formatClock } from '@/app/clockFormat'
+import { contextNote, tableCodes } from '@/features/tables/floor'
+import { pickMoveTable, pickNewTable } from '@/features/tables/pick'
+import { ShapeIcon } from '@/features/tables/components/ShapeIcon'
+import { goTo } from '@/app/navigate'
 
 /** A checked-in room for Room service (F12 fills the list). */
 export interface InHouseRoom {
@@ -187,21 +190,59 @@ function GuestExtra({ order, online }: { order: DraftOrder; online: boolean }) {
   )
 }
 
+/** Dine-in at a table (prototype ctxHTML dine): the table, its style and seats, Guests, Move table. */
+function TableBar({ order, tables }: { order: DraftOrder; tables: NonNullable<DraftOrder['tables']> }) {
+  const timeFormat = useTerminal((s) => s.settings?.string('locale.time_format')) ?? '24h'
+  const first = tables[0]
+  if (!first) return null
+  return (
+    <div className="ctx">
+      <div className="ctx-main">
+        <span className="lbl">Table</span>
+        <strong>{tableCodes(tables)}</strong>
+        <ShapeIcon shape={first.shape} />
+        <span className="ctx-note">
+          {contextNote(tables, formatClock(new Date(order.openedAt), timeFormat))}
+        </span>
+      </div>
+      <GuestsStepper guests={order.guests} />
+      <button
+        type="button"
+        className="btn sm"
+        onClick={() => {
+          pickMoveTable(order.id, order.no ?? '')
+          goTo('/tables')
+        }}
+      >
+        Move table
+      </button>
+    </div>
+  )
+}
+
 export function ContextBar({ type, order, tablesOn, online, rooms, buffet }: ContextBarProps) {
   if (type === 'dine_in' && tablesOn) {
-    // A Dine-in order with its table (Guests, Move table) comes with F6.
-    if (order) return null
-    return (
-      <div className="ctx">
-        <div className="ctx-main">
-          <strong>No table yet</strong>
-          <span className="ctx-note">Dine-in orders start from a table.</span>
+    if (!order?.tables?.length) {
+      return (
+        <div className="ctx">
+          <div className="ctx-main">
+            <strong>No table yet</strong>
+            <span className="ctx-note">Dine-in orders start from a table.</span>
+          </div>
+          <button
+            type="button"
+            className="btn sm primary"
+            onClick={() => {
+              pickNewTable()
+              goTo('/tables')
+            }}
+          >
+            Select table
+          </button>
         </div>
-        <button type="button" className="btn sm primary" title={LATER} disabled>
-          Select table
-        </button>
-      </div>
-    )
+      )
+    }
+    return <TableBar order={order} tables={order.tables} />
   }
   if (!order) return null
   if (type === 'buffet') {
