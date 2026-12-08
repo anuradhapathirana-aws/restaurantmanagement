@@ -132,7 +132,11 @@ export async function pairTerminal(page: Page, config: object = CONFIG): Promise
   await page.route('**/api/terminal/config', (route) => route.fulfill({ json: { data: config } }))
   await page.route('**/api/menu', (route) => route.fulfill({ json: { data: MENU } }))
   // The rail's Kitchen badge reads the board; tests of the display route their own.
-  await page.route('**/api/kds/tickets', (route) => route.fulfill({ json: { data: { stations: [], tickets: [] } } }))
+  await page.route('**/api/kds/tickets', (route) =>
+    route.fulfill({ json: { data: { stations: [], tickets: [] } } }),
+  )
+  // The rail's Tables badge reads the floor plan; tests of the floor route their own.
+  await page.route('**/api/tables', (route) => route.fulfill({ json: { data: { sections: [] } } }))
   await page.route('**/api/auth/staff', (route) =>
     route.fulfill({
       json: {

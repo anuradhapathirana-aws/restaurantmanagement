@@ -78,6 +78,7 @@ if ($models !== []) {
         'App\Modules\Orders\Models\OrderLineModifier',
         'App\Modules\Orders\Models\OrderTaxLine',
         'App\Modules\Printing\Models\PrintJob',
+        'App\Modules\Tables\Models\OrderTable',
     ];
 
     arch('domain models extend BaseModel')

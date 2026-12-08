@@ -72,7 +72,7 @@ final class CreateTicketsForOrder
                     'note' => $line->note,
                     'position' => $position,
                 ]);
-                $line->forceFill(['status' => LineStatus::Sent, 'sent_at' => $now])->save();
+                $line->forceFill(['status' => LineStatus::Sent, 'sent_at' => $now, 'ticket_number' => $ticket->number])->save();
             }
 
             $tickets->push($ticket);

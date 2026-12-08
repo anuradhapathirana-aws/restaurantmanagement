@@ -59,7 +59,12 @@ function guestFields(order: DraftOrder): SendBody['guest'] {
     case 'takeaway':
       return { customer_name: text(c.name), customer_phone: text(c.phone), save_guest: c.save }
     case 'pickup':
-      return { customer_name: text(c.name), customer_phone: text(c.phone), pickup_at: text(c.time), save_guest: c.save }
+      return {
+        customer_name: text(c.name),
+        customer_phone: text(c.phone),
+        pickup_at: text(c.time),
+        save_guest: c.save,
+      }
     case 'delivery':
       return {
         customer_name: text(c.name),
@@ -111,6 +116,8 @@ export function applySent(order: DraftOrder, sent: SentOrder): DraftOrder {
   return {
     ...order,
     no: sent.order.number,
+    // A table's order (F6): the server now has these guests and this note.
+    ...(order.base ? { base: { guests: sent.order.guests, note: order.note.trim() } } : {}),
     lines: order.lines.map((l) => {
       const ticket = ticketOf.get(l.id)
       if (ticket) return { ...l, ticket }

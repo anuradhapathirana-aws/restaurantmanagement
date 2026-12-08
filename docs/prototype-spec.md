@@ -604,7 +604,7 @@ The edition and module flags come from the **installation profile** ([`installat
 - **Tap a tile:**
   - **Occupied** opens its order.
   - **Reserved** opens the reservation (§8).
-  - **Free** seats a new order (guests = min(2, seats)), with the toast "Table T4 opened. Order A-0120.", and goes to Order.
+  - **Free** seats a new order (guests = `orders.default_guests`, 2, capped at the seats), with the toast "Table T4 opened: U-shape (curved) table, 6 seats. Order A-0120.", and goes to Order.
 - **Merge tables:**
   - The banner reads "Tap the tables to join. Their orders become one bill on the first occupied table."
   - Tapping a merged table selects all of its tables. A reserved, empty table is refused: "P1 is reserved. Seat the reservation first."
@@ -612,10 +612,11 @@ The edition and module flags come from the **installation profile** ([`installat
   - The result is one order, with lines and guests combined, tables sorted, and the split removed.
   - Toast: "Tables T7 + T8 merged. One bill: LKR x." Audit log.
 - **Move items** (table split):
-  - Tap an occupied table → a dialog with a stepper per line for how many to move, and a **Move to table** dropdown (free tables, or occupied ones "adds to its bill").
+  - Tap an occupied table → a dialog with a stepper per line for how many to move, and a **Move to table** dropdown ("T4, Indoor, U-shape (curved), 6 seats, free", or "… occupied (adds to its bill)").
   - "Sent items stay sent and nothing is printed again."
   - A merged table also offers **Separate tables** (all items stay on the first table).
 - **Move table** (context bar): pick a free table, then "Order A-0119 moved from T2 to T4."
+- **Clear on a table's order** (prototype clear): with nothing sent, **Clear order** removes the dishes and frees the table: "Order cleared and table T4 released." with Undo. An order with no dishes shows **Release table** instead: "Table T4 released."
 - **Concurrency:** table state changes happen inside `DB::transaction` + `lockForUpdate` (CLAUDE.md).
 
 ---

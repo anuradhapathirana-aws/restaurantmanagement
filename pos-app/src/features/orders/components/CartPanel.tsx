@@ -4,7 +4,11 @@
  * and F13: until then they show their state but stay disabled (decision D3).
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Icon } from '@/components/pos'
+import { goTo } from '@/app/navigate'
+import { clearTableOrder } from '@/features/tables/api'
+import { pickNewTable } from '@/features/tables/pick'
 import { compare } from '@/lib/money'
 import { changeQty, clearOrder, removeLine, useCart } from '@/stores/cart'
 import {
@@ -81,6 +85,7 @@ export function CartPanel({
   onNote: () => void
   onSend: () => void
 }) {
+  const qc = useQueryClient()
   if (!order || !view) {
     return (
       <aside className="pane cart" id="cart" aria-label="Current order">
@@ -99,7 +104,14 @@ export function CartPanel({
               : 'Tap a dish, or use 123 to add one by its code.'}
           </p>
           {dineNoTable ? (
-            <button type="button" className="btn primary" title={LATER} disabled>
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => {
+                pickNewTable()
+                goTo('/tables')
+              }}
+            >
               Select table
             </button>
           ) : null}
@@ -112,6 +124,8 @@ export function CartPanel({
   const un = unsentCount(order)
   const sentAny = order.lines.some((l) => l.ticket !== null)
   const dine = order.type === 'dine_in'
+  /* A table's order (F6): Clear frees the table once nothing on it was sent (prototype clear). */
+  const atTable = dine && !!order.tables?.length
   const discLabel = order.discount
     ? `Discount (${order.discount.type === 'percent' ? `${rateLabel(order.discount.value)}%` : fmt.money(order.discount.value)})`
     : 'Discount'
@@ -157,8 +171,18 @@ export function CartPanel({
         </div>
         {!sentAny && order.lines.length ? (
           <div style={{ textAlign: 'right' }}>
-            <button type="button" className="linkish" onClick={clearOrder}>
+            <button
+              type="button"
+              className="linkish"
+              onClick={atTable ? () => clearTableOrder(qc) : clearOrder}
+            >
               Clear order
+            </button>
+          </div>
+        ) : atTable && !order.lines.length ? (
+          <div style={{ textAlign: 'right' }}>
+            <button type="button" className="linkish" onClick={() => clearTableOrder(qc)}>
+              Release table
             </button>
           </div>
         ) : null}

@@ -90,7 +90,8 @@ export function orderLabel(order: DraftOrder, ctx: LabelContext): string {
   const label = (() => {
     switch (order.type) {
       case 'dine_in':
-        // Dine-in with tables shows the table (F6); without, the typed table no. or name.
+        // Dine-in with tables shows the table, "Table T7 + T8" (F6); without, the typed table no. or name.
+        if (order.tables?.length) return `Table ${order.tables.map((t) => t.code).join(' + ')}`
         return ctx.tablesOn ? ctx.typeLabel : `${ctx.typeLabel} ${nameOrNo}`
       case 'buffet':
         return ctx.buffetSession ? `${ctx.buffetSession} buffet ${nameOrNo}` : `${ctx.typeLabel} ${nameOrNo}`

@@ -2,7 +2,6 @@
 
 namespace App\Modules\Orders\Http\Resources;
 
-use App\Modules\Kitchen\Enums\TicketKind;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Kitchen\Support\TicketPaper;
 use App\Modules\Orders\Models\Order;
@@ -25,11 +24,6 @@ final class SentOrderResource extends JsonResource
     {
         ['order' => $order, 'tickets' => $tickets] = $this->resource;
         $order->load(['lines' => fn ($q) => $q->orderBy('position')]);
-        $ticketOf = KitchenTicket::query()
-            ->join('kitchen_ticket_lines', 'kitchen_ticket_lines.kitchen_ticket_id', '=', 'kitchen_tickets.id')
-            ->where('kitchen_tickets.order_id', $order->getKey())
-            ->where('kitchen_tickets.kind', TicketKind::Order)
-            ->pluck('kitchen_tickets.number', 'kitchen_ticket_lines.order_line_id');
         $tickets->load(TicketPaper::RELATIONS);
         $paper = app(TicketPaper::class);
 
@@ -39,7 +33,7 @@ final class SentOrderResource extends JsonResource
                 'id' => $l->getKey(),
                 'kind' => $l->kind->value,
                 'status' => $l->status->value,
-                'ticket' => $ticketOf->get($l->getKey()),
+                'ticket' => $l->ticket_number,
                 'unit_price' => $l->unit_price,
                 'modifiers_total' => $l->modifiers_total,
                 'line_total' => $l->line_total,

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Auth\Http\Controllers;
 
+use App\Core\Licensing\Modules;
 use App\Core\Terminals\CurrentTerminal;
 use App\Models\User;
 use App\Modules\Auth\Http\Resources\StaffMemberResource;
@@ -9,6 +10,7 @@ use App\Modules\Auth\StaffDirectory;
 use App\Modules\Billing\Shifts;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * GET /api/auth/staff: the sign-in screen (spec §1). Staff tiles in the prototype's
@@ -42,9 +44,20 @@ final class StaffListController
                 'opened_at' => $terminalShift->opened_at->toIso8601String(),
                 'opened_by' => $terminalShift->openedBy->shortName(),
             ],
-            // Filled by F2 (orders) and F6 (tables); 0 until those exist (decision D9).
+            // Open orders come with F13 (decision D9).
             'open_orders' => 0,
-            'tables_in_use' => 0,
+            'tables_in_use' => $this->tablesInUse($terminal->outlet_id),
         ]]);
+    }
+
+    /** "3 tables in use" (F6): the outlet's tables with an order on them. Core reads the table, not the optional module. */
+    private function tablesInUse(string $outletId): int
+    {
+        if (! Modules::enabled('Tables')) {
+            return 0;
+        }
+
+        return DB::table('dining_tables')->where('outlet_id', $outletId)->whereNull('deleted_at')
+            ->where('is_active', true)->where('status', '!=', 'free')->count();
     }
 }

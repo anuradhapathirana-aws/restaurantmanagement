@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { KDS_KEY } from '@/features/kitchen/api'
 import { refreshMenu } from '@/features/menu/api'
+import { FLOOR_KEY } from '@/features/tables/api'
 import { api, ApiError } from '@/lib/api'
 import { terminalDb } from '@/lib/db'
 import { connectRealtime } from '@/lib/echo'
@@ -72,7 +73,10 @@ export function TerminalEffects() {
       onMenuChanged: () => void refreshMenu(queryClient),
       onTicketsSent: () => void queryClient.invalidateQueries({ queryKey: KDS_KEY }),
       onTicketAdvanced: () => void queryClient.invalidateQueries({ queryKey: KDS_KEY }),
-      onPrintFailed: ({ job, message }) => toast(message, { label: 'Print again', run: () => void printAgain(job) }),
+      onOrderChanged: () => void queryClient.invalidateQueries({ queryKey: FLOOR_KEY }),
+      onFloorChanged: () => void queryClient.invalidateQueries({ queryKey: FLOOR_KEY }),
+      onPrintFailed: ({ job, message }) =>
+        toast(message, { label: 'Print again', run: () => void printAgain(job) }),
     })
   }, [outletId, realtimeKey, queryClient])
 

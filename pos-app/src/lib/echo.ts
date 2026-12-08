@@ -22,6 +22,10 @@ export interface RealtimeHandlers {
   onTicketsSent?: (event: { tickets: string[] }) => void
   /** A ticket moved on a kitchen or bar screen (TicketAdvanced, F5). */
   onTicketAdvanced?: (event: { ticket: string; status: string }) => void
+  /** An order's lines, guests, totals or tables changed (OrderChanged, F6). */
+  onOrderChanged?: (event: { order: string }) => void
+  /** The admin changed the sections or tables (FloorChanged, F6). */
+  onFloorChanged?: () => void
 }
 
 export type Disconnect = () => void
@@ -61,6 +65,13 @@ export function connectRealtime(config: TerminalConfig, handlers: RealtimeHandle
   })
   echo.private(channel).listen('.TicketAdvanced', (event: { ticket: string; status: string }) => {
     handlers.onTicketAdvanced?.(event)
+  })
+
+  echo.private(channel).listen('.OrderChanged', (event: { order: string }) => {
+    handlers.onOrderChanged?.(event)
+  })
+  echo.private(channel).listen('.FloorChanged', () => {
+    handlers.onFloorChanged?.()
   })
 
   return () => {

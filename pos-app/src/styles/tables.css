@@ -1,0 +1,52 @@
+/*
+ * Floor plan (spec §6; prototype "tables" block: .floor, .tgrid, .tile…, .legend, .banner, .mergebar,
+ * .tshape-ic) and the Move items dialog's .change row. Copied as they are.
+ */
+@layer components {
+.tshape-ic{display:inline-flex;flex:none;color:var(--muted)}
+.tshape-ic svg{width:16px;height:16px}
+.ctx-main .tshape-ic svg{width:18px;height:18px}
+.tables-view,.rooms-view,.kds-view{flex:1;min-height:0;overflow-y:auto;padding-bottom:6px}
+.legend{display:flex;gap:4px 12px;flex-wrap:wrap}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.lg i{width:10px;height:10px;border-radius:3px;display:inline-block}
+.lg .free{background:var(--go)} .lg .occ{background:var(--warn)} .lg .billed{background:var(--billed)} .lg .res{background:var(--reserved)}
+.modes{display:flex;gap:4px;flex-wrap:wrap}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--primary-soft);border:1px solid var(--primary);border-radius:var(--r-sm);padding:3px 3px 3px 12px;margin-bottom:6px;font-size:13px;font-weight:500}
+.floor{display:grid;gap:6px}
+.section{padding:8px 10px}
+.section h2{margin-bottom:6px;display:flex;gap:8px;align-items:baseline;font-size:14px}
+.section h2 small{font-weight:400;color:var(--muted);font-size:12px}
+.tgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(108px,1fr));gap:5px}
+.tile{position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:2px;text-align:left;min-height:80px;padding:6px 9px 7px;border-radius:var(--r-sm);border:2px solid transparent;font-size:12px}
+.tile.wide{grid-column:span 2}
+@media (max-width:420px){.tile.wide{grid-column:span 1}}
+.tile-top{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.tname{font-size:17px;font-weight:700}
+.seats{font-size:11.5px;color:var(--muted)}
+.tmid{display:flex;flex-direction:column;line-height:1.3}
+.tmid b{font-variant-numeric:tabular-nums;font-size:12.5px}
+.tile-foot{display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
+.tile.picking .tile-foot{padding-right:24px}
+.tshape{display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:600;color:var(--muted);white-space:nowrap;min-width:0;overflow:hidden}
+.tname{display:inline-flex;align-items:center;gap:4px}
+.tname .tshape-ic{color:var(--fg);opacity:.75}
+.tname .tshape-ic svg{width:18px;height:18px}
+.tile-top{gap:4px}
+.tile-top .seats{white-space:nowrap}
+.tile-foot .tpill{white-space:nowrap}
+.legends{display:flex;flex-direction:column;gap:3px;align-items:flex-start}
+.legend.shapes .lg{gap:3px}
+.tpill{align-self:flex-start;font-size:11px;font-weight:600;border-radius:999px;padding:0 8px;line-height:17px;color:var(--on-status)}
+.st-free{background:var(--go-soft)} .st-free .tpill{background:var(--go)}
+.st-occ{background:var(--warn-soft)} .st-occ .tpill{background:var(--warn)}
+.st-billed{background:var(--billed-soft)} .st-billed .tpill{background:var(--billed)}
+.st-res{background:var(--reserved-soft)} .st-res .tpill{background:var(--reserved)}
+.tile:hover{border-color:var(--line-strong)}
+.tile.sel{border-color:var(--fg)}
+.tile .check{position:absolute;bottom:6px;right:6px;width:22px;height:22px;border-radius:50%;border:2px solid var(--fg);background:var(--surface);display:grid;place-items:center;font-size:11px;font-weight:700}
+.tile.sel .check{background:var(--fg);color:var(--bg)}
+.tile.mergedtile::after{content:"";position:absolute;inset:-2px;border-radius:var(--r-sm);border:2px dashed var(--primary);pointer-events:none}
+.mergebar{position:sticky;bottom:0;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px;padding:4px 4px 4px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);font-size:13px}
+.change{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:600;background:var(--surface-2);border-radius:var(--r-sm);padding:9px 11px;font-variant-numeric:tabular-nums}
+}

@@ -2,6 +2,7 @@
 
 use App\Modules\Orders\Http\Controllers\CustomerLookupController;
 use App\Modules\Orders\Http\Controllers\SendOrderController;
+use App\Modules\Orders\Http\Controllers\ShowOrderController;
 use Illuminate\Support\Facades\Route;
 
 /* Orders on a terminal (spec §2, §3, §5). Mounted under /api. */
@@ -14,3 +15,7 @@ Route::middleware(['auth:sanctum', 'terminal', 'staff', 'throttle:customer-looku
 Route::middleware(['auth:sanctum', 'terminal', 'staff', 'idempotent'])
     ->post('orders/send', SendOrderController::class)
     ->name('orders.send');
+
+Route::middleware(['auth:sanctum', 'terminal', 'staff'])
+    ->get('orders/{order}', ShowOrderController::class)
+    ->name('orders.show');

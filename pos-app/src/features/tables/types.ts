@@ -1,0 +1,79 @@
+/* The floor plan as GET /api/tables sends it (spec §6; backend FloorController). */
+import type { TableRef } from '@/features/orders/cartRules'
+
+export type { TableRef }
+export type TableShape = TableRef['shape']
+
+/** The order sitting at a busy table: what its tile shows. */
+export interface FloorOrder {
+  id: string
+  number: string
+  /** open | bill_printed */
+  status: string
+  guests: number
+  opened_at: string | null
+  /** Decimal string, the server's total. */
+  total: string
+  /** Codes of every table it sits at, in floor order ("T7", "T8"). */
+  tables: string[]
+}
+
+export interface FloorTable {
+  id: string
+  code: string
+  seats: number
+  shape: TableShape
+  /** free | occupied | bill_printed */
+  status: string
+  order: FloorOrder | null
+}
+
+export interface FloorSection {
+  id: string
+  name: string
+  tables: FloorTable[]
+}
+
+export interface Floor {
+  sections: FloorSection[]
+}
+
+/** POST tables/{table}/seat and the other floor writes answer with the order's header. */
+export interface SeatedOrder {
+  id: string
+  number: string
+  label: string
+  order_type: string
+  status: string
+  guests: number
+  total: string
+}
+
+/** GET /api/orders/{order} (backend OrderDetailResource). */
+export interface OrderDetail extends SeatedOrder {
+  note: string | null
+  customer_name: string | null
+  opened_at: string | null
+  /** Table ids, the first (primary) table first. */
+  tables: string[]
+  lines: Array<{
+    id: string
+    menu_item_id: string
+    kind: string
+    guest_kind: 'adult' | 'child' | null
+    code: string
+    name: string
+    quantity: number
+    /** The dish's price at the time of sale, without its options. */
+    unit_price: string
+    modifiers: Array<{ id: string; name: string; price_delta: string }>
+    note: string | null
+    station_id: string | null
+    /** pending | sent */
+    status: string
+    ticket: string | null
+    tax_rate_id: string
+    tax_rate: string
+    discount_percent: string
+  }>
+}

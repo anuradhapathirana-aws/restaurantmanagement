@@ -12,6 +12,8 @@ import { terminalDb } from '@/lib/db'
 import type { OrderTypeCode } from '@/lib/settings'
 import { toast } from '@/stores/toast'
 import { useTerminal } from '@/stores/terminal'
+import { goTo } from '@/app/navigate'
+import { clearPick } from '@/features/tables/pick'
 import {
   addLine,
   isSent,
@@ -52,6 +54,8 @@ interface UndoEntry {
   buffet: DraftOrder['buffet']
   guests: number
   at: number
+  /** Runs when Undo restores the lines: Clear on a table cancels the table's release (F6). */
+  onUndo?: () => void
 }
 
 interface CartState extends Saved {
@@ -98,9 +102,9 @@ export async function hydrateCart(defaultType: OrderTypeCode): Promise<void> {
     .get<Saved>('cart', STATE_KEY)
     .catch(() => undefined)
   if (useCart.getState().hydrated) return
-  // A dish tapped while the saved cart was loading is kept, on top of the saved orders.
+  // A dish tapped, or a table's order opened, while the saved cart was loading is kept on top of the saved orders.
   const now = useCart.getState()
-  const tapped = Object.values(now.orders).some((o) => o.lines.length > 0)
+  const tapped = now.activeId !== null || Object.values(now.orders).some((o) => o.lines.length > 0)
   useCart.setState({
     hydrated: true,
     orderType: tapped ? now.orderType : (saved?.orderType ?? defaultType),
@@ -205,7 +209,7 @@ export function addToOrder(input: LineInput, qty: number, options: LineOption[] 
 }
 
 /** Keeps the lines as they were, with the toast's Undo (prototype snapshot). */
-function snapshot(order: DraftOrder, what: string): void {
+function snapshot(order: DraftOrder, what: string, onUndo?: () => void): void {
   if (undoMs() <= 0) {
     toast(what)
     return
@@ -217,6 +221,7 @@ function snapshot(order: DraftOrder, what: string): void {
       buffet: order.buffet,
       guests: order.guests,
       at: Date.now(),
+      ...(onUndo ? { onUndo } : {}),
     },
   })
   toast(what, { label: 'Undo', run: undoRemoval })
@@ -228,6 +233,7 @@ export function undoRemoval(): void {
     toast('Too late to undo.')
     return
   }
+  u.onUndo?.()
   useCart.setState((s) => {
     const order = s.orders[u.orderId]
     if (!order) return { undo: null }
@@ -285,6 +291,42 @@ export function clearOrder(): void {
   useCart.setState((s) =>
     putOrder(s, { ...order, lines: order.lines.filter((l) => l.ticket !== null), discount: null }),
   )
+}
+
+/* ---------- a table's order (spec §6, F6) ---------- */
+
+/** A table's order opened on this terminal (seated, or loaded from the server): on screen now. */
+export function openOrder(order: DraftOrder): void {
+  useCart.setState((s) => ({ ...putOrder(s, order), activeId: order.id, orderType: order.type }))
+}
+
+/** The order moved to other tables (Move table, merge, separate). */
+export function setOrderTables(orderId: string, tables: DraftOrder['tables']): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? putOrder(s, { ...order, tables }) : {}
+  })
+}
+
+/** The order is no longer on this terminal: its table was released, or it was merged away. */
+export function dropOrder(orderId: string): void {
+  useCart.setState((s) => {
+    if (!s.orders[orderId]) return {}
+    const orders = { ...s.orders }
+    delete orders[orderId]
+    return { orders, activeId: s.activeId === orderId ? null : s.activeId }
+  })
+}
+
+/**
+ * Clear on a table's order with nothing sent (prototype clear): the dishes go, with Undo, and the
+ * order leaves the screen. `release` frees the table; Undo before then calls `cancel` instead.
+ */
+export function clearForRelease(what: string, cancel: () => void): void {
+  const order = activeOrder()
+  if (!order) return
+  snapshot(order, what, cancel)
+  useCart.setState((s) => ({ ...putOrder(s, { ...order, lines: [], discount: null }), activeId: null }))
 }
 
 export function saveNote(text: string): void {
@@ -407,7 +449,7 @@ export type AfterStep = 'stay' | 'clear' | 'tables'
 /**
  * What the cart does after Send or Print bill (orders.after_send / after_bill; prototype
  * afterStep). The order stays open under Open orders. Returns the toast's extra sentence.
- * "tables" opens the floor plan with F6; until then it clears like "clear".
+ * "tables" on a dine-in order with Tables on opens the floor plan.
  */
 export function afterStep(orderId: string, step: AfterStep, tablesOn: boolean, label: string): string {
   const s = useCart.getState()
@@ -415,5 +457,9 @@ export function afterStep(orderId: string, step: AfterStep, tablesOn: boolean, l
   if (step === 'stay' || !order || s.activeId !== orderId) return ''
   if (order.type === 'dine_in' && tablesOn) useCart.setState({ activeId: null })
   else useCart.setState((st) => newDraft(st, order.type))
+  if (step === 'tables' && order.type === 'dine_in' && tablesOn) {
+    clearPick()
+    goTo('/tables')
+  }
   return ` ${label} is under Open orders.`
 }

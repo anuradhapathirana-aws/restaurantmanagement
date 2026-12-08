@@ -7,6 +7,8 @@ use App\Core\Models\CoreModel;
 /**
  * An option chosen on a line, copied at the time of sale.
  *
+ * @property string $order_line_id
+ * @property string $modifier_id
  * @property string $group_name
  * @property string $name
  * @property string $price_delta
