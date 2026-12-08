@@ -58,7 +58,10 @@ export function orderFromServer(detail: OrderDetail, tables: TableRef[], local?:
     lines: [...lines, ...unsentHere],
     note: keepLocal(local?.note, local?.base?.note, note),
     openedAt: detail.opened_at ? Date.parse(detail.opened_at) : (local?.openedAt ?? Date.now()),
-    discount: local?.discount ?? null,
+    // Saved on the server as soon as it is given (F9 D2), so the server's discount wins.
+    discount: detail.discount
+      ? { type: detail.discount.type, value: detail.discount.value, reasonId: detail.discount.reason_id }
+      : null,
     customer: { ...emptyGuest(), name: detail.customer_name ?? '' },
     guests: keepLocal(local?.guests, local?.base?.guests, detail.guests),
     buffet: null,

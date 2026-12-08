@@ -16,6 +16,8 @@ export interface SendLine {
   quantity: number
   modifier_ids: string[]
   note: string | null
+  discount_percent: string
+  discount_approval_id: string | null
 }
 
 export interface SendBody {
@@ -25,6 +27,9 @@ export interface SendBody {
   guest: Record<string, string | number | boolean | null>
   buffet?: { session_id: string; adults: number; children: number }
   lines: SendLine[]
+  /** Only for an order not on the server yet: a saved order's discount is saved at once (F9 D2). */
+  discount?: { type: 'percent' | 'amount'; value: string; reason_id: string | null } | null
+  discount_approval_id?: string | null
 }
 
 export interface SentOrder {
@@ -98,7 +103,14 @@ export function sendBody(order: DraftOrder, sessionId: string | null): SendBody 
       quantity: l.qty,
       modifier_ids: l.options.map((o) => o.id),
       note: text(l.note),
+      discount_percent: l.discountPercent,
+      discount_approval_id: l.discountApprovalId ?? null,
     })),
+  }
+  if (order.no === null) {
+    const d = order.discount
+    body.discount = d ? { type: d.type, value: d.value, reason_id: d.reasonId ?? null } : null
+    body.discount_approval_id = d?.approvalId ?? null
   }
   if (order.buffet && sessionId) {
     body.buffet = { session_id: sessionId, adults: order.buffet.adults, children: order.buffet.children }

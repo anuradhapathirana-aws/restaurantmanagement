@@ -6,6 +6,7 @@ use App\Core\Enums\OrderType;
 use App\Core\Settings\SettingsRepository;
 use App\Core\Terminals\CurrentTerminal;
 use App\Modules\Auth\CurrentStaff;
+use App\Modules\Orders\Rules\DiscountRules;
 use App\Modules\Orders\Rules\OrderGuestRules;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -48,6 +49,10 @@ final class SendOrderRequest extends FormRequest
             'lines.*.modifier_ids' => ['sometimes', 'array', 'max:20'],
             'lines.*.modifier_ids.*' => ['ulid', 'distinct'],
             'lines.*.note' => ['nullable', 'string', 'max:255'],
+            // F9: discounts. A missing `discount` leaves the order's discount as it is; null removes it.
+            'lines.*.discount_percent' => ['sometimes', 'numeric', 'min:0', 'max:100', 'decimal:0,2'],
+            'lines.*.discount_approval_id' => ['nullable', 'ulid'],
+            ...DiscountRules::order(),
         ];
     }
 

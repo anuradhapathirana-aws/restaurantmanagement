@@ -24,8 +24,10 @@ interface FKey {
   /** The feature that builds it; until then the key is disabled. */
   builtIn?: string
   /** Built: what the key does. */
-  act?: 'reprint'
+  act?: FAct
 }
+
+export type FAct = 'reprint' | 'discount' | 'void'
 
 const GROUPS: Array<{ name: string; keys: FKey[] }> = [
   {
@@ -55,7 +57,7 @@ const GROUPS: Array<{ name: string; keys: FKey[] }> = [
         label: 'Discount',
         title: 'Discount the whole order',
         needs: 'order',
-        builtIn: 'F9',
+        act: 'discount',
       },
       {
         icon: 'split',
@@ -69,7 +71,7 @@ const GROUPS: Array<{ name: string; keys: FKey[] }> = [
         label: 'Void',
         title: 'Void the whole order (needs a manager)',
         needs: 'order',
-        builtIn: 'F9',
+        act: 'void',
       },
     ],
   },
@@ -100,13 +102,13 @@ export function FunctionBar({
   hasSent,
   can,
   role,
-  onReprint,
+  onAct,
 }: {
   hasLines: boolean
   hasSent: boolean
   can: (permission: string) => boolean
   role: string
-  onReprint: () => void
+  onAct: (act: FAct) => void
 }) {
   const key = (k: FKey) => {
     if (k.phase) {
@@ -144,7 +146,7 @@ export function FunctionBar({
         className="fkey"
         title={why}
         disabled={!live}
-        onClick={live ? onReprint : undefined}
+        onClick={live && k.act ? () => onAct(k.act as FAct) : undefined}
       >
         <Icon name={k.icon} />
         {k.label}

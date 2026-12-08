@@ -28,6 +28,12 @@ final class OrderDetailResource extends JsonResource
         return [
             ...OrderResource::make($o)->toArray($request),
             'note' => $o->note,
+            'line_discount_total' => $o->line_discount_total,
+            'discount' => $o->discount_type === null ? null : [
+                'type' => $o->discount_type->value,
+                'value' => $o->discount_value,
+                'reason_id' => $o->discount_reason_id,
+            ],
             'customer_name' => $o->customer_name,
             'opened_at' => $o->created_at?->toIso8601String(),
             'buffet_session_id' => $o->buffet_session_id,

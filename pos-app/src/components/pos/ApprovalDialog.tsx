@@ -3,8 +3,9 @@
  * A['approve-self']): one dialog for line voids, big discounts, order voids and shift close.
  *
  * - Reason chips, then a 4-dot PIN pad, with "Ask a manager to enter their PIN." under it.
- * - A signed-in manager approves without a PIN: "Approve as {name}".
- * - The server checks the PIN (F9 passes `verify`); the PIN is never kept on the terminal.
+ * - A signed-in manager approves without a PIN: "Approve as {name}". The server still records
+ *   it, so `verify` runs with no PIN (F9).
+ * - The server checks the PIN (`verify`); the PIN is never kept on the terminal.
  * - "Demo PIN: 1234" is [demo only] and is not shown.
  */
 import { useRef, useState } from 'react'
@@ -19,8 +20,10 @@ export interface ApprovalDialogProps {
   reasons: string[]
   /** The signed-in user's short name when they may approve themselves (approvals.grant), else null. */
   selfApprover: string | null
-  verify: (pin: string, reason: string) => Promise<PinCheck>
-  onApproved: (approver: string, reason: string) => void
+  /** pin null: the signed-in manager approves it themselves. */
+  verify: (pin: string | null, reason: string) => Promise<PinCheck>
+  /** id: the approval the server wrote, when it wrote one. */
+  onApproved: (approver: string, reason: string, id?: string) => void
   onClose: () => void
 }
 
@@ -41,6 +44,19 @@ export function ApprovalDialog({
   const pin = useRef('')
   const checking = useRef(false)
 
+  /** Asks the server; true when it approved. A wrong PIN or a refusal shows its message. */
+  const check = async (typed: string | null): Promise<boolean> => {
+    checking.current = true
+    const result = await verify(typed, reason).catch((): PinCheck => ({ ok: false, error: 'unreachable' }))
+    checking.current = false
+    if (result.ok) {
+      onApproved(result.approver, reason, result.id)
+      return true
+    }
+    setErr(result.error === 'refused' ? result.message : APPROVAL_TEXT[result.error])
+    return false
+  }
+
   const press = async (k: string) => {
     if (checking.current) return
     setErr('')
@@ -49,16 +65,15 @@ export function ApprovalDialog({
     pin.current = next
     setEntered(next)
     if (next.length !== 4) return
-    checking.current = true
-    const result = await verify(next, reason).catch((): PinCheck => ({ ok: false, error: 'unreachable' }))
-    checking.current = false
-    if (result.ok) {
-      onApproved(result.approver, reason)
-      return
-    }
-    setErr(APPROVAL_TEXT[result.error])
+    if (await check(next)) return
     pin.current = ''
     setEntered('')
+  }
+
+  const approveSelf = () => {
+    if (checking.current) return
+    setErr('')
+    void check(null)
   }
 
   return (
@@ -70,7 +85,7 @@ export function ApprovalDialog({
         selfApprover ? (
           <>
             <Button onClick={onClose}>Cancel</Button>
-            <Button variant="primary" onClick={() => onApproved(selfApprover, reason)}>
+            <Button variant="primary" onClick={approveSelf}>
               Approve as {selfApprover}
             </Button>
           </>
@@ -93,7 +108,14 @@ export function ApprovalDialog({
         </div>
       </fieldset>
       {selfApprover ? (
-        <p className="hint left">{APPROVAL_TEXT.self}</p>
+        <>
+          <p className="hint left">{APPROVAL_TEXT.self}</p>
+          {err ? (
+            <div className="err" role="alert">
+              {err}
+            </div>
+          ) : null}
+        </>
       ) : (
         <>
           <PinDots count={entered.length} />

@@ -37,7 +37,11 @@ import {
   type CodeState,
   type OptionsState,
 } from '../dishes'
-import { FunctionBar } from './FunctionBar'
+import { FunctionBar, type FAct } from './FunctionBar'
+import { BillingDialogs } from '@/features/billing/components/BillingDialogs'
+import { askLineVoid, openLineEdit, openOrderDiscount, openVoidOrder } from '@/features/billing/modal'
+import { useReasons } from '@/features/billing/api'
+import type { OrderDiscount } from '../cartRules'
 import { ReprintDialog, ViewTicketsDialog } from './TicketDialogs'
 import { closeTickets, sendActiveOrder, useSentTickets } from '../sendFlow'
 import type { AfterStep } from '@/stores/cart'
@@ -83,6 +87,7 @@ export function OrderScreen() {
   const sending = useCart((s) => s.sending)
   const sentTickets = useSentTickets()
   const kdsOn = config?.installation.modules.kds !== false
+  const reasons = useReasons()
 
   const [cat, setCat] = useState<string>(POPULAR)
   const [query, setQuery] = useState('')
@@ -301,6 +306,13 @@ export function OrderScreen() {
   const badges = useMemo(() => tileBadges(order), [order])
   const rules = useMemo(() => (settings ? rulesFrom(settings) : DEFAULT_RULES), [settings])
 
+  const serviceRate = (order && types.find((t) => t.type === order.type)?.service_charge_rate) ?? '0'
+  /** The order's totals with another order discount: the discount dialog's preview (F9). */
+  const totalsWith = useCallback(
+    (discount: OrderDiscount | null) => totals(order?.lines ?? [], discount, serviceRate, rules),
+    [order, serviceRate, rules],
+  )
+
   const view = useMemo<CartView | null>(() => {
     if (!order || !index) return null
     const typeInfo = types.find((t) => t.type === order.type)
@@ -355,6 +367,21 @@ export function OrderScreen() {
     })
   }
 
+  const onAct = (act: FAct) => {
+    if (!order || !view) return
+    if (act === 'reprint') updateModal({ kind: 'reprint', orderId: order.id, label: view.title })
+    else if (act === 'discount') openOrderDiscount(order.id)
+    else openVoidOrder(order.id)
+  }
+
+  const voidSentLine = (lineId: string) => {
+    const line = order?.lines.find((l) => l.id === lineId)
+    if (!order || !line) return
+    const station =
+      (line.stationId ? index.stations.get(line.stationId)?.name : null)?.toLowerCase() ?? 'kitchen'
+    askLineVoid(order, line, station, reasons.void_line, settings?.bool('kitchen.print_void_ticket') ?? true)
+  }
+
   return (
     <section className="order-view">
       <CategoryList
@@ -404,9 +431,7 @@ export function OrderScreen() {
           hasSent={hasSent}
           can={userCan}
           role={user?.role ?? ''}
-          onReprint={() =>
-            order && view && updateModal({ kind: 'reprint', orderId: order.id, label: view.title })
-          }
+          onAct={onAct}
         />
       </div>
       <CartPanel
@@ -421,6 +446,17 @@ export function OrderScreen() {
         fmt={fmt}
         onNote={() => updateModal({ kind: 'note' })}
         onSend={send}
+        onEditLine={(lineId) => order && openLineEdit(order.id, lineId)}
+        onVoidLine={voidSentLine}
+      />
+      <BillingDialogs
+        order={order}
+        label={view?.title ?? ''}
+        index={index}
+        settings={settings}
+        fmt={fmt}
+        tablesOn={tablesOn}
+        totalsWith={totalsWith}
       />
 
       {modal?.kind === 'code' ? (

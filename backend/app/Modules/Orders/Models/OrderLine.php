@@ -26,6 +26,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $quantity
  * @property string $discount_percent
  * @property string $discount_amount
+ * @property string|null $discount_approval_id set when a manager approved it (F9)
+ * @property string|null $void_approval_id
  * @property string $line_total
  * @property string $tax_rate_id
  * @property string $tax_rate

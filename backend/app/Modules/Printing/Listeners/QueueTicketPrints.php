@@ -17,7 +17,8 @@ use App\Modules\Printing\Models\PrintJob;
  * transaction). One print job per ticket, printing kitchen.kot_copies slips; a reprint prints
  * one slip marked COPY. A station with no printer, or a switched-off one, prints nothing: its
  * tickets show only on the display. A ticket the Tauri POS already printed offline (F21) is
- * never printed again.
+ * never printed again. A VOID ticket prints only while kitchen.print_void_ticket is on; the
+ * displays show it either way (F9 D5).
  */
 final class QueueTicketPrints
 {
@@ -41,6 +42,9 @@ final class QueueTicketPrints
         foreach ($tickets as $ticket) {
             $printer = $ticket->station->printer;
             if ($printer === null || ! $printer->is_active || ($ticket->printed_offline_at !== null && ! $copy)) {
+                continue;
+            }
+            if ($ticket->kind === TicketKind::Void && ! $this->settings->for($ticket->terminal)->bool('kitchen.print_void_ticket')) {
                 continue;
             }
 

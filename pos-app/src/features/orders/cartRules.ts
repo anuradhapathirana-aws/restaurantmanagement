@@ -26,8 +26,14 @@ export interface CartLine {
   /** Unit price including the options, copied when the dish is added. */
   unit: string
   qty: number
-  /** Line discount in percent ("0" until F9). */
+  /** Line discount in percent ("0" when none). */
   discountPercent: string
+  /**
+   * The manager's approval of a discount above the cashier limit (F9). Kept with the cart and
+   * sent with Send: it records a decision for this line and this percent only, so it is safe in
+   * the terminal database (owner's decision, F9 session 3).
+   */
+  discountApprovalId?: string | null
   options: LineOption[]
   note: string
   stationId: string | null
@@ -42,6 +48,10 @@ export interface CartLine {
 export interface OrderDiscount {
   type: 'percent' | 'amount'
   value: string
+  /** The reason chip (F9). */
+  reasonId?: string | null
+  /** The manager's approval, when above the cashier limit (F9; see CartLine.discountApprovalId). */
+  approvalId?: string | null
 }
 
 export interface DraftOrder {

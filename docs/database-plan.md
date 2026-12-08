@@ -184,6 +184,10 @@ Never stored: PINs, card data, manager approvals.
 
 ### 5.8 Billing (F9, F10)
 - `payment_methods`, `reasons` (chip lists for each dialog), `approvals` (manager PIN decisions).
+- **Built in F9:** `reasons` (Admin → Reasons; seeded with the prototype's chips for discount, line void and order void) and `approvals`, plus the foreign keys of `orders` / `order_lines` `*_approval_id` and `shifts.close_approval_id`, and `orders.discount_reason_id`.
+  - An approval names its order or line by the **terminal-made id** (`approvable_type` `order` / `order_line`, no foreign key), because a discount on an order not sent yet is approved before the order reaches the server. It is one decision: that action, that subject, that value (`details` holds a discount's type and value), that terminal. Using it again for the same thing (a retried Send) is accepted; for anything else it is refused.
+  - `approvals.shift_id` (new) is the terminal's open shift, so cash-up (F11) can add up voids and discounts. A voided order keeps its totals (`RecalculateOrder` skips voided orders), so its total is the voided amount.
+  - Within the cashier limit a discount needs no approval; a signed-in manager's discount above it needs none either (activitylog records who gave it). Every void has an approval.
 - `bill_splits` → `bill_split_parts` → `bill_split_part_lines` (by item). An equal split has parts but no part-lines.
 - `payments`: one row per tender. A "charge to room" payment also writes a `room_folio_entries` row.
 - `receipts`: `B01-001087`, one per paid bill or split part (or per check-out).

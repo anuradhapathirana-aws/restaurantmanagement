@@ -61,7 +61,7 @@ describe('manager approval (spec §0.4)', () => {
   it('approves with the right PIN', async () => {
     const { onApproved } = setup(null, { ok: true, approver: 'Ruwan (manager)' })
     await typePin('1234')
-    expect(onApproved).toHaveBeenCalledWith('Ruwan (manager)', 'Customer changed mind')
+    expect(onApproved).toHaveBeenCalledWith('Ruwan (manager)', 'Customer changed mind', undefined)
   })
 
   it('keeps every digit of fast taps and checks the PIN once', async () => {
@@ -74,12 +74,20 @@ describe('manager approval (spec §0.4)', () => {
     expect(verify).toHaveBeenCalledWith('1234', 'Customer changed mind')
   })
 
-  it('lets a signed-in manager approve without a PIN', () => {
-    const { onApproved, verify } = setup('Ruwan')
+  it('lets a signed-in manager approve without a PIN; the server still records it', async () => {
+    const { onApproved, verify } = setup('Ruwan', { ok: true, approver: 'Ruwan', id: 'A1' })
     expect(screen.getByText('You are signed in as a manager, so you can approve this yourself.')).toBeTruthy()
     expect(document.querySelector('.keypad')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Approve as Ruwan' }))
-    expect(onApproved).toHaveBeenCalledWith('Ruwan', 'Customer changed mind')
-    expect(verify).not.toHaveBeenCalled()
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Approve as Ruwan' }))
+    })
+    expect(verify).toHaveBeenCalledWith(null, 'Customer changed mind')
+    expect(onApproved).toHaveBeenCalledWith('Ruwan', 'Customer changed mind', 'A1')
+  })
+
+  it("shows the server's own refusal", async () => {
+    setup(null, { ok: false, error: 'refused', message: 'Too many wrong PINs. Try again in 15 minutes.' })
+    await typePin('1234')
+    expect(screen.getByRole('alert').textContent).toBe('Too many wrong PINs. Try again in 15 minutes.')
   })
 })

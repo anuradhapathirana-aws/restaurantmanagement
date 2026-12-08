@@ -64,6 +64,10 @@ export const CONFIG = {
       'orders.after_send': 'stay',
       'kitchen.ticket_warn_minutes': 10,
       'kitchen.ticket_late_minutes': 15,
+      'kitchen.print_void_ticket': true,
+      'discounts.cashier_limit_percent': '10.00',
+      'discounts.require_reason': true,
+      'discounts.allow_line_discount': true,
       'privacy.phone_country_code': 94,
       'cashup.opening_float_default': '10000.00',
       'cashup.float_quick_amounts': ['5000.00', '10000.00', '15000.00', '20000.00'],
@@ -111,6 +115,22 @@ export const SAVED_GUESTS: Record<string, { name: string; address: string | null
   '712223344': { name: 'Dilani Jayawardena', address: 'No. 12, Galle Road, Colombo 03' },
 }
 
+/* The reason chips (backend ReasonSeeder), as GET /api/reasons sends them; ids are the tests' own. */
+export const REASONS = {
+  discount: [
+    { id: 'r-regular', label: 'Regular guest' },
+    { id: 'r-complaint', label: 'Service complaint' },
+  ],
+  void_line: [
+    { id: 'r-changed', label: 'Customer changed mind' },
+    { id: 'r-wrong', label: 'Wrong item entered' },
+  ],
+  void_order: [
+    { id: 'r-left', label: 'Customer left' },
+    { id: 'r-mistake', label: 'Entered by mistake' },
+  ],
+}
+
 export type StaffShort = (typeof STAFF)[number]['short']
 
 export interface MockServer {
@@ -137,6 +157,7 @@ export async function pairTerminal(page: Page, config: object = CONFIG): Promise
   )
   // The rail's Tables badge reads the floor plan; tests of the floor route their own.
   await page.route('**/api/tables', (route) => route.fulfill({ json: { data: { sections: [] } } }))
+  await page.route('**/api/reasons', (route) => route.fulfill({ json: { data: REASONS } }))
   await page.route('**/api/auth/staff', (route) =>
     route.fulfill({
       json: {

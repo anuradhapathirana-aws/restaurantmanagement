@@ -31,7 +31,10 @@ use Illuminate\Validation\ValidationException;
  * 4. The unsent lines: each request line is priced from the server's menu, never the terminal's
  *    (CLAUDE.md, Money). A line already sent is left alone (a retry, or another terminal sent it).
  *    An unsent line the terminal no longer has is voided, never deleted.
+ *    Each unsent line's Discount % (F9), checked against the cashier limit.
  * 5. Buffet covers from the counters (F4), tickets per station (Kitchen), totals.
+ * 6. The order discount (F9), when the terminal sends one (null removes it), checked against the
+ *    limit on the new totals; then the totals again.
  *
  * Printing and the displays hear of the tickets after the commit (TicketsSent).
  */
@@ -52,12 +55,15 @@ final class SendOrder
         private readonly ApplyBuffetCovers $covers,
         private readonly CreateTicketsForOrder $tickets,
         private readonly RecalculateOrder $recalculate,
+        private readonly ApplyLineDiscount $lineDiscount,
+        private readonly ApplyOrderDiscount $orderDiscount,
     ) {}
 
     /**
      * @param  array{order_id: string, order_type: string, note?: string|null, guest?: array<string, mixed>,
      *               buffet?: array{session_id: string, adults: int, children: int},
-     *               lines: list<array{id: string, menu_item_id: string, quantity: int, modifier_ids?: list<string>, note?: string|null}>}  $data  validated (SendOrderRequest)
+     *               discount?: array{type: string, value: string|int|float, reason_id?: string|null}|null, discount_approval_id?: string|null,
+     *               lines: list<array{id: string, menu_item_id: string, quantity: int, modifier_ids?: list<string>, note?: string|null, discount_percent?: string|int|float|null, discount_approval_id?: string|null}>}  $data  validated (SendOrderRequest)
      * @return array{order: Order, tickets: Collection<int, KitchenTicket>}
      *
      * @throws ValidationException
@@ -78,7 +84,7 @@ final class SendOrder
             }
             $order->save();
 
-            $this->writeLines($order, $by, $priced);
+            $this->writeLines($order, $terminal, $by, $priced);
 
             if ($type === OrderType::Buffet) {
                 $buffet = $data['buffet'] ?? ['session_id' => '', 'adults' => 0, 'children' => 0];
@@ -87,6 +93,11 @@ final class SendOrder
 
             $tickets = $this->tickets->handle($order, $terminal, $by);
             $this->recalculate->handle($order->refresh());
+
+            if (array_key_exists('discount', $data)
+                && $this->orderDiscount->handle($order, $data['discount'], $data['discount_approval_id'] ?? null, $terminal, $by)) {
+                $this->recalculate->handle($order);
+            }
             OrderChanged::dispatch($order->outlet_id, $order->getKey());
 
             return ['order' => $order->refresh(), 'tickets' => $tickets];
@@ -151,11 +162,11 @@ final class SendOrder
     }
 
     /**
-     * @param  list<array{line: array{id: string, menu_item_id: string, quantity: int, modifier_ids?: list<string>, note?: string|null}, item: SellableItem, options: list<array{id: string, group_name: string, name: string, price_delta: string}>}>  $priced
+     * @param  list<array{line: array{id: string, menu_item_id: string, quantity: int, modifier_ids?: list<string>, note?: string|null, discount_percent?: string|int|float|null, discount_approval_id?: string|null}, item: SellableItem, options: list<array{id: string, group_name: string, name: string, price_delta: string}>}>  $priced
      *
      * @throws ValidationException
      */
-    private function writeLines(Order $order, User $by, array $priced): void
+    private function writeLines(Order $order, Terminal $terminal, User $by, array $priced): void
     {
         $ids = array_map(fn (array $p): string => $p['line']['id'], $priced);
         $known = OrderLine::query()->whereKey($ids)->lockForUpdate()->get()->keyBy('id');
@@ -171,7 +182,7 @@ final class SendOrder
             ->keyBy('id');
         $position = (int) $order->lines()->max('position') + 1;
 
-        foreach ($priced as ['line' => $input, 'item' => $item, 'options' => $options]) {
+        foreach ($priced as $n => ['line' => $input, 'item' => $item, 'options' => $options]) {
             $existing = $known->get($input['id']);
             if ($existing !== null && $existing->status !== LineStatus::Pending) {
                 continue; // already sent (or voided): sent lines never change
@@ -213,6 +224,8 @@ final class SendOrder
                     'position' => $i,
                 ]);
             }
+
+            $this->lineDiscount->handle($line, (string) ($input['discount_percent'] ?? '0'), $input['discount_approval_id'] ?? null, $terminal, $by, "lines.{$n}.discount_percent");
         }
 
         // Unsent lines the terminal no longer has (removed before Send): voided, never deleted.

@@ -52,6 +52,8 @@ export interface SeatedOrder {
 /** GET /api/orders/{order} (backend OrderDetailResource). */
 export interface OrderDetail extends SeatedOrder {
   note: string | null
+  /** The order discount as the server has it (F9). */
+  discount?: { type: 'percent' | 'amount'; value: string; reason_id: string | null } | null
   customer_name: string | null
   opened_at: string | null
   /** Table ids, the first (primary) table first. */

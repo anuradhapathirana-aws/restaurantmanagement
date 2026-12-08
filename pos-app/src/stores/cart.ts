@@ -260,7 +260,7 @@ function removeFrom(order: DraftOrder, line: CartLine): void {
   if (line.ticket !== null) toast(`${line.name} removed.`)
 }
 
-/** × on a line. A sent line is a void (F9); the screen doesn't offer it yet. */
+/** × on an unsent line. A sent line is a void: the screen asks a manager first (F9). */
 export function removeLine(lineId: string): void {
   const order = activeOrder()
   const line = order?.lines.find((l) => l.id === lineId)
@@ -462,4 +462,68 @@ export function afterStep(orderId: string, step: AfterStep, tablesOn: boolean, l
     goTo('/tables')
   }
   return ` ${label} is under Open orders.`
+}
+
+/* ---------- line edit, discounts, voids (spec §9, F9) ---------- */
+
+export interface LineEdit {
+  qty: number
+  note: string
+  discountPercent: string
+  discountApprovalId: string | null
+}
+
+/**
+ * Apply on the line edit (prototype applyLine): an unsent line takes its quantity and note
+ * (quantity 0 removes it); any line takes its discount. A sent line's discount reaches the
+ * server first (F9 D2); the caller does that.
+ */
+export function editLine(orderId: string, lineId: string, edit: LineEdit): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    const line = order?.lines.find((l) => l.id === lineId)
+    if (!order || !line) return {}
+    const sent = line.ticket !== null
+    if (!sent && edit.qty <= 0) return putOrder(s, { ...order, lines: order.lines.filter((l) => l !== line) })
+    const changed = {
+      ...line,
+      ...(sent ? {} : { qty: Math.min(999, edit.qty), note: edit.note.trim() }),
+      discountPercent: edit.discountPercent,
+      discountApprovalId: edit.discountApprovalId,
+    }
+    return putOrder(s, { ...order, lines: order.lines.map((l) => (l === line ? changed : l)) })
+  })
+}
+
+/** The order discount (prototype disc-apply / disc-remove); null removes it. */
+export function setOrderDiscount(orderId: string, discount: DraftOrder['discount']): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? putOrder(s, { ...order, discount }) : {}
+  })
+}
+
+/** A sent line the server voided: it leaves the cart (prototype lineVoid). */
+export function lineVoided(orderId: string, lineId: string): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? putOrder(s, { ...order, lines: order.lines.filter((l) => l.id !== lineId) }) : {}
+  })
+}
+
+/**
+ * The whole order voided (prototype void-do): it leaves this terminal. Dine-in with tables shows
+ * no order; any other type opens a new empty order of the same type.
+ */
+export function orderVoided(orderId: string, tablesOn: boolean): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    if (!order) return {}
+    const orders = { ...s.orders }
+    delete orders[orderId]
+    const rest = { ...s, orders }
+    if (s.activeId !== orderId) return { orders }
+    if (order.type === 'dine_in' && tablesOn) return { orders, activeId: null }
+    return { orders, ...newDraft(rest, order.type) }
+  })
 }

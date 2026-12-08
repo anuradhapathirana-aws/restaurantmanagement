@@ -23,6 +23,8 @@ export default defineConfig({
   webServer: {
     command: 'npx vite --port 5174 --strictPort',
     url: 'http://localhost:5174',
-    reuseExistingServer: true,
+    // A fresh server every run, stopped afterwards: tests never run on a stale dev server, and only
+    // `npm run dev` (5173) stays up day to day.
+    reuseExistingServer: false,
   },
 })
