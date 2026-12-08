@@ -41,6 +41,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonInterface|null $bill_printed_at
  * @property DiscountType|null $discount_type
  * @property string|null $discount_value
+ * @property string|null $discount_reason_id the reason chip of the order discount (F9)
+ * @property string|null $discount_approval_id set when a manager approved it (F9)
+ * @property CarbonInterface|null $voided_at
+ * @property string|null $void_approval_id
  * @property string $service_rate
  * @property string $subtotal
  * @property string $line_discount_total

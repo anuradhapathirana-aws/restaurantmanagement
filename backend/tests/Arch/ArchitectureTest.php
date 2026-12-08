@@ -68,6 +68,7 @@ if ($models !== []) {
     // Money and link rows are never soft-deleted (database-plan.md: orders are voided, a dish
     // stops being sold at an outlet by removing its link): they extend CoreModel, by name.
     $neverSoftDeleted = [
+        'App\Modules\Billing\Models\Approval',
         'App\Modules\Kitchen\Models\KitchenTicket',
         'App\Modules\Kitchen\Models\KitchenTicketLine',
         'App\Modules\Menu\Models\BuffetSessionRate',

@@ -1,7 +1,8 @@
 /*
  * The cart (spec §2.6; prototype stepsHTML, cartHTML, updateMore). Same DOM, classes and
- * wording as the prototype. Send works from F5; Print bill, Pay and Open orders come with F10
- * and F13: until then they show their state but stay disabled (decision D3).
+ * wording as the prototype. Send works from F5, ✎ and the void of a sent line from F9; Print
+ * bill, Pay and Open orders come with F10 and F13: until then they show their state but stay
+ * disabled (decision D3).
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -71,6 +72,8 @@ export function CartPanel({
   fmt,
   onNote,
   onSend,
+  onEditLine,
+  onVoidLine,
 }: {
   order: DraftOrder | null
   view: CartView | null
@@ -84,6 +87,10 @@ export function CartPanel({
   fmt: Formatters
   onNote: () => void
   onSend: () => void
+  /** ✎ on a line (F9). */
+  onEditLine: (lineId: string) => void
+  /** × on a sent line: a void, with a manager's approval (F9). */
+  onVoidLine: (lineId: string) => void
 }) {
   const qc = useQueryClient()
   if (!order || !view) {
@@ -153,7 +160,7 @@ export function CartPanel({
           <OpenOrdersButton count={openCount} />
         </div>
       </div>
-      <CartLines order={order} fmt={fmt} onNote={onNote} />
+      <CartLines order={order} fmt={fmt} onNote={onNote} onEditLine={onEditLine} onVoidLine={onVoidLine} />
       <div className="totals">
         <div className="tsub">
           <span>Subtotal</span>
@@ -220,7 +227,19 @@ export function CartPanel({
 
 /* ---------- order lines: opens at the latest line; "N more items below ↓"; top fade ---------- */
 
-function CartLines({ order, fmt, onNote }: { order: DraftOrder; fmt: Formatters; onNote: () => void }) {
+function CartLines({
+  order,
+  fmt,
+  onNote,
+  onEditLine,
+  onVoidLine,
+}: {
+  order: DraftOrder
+  fmt: Formatters
+  onNote: () => void
+  onEditLine: (lineId: string) => void
+  onVoidLine: (lineId: string) => void
+}) {
   const listRef = useRef<HTMLDivElement>(null)
   const [hidden, setHidden] = useState(0)
   const [scrolled, setScrolled] = useState(false)
@@ -331,8 +350,7 @@ function CartLines({ order, fmt, onNote }: { order: DraftOrder; fmt: Formatters;
                   type="button"
                   className="ib"
                   aria-label={`Edit ${l.name}: quantity, discount or note`}
-                  title={LATER}
-                  disabled
+                  onClick={() => onEditLine(l.id)}
                 >
                   <Icon name="edit" />
                 </button>
@@ -340,9 +358,7 @@ function CartLines({ order, fmt, onNote }: { order: DraftOrder; fmt: Formatters;
                   type="button"
                   className="ib rm"
                   aria-label={`${isSent(l) ? 'Void' : 'Remove'} ${l.name}`}
-                  disabled={isSent(l)}
-                  title={isSent(l) ? LATER : undefined}
-                  onClick={() => removeLine(l.id)}
+                  onClick={() => (isSent(l) ? onVoidLine(l.id) : removeLine(l.id))}
                 >
                   <Icon name="x" />
                 </button>

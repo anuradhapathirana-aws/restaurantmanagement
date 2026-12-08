@@ -33,12 +33,14 @@ const USES: Array<{ use: Use; label: string; unit: string }> = [
 /* The gallery's stand-in for the server's PIN check (F9): 1234 is right; "unreachable" simulates the server down. */
 const fakeVerify =
   (unreachable: boolean) =>
-  async (pin: string): Promise<PinCheck> =>
+  async (pin: string | null): Promise<PinCheck> =>
     unreachable
       ? { ok: false, error: 'unreachable' }
-      : pin === '1234'
-        ? { ok: true, approver: 'Ruwan (manager)' }
-        : { ok: false, error: 'wrong' }
+      : pin === null
+        ? { ok: true, approver: 'Ruwan' }
+        : pin === '1234'
+          ? { ok: true, approver: 'Ruwan' }
+          : { ok: false, error: 'wrong' }
 
 type OpenDialog = null | 'normal' | 'wide' | 'xwide' | 'pin' | 'pin-down' | 'pin-self'
 

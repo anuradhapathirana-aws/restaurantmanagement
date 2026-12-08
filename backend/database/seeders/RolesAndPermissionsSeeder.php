@@ -47,6 +47,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // F6: Admin → Tables (floor sections and tables)
         'tables.manage' => ['manager'],
+
+        // F9: Admin → Reasons (the chips of the discount and void dialogs)
+        'reasons.manage' => ['manager'],
     ];
 
     public function run(): void

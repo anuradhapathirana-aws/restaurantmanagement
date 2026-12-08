@@ -578,6 +578,7 @@ Table orders {
   discount_value money [note: '10.00 (%) or 500.00 (LKR)']
   discount_amount money [not null, default: 0]
   discount_approval_id ulid [ref: > approvals.id]
+  discount_reason_id ulid [ref: > reasons.id, note: 'NEW (F9): the reason chip of the order discount']
   service_rate rate [not null, default: 0, note: 'snapshot from outlet_order_types']
   service_amount money [not null, default: 0]
   tax_amount money [not null, default: 0]
@@ -770,27 +771,31 @@ Table reasons {
   stock_action varchar(10) [note: 'Inventory, void contexts only: return|waste. What happens to the stock of a sent, non-retail line (inventory-plan.md §6). Added by F15.']
   sort smallint [default: 0]
   is_active boolean [default: true]
+  updated_by ulid [ref: > users.id, note: 'NEW (F9): who last edited it in Admin → Reasons']
   Indexes {
     context
   }
-  Note: 'timestamps, soft. Admin-editable chip lists.'
+  Note: 'timestamps, soft. Admin-editable chip lists (Admin → Reasons, F9). Seeded by ReasonSeeder with the prototype chips.'
 }
 
 Table approvals {
   id ulid [pk]
   action varchar(20) [not null, note: 'void_line|void_order|discount|refund|close_shift|stock_count|stock_adjust']
-  approvable_type varchar(60) [not null, note: 'ulidMorphs']
+  approvable_type varchar(60) [not null, note: 'ulidMorphs: order | order_line (morph map). The id is the terminal-made one, so there is no foreign key: a discount on an order not sent yet is approved before the order reaches the server (F9 D1)']
   approvable_id ulid [not null]
   reason_id ulid [ref: > reasons.id]
   reason_text varchar(255)
-  amount money
+  amount money [note: 'void: the voided amount, from the server (the terminal's only for an order the server never saw)']
+  details json [note: 'NEW (F9): a discount's {type: percent|amount, value}. The discount must match it to use the approval']
   requested_by ulid [not null, ref: > users.id]
   approved_by ulid [not null, ref: > users.id, note: 'must hold the approve permission; checked by server']
   terminal_id ulid [not null, ref: > terminals.id]
+  shift_id ulid [ref: > shifts.id, note: 'NEW (F9): the terminal's open shift, for cash-up (F11)']
   created_at timestamp
   Indexes {
     (approvable_type, approvable_id)
     approved_by
+    (shift_id, action)
   }
   Note: 'Append-only. activitylog keeps the before/after values as well.'
 }

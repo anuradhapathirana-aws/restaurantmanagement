@@ -142,7 +142,7 @@ test('manager approval: a wrong PIN clears the dots; the right one approves', as
 
   await pin('1234')
   await expect(dialog).toBeHidden()
-  await expect(page.locator('[data-log]')).toHaveText('Approved by Ruwan (manager): Out of stock')
+  await expect(page.locator('[data-log]')).toHaveText('Approved by Ruwan: Out of stock')
 })
 
 test('manager approval: server down, and a signed-in manager', async ({ page }) => {

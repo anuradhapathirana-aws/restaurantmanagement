@@ -14,7 +14,8 @@ class TerminalFactory extends Factory
 
     public function definition(): array
     {
-        $n = fake()->unique()->numberBetween(1, 99);
+        // From 10: CoreSeeder's terminals are POS-01/B01 and POS-02/B02, and many tests seed it first.
+        $n = fake()->unique()->numberBetween(10, 99);
 
         return [
             'outlet_id' => Outlet::factory(),

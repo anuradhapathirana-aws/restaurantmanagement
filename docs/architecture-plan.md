@@ -192,7 +192,7 @@ Laravel and MySQL on the hotel server stay the only source of truth. Each termin
 | Waiter tablet, KDS (browser / PWA) | **IndexedDB (Dexie)** | Outbox writes use `durability: 'strict'`; the app asks for persistent storage (`navigator.storage.persist()`) so the browser never clears it |
 
 - **What it stores:** the menu, prices, modifiers, tables and settings cache (with `catalog_versions`), the **outbox** (Send, Pay and Void with their Idempotency-Key, in order), the per-terminal bill sequence, the unsent cart, and the last open-orders list.
-- **Never stored:** PINs, card data or a manager's approval. The device token is kept in the OS secure store (Tauri), not in this database.
+- **Never stored:** PINs, card data, or a manager approval made on the terminal. A manager approval is always decided by the server (`POST /api/approvals`); the terminal keeps only the approval **id** it got back, with the cart line or order and in the Send outbox (F9), so a restart or a replayed Send keeps it. The id is valid only for that line or order and that value. The device token is kept in the OS secure store (Tauri), not in this database.
 - **Save first, then confirm:** an action is written to the terminal database before the screen confirms it. The server answer then marks it done. A repeat after a crash is harmless because of the Idempotency-Key.
 - **On start-up:** the app opens its database, tells the person what it kept ("This terminal restarted at 18:41. Nothing was lost: 1 ticket still waiting to upload…") and sends the outbox as soon as the server answers.
 - **One interface:** `pos-app/src/lib/db.ts` hides the difference: SQLite under Tauri, Dexie elsewhere. Feature code never talks to either directly.

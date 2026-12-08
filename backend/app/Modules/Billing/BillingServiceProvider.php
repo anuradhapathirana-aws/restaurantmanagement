@@ -2,9 +2,15 @@
 
 namespace App\Modules\Billing;
 
+use App\Core\Terminals\CurrentTerminal;
+use App\Modules\Billing\Models\Reason;
 use App\Modules\Billing\Models\Shift;
+use App\Modules\Billing\Policies\ReasonPolicy;
 use App\Modules\Billing\Policies\ShiftPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 final class BillingServiceProvider extends ServiceProvider
@@ -12,5 +18,10 @@ final class BillingServiceProvider extends ServiceProvider
     public function boot(): void
     {
         Gate::policy(Shift::class, ShiftPolicy::class);
+        Gate::policy(Reason::class, ReasonPolicy::class);
+
+        // Manager PIN tries per terminal, on top of the wrong-PIN lockout in GrantApproval.
+        RateLimiter::for('manager-pin', fn (Request $request): Limit => Limit::perMinute(30)
+            ->by('manager-pin:terminal:'.CurrentTerminal::from($request)?->getKey()));
     }
 }
