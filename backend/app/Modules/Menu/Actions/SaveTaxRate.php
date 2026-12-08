@@ -5,6 +5,7 @@ namespace App\Modules\Menu\Actions;
 use App\Models\User;
 use App\Modules\Menu\Models\TaxRate;
 use Brick\Math\BigDecimal;
+use Brick\Math\Exception\MathException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -26,8 +27,12 @@ final class SaveTaxRate
     public function handle(?TaxRate $taxRate, array $data, User $by): TaxRate
     {
         $taxRate ??= new TaxRate;
-        $rate = BigDecimal::of((string) $data['rate']);
-        if ($rate->isNegative() || $rate->isGreaterThan(100)) {
+        try {
+            $rate = BigDecimal::of((string) $data['rate']);
+        } catch (MathException) {
+            throw ValidationException::withMessages(['rate' => 'Enter a rate from 0 to 100.']);
+        }
+        if ($rate->isNegative() || $rate->isGreaterThan(100) || $rate->getScale() > 2) {
             throw ValidationException::withMessages(['rate' => 'Enter a rate from 0 to 100.']);
         }
         if (($data['is_default'] ?? false) && ! ($data['is_active'] ?? true)) {

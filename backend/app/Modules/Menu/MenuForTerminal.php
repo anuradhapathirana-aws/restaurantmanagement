@@ -48,7 +48,11 @@ final class MenuForTerminal
                     'colour_dark' => $c->colour_dark,
                 ])->all(),
             'popular' => $links->whereNotNull('popular_sort')->sortBy('popular_sort')->pluck('menu_item_id')->values()->all(),
-            'stations' => Station::query()->where('outlet_id', $outletId)->where('is_active', true)->orderBy('sort')->get()
+            // Active stations, plus any switched-off one a dish still points at, so the POS
+            // always knows where a line goes (F5 decides how a switched-off station prints).
+            'stations' => Station::query()->where('outlet_id', $outletId)
+                ->where(fn ($q) => $q->where('is_active', true)->orWhereKey($links->pluck('station_id')->filter()->unique()->values()->all()))
+                ->orderBy('sort')->get()
                 ->map(fn (Station $s): array => ['id' => $s->getKey(), 'code' => $s->code, 'name' => $s->name])->all(),
             'items' => $items->map(fn (MenuItem $item): array => [
                 'id' => $item->getKey(),

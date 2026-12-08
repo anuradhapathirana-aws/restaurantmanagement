@@ -59,6 +59,14 @@ export function OrderScreen() {
   const [cat, setCat] = useState<string>(POPULAR)
   const [query, setQuery] = useState('')
   const [modal, setModal] = useState<Modal>(null)
+  // The keyboard and scanner act between renders: they read and change the dialog through this
+  // ref, so Enter or Backspace right after a digit sees that digit (prototype state is immediate).
+  const modalRef = useRef<Modal>(null)
+  const updateModal = useCallback((next: Modal | ((m: Modal) => Modal)) => {
+    const value = typeof next === 'function' ? next(modalRef.current) : next
+    modalRef.current = value
+    setModal(value)
+  }, [])
   const searchRef = useRef<HTMLInputElement>(null)
   const gridRef = useRef<HTMLDivElement>(null)
 
@@ -90,7 +98,7 @@ export function OrderScreen() {
       if (groups.length) {
         // Repeat the choices of this dish's newest unsent line, so Add raises that line.
         const prev = cur ? lastOpenLine(cur, item.id) : undefined
-        setModal({
+        updateModal({
           kind: 'options',
           state: { item, sel: initialSelection(groups, prev?.options), note: prev?.note ?? '', qty },
         })
@@ -98,7 +106,7 @@ export function OrderScreen() {
       }
       addToOrder(lineInput(index, item, cur?.type ?? type), qty)
     },
-    [index, tablesOn],
+    [index, tablesOn, updateModal],
   )
 
   const openCode = useCallback(
@@ -107,9 +115,9 @@ export function OrderScreen() {
         toast(NO_TABLE)
         return
       }
-      setModal({ kind: 'code', state: { buf: codeKey('', first), qty: 1, added: '' } })
+      updateModal({ kind: 'code', state: { buf: codeKey('', first), qty: 1, added: '' } })
     },
-    [tablesOn],
+    [tablesOn, updateModal],
   )
 
   const scanned = useCallback(
@@ -129,27 +137,31 @@ export function OrderScreen() {
 
   const addByCode = useCallback(
     (next: boolean) => {
-      if (!index || modal?.kind !== 'code') return
-      const c = modal.state
+      const m = modalRef.current
+      if (!index || m?.kind !== 'code') return
+      const c = m.state
       const it = index.byCode.get(c.buf)
       if (!it) return
-      setModal(null)
+      updateModal(null)
       // A dish with options opens the options dialog instead (spec §2.3).
       requestAdd(it, c.qty)
       if (itemGroups(index, it).length) return
-      if (next) setModal({ kind: 'code', state: { buf: '', qty: 1, added: `${c.qty} × ${it.name}` } })
+      if (next) updateModal({ kind: 'code', state: { buf: '', qty: 1, added: `${c.qty} × ${it.name}` } })
       else toast(`Added ${c.qty} × ${it.name}.`)
     },
-    [index, modal, requestAdd],
+    [index, requestAdd, updateModal],
   )
 
-  const codeTyped = useCallback((digits: string) => {
-    setModal((m) =>
-      m?.kind === 'code'
-        ? { kind: 'code', state: { ...m.state, buf: [...digits].reduce(codeKey, m.state.buf) } }
-        : m,
-    )
-  }, [])
+  const codeTyped = useCallback(
+    (digits: string) => {
+      updateModal((m) =>
+        m?.kind === 'code'
+          ? { kind: 'code', state: { ...m.state, buf: [...digits].reduce(codeKey, m.state.buf) } }
+          : m,
+      )
+    },
+    [updateModal],
+  )
 
   /* ---------- search (prototype searchEnter) ---------- */
 
@@ -175,15 +187,15 @@ export function OrderScreen() {
 
   /* ---------- physical keyboard and barcode scanner (prototype keydown, scanKey) ---------- */
 
-  const live = useRef({ modal, openCode, scanned, codeTyped, addByCode })
+  const live = useRef({ openCode, scanned, codeTyped, addByCode })
   useEffect(() => {
-    live.current = { modal, openCode, scanned, codeTyped, addByCode }
+    live.current = { openCode, scanned, codeTyped, addByCode }
   })
 
   useEffect(() => {
     const scanner = new BarcodeScanner({
       onTyped: (digits) => {
-        const m = live.current.modal
+        const m = modalRef.current
         if (m?.kind === 'code') live.current.codeTyped(digits)
         else if (!m) {
           live.current.openCode(digits[0])
@@ -191,7 +203,7 @@ export function OrderScreen() {
         }
       },
       onScan: (code) => {
-        if (live.current.modal?.kind === 'code') setModal(null)
+        if (modalRef.current?.kind === 'code') updateModal(null)
         live.current.scanned(code)
       },
     })
@@ -201,7 +213,7 @@ export function OrderScreen() {
         !!target &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
       if (typing || e.ctrlKey || e.metaKey || e.altKey) return
-      const m = live.current.modal
+      const m = modalRef.current
       if ((!m || m.kind === 'code') && scanner.key(e.key)) {
         if (e.key === 'Enter') e.preventDefault()
         return
@@ -209,7 +221,7 @@ export function OrderScreen() {
       if (m?.kind === 'code') {
         if (e.key === 'Backspace') {
           e.preventDefault()
-          setModal({ kind: 'code', state: { ...m.state, buf: codeKey(m.state.buf, 'b') } })
+          updateModal({ kind: 'code', state: { ...m.state, buf: codeKey(m.state.buf, 'b') } })
         } else if (e.key === 'Enter') {
           e.preventDefault()
           live.current.addByCode(false)
@@ -227,7 +239,7 @@ export function OrderScreen() {
       document.removeEventListener('keydown', onKeyDown)
       scanner.dispose()
     }
-  }, [])
+  }, [updateModal])
 
   /* ---------- what the screen shows ---------- */
 
@@ -341,7 +353,7 @@ export function OrderScreen() {
         openCount={openOrderCount({ orders, activeId })}
         canPay={userCan('orders.pay')}
         fmt={fmt}
-        onNote={() => setModal({ kind: 'note' })}
+        onNote={() => updateModal({ kind: 'note' })}
       />
 
       {modal?.kind === 'code' ? (
@@ -351,16 +363,16 @@ export function OrderScreen() {
           orderType={order?.type ?? orderType}
           fmt={fmt}
           onKey={(k) =>
-            setModal({ kind: 'code', state: { ...modal.state, buf: codeKey(modal.state.buf, k) } })
+            updateModal({ kind: 'code', state: { ...modal.state, buf: codeKey(modal.state.buf, k) } })
           }
           onQty={(d) =>
-            setModal({
+            updateModal({
               kind: 'code',
               state: { ...modal.state, qty: Math.min(99, Math.max(1, modal.state.qty + d)) },
             })
           }
           onAdd={addByCode}
-          onClose={() => setModal(null)}
+          onClose={() => updateModal(null)}
         />
       ) : null}
       {modal?.kind === 'options' ? (
@@ -369,10 +381,10 @@ export function OrderScreen() {
           index={index}
           orderType={order?.type ?? orderType}
           fmt={fmt}
-          onChange={(state) => setModal({ kind: 'options', state })}
+          onChange={(state) => updateModal({ kind: 'options', state })}
           onAdd={() => {
             const s = modal.state
-            setModal(null)
+            updateModal(null)
             addToOrder(
               lineInput(index, s.item, activeOrder()?.type ?? orderType),
               s.qty,
@@ -380,17 +392,17 @@ export function OrderScreen() {
               s.note.trim(),
             )
           }}
-          onClose={() => setModal(null)}
+          onClose={() => updateModal(null)}
         />
       ) : null}
       {modal?.kind === 'note' && order ? (
         <OrderNoteDialog
           note={order.note}
           onSave={(text) => {
-            setModal(null)
+            updateModal(null)
             saveNote(text)
           }}
-          onClose={() => setModal(null)}
+          onClose={() => updateModal(null)}
         />
       ) : null}
     </section>

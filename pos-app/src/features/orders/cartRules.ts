@@ -101,7 +101,17 @@ export function addLine(
   newId: () => string,
 ): AddResult {
   const key = lineKey(input.itemId, options, note)
-  const existing = order.lines.find((l) => !isSent(l) && compare(l.discountPercent, 0) === 0 && l.key === key)
+  const unit = unitPrice(input.price, options)
+  // A price or tax change since the line was added starts a new line at the new price.
+  const existing = order.lines.find(
+    (l) =>
+      !isSent(l) &&
+      compare(l.discountPercent, 0) === 0 &&
+      l.key === key &&
+      compare(l.unit, unit) === 0 &&
+      l.taxRateId === input.taxRateId &&
+      compare(l.taxRate, input.taxRate) === 0,
+  )
   if (existing) {
     const line = { ...existing, qty: existing.qty + qty }
     return {
@@ -116,7 +126,7 @@ export function addLine(
     itemId: input.itemId,
     code: input.code,
     name: input.name,
-    unit: unitPrice(input.price, options),
+    unit,
     qty,
     discountPercent: '0',
     options,
@@ -262,7 +272,7 @@ export function totals(
   const left = subtract(subtotal, lineDiscount)
   let orderDiscount =
     discount?.type === 'percent'
-      ? r(divide(multiply(left, discount.value), 100, WORK))
+      ? min(r(divide(multiply(left, discount.value), 100, WORK)), left)
       : discount?.type === 'amount'
         ? min(discount.value, left)
         : '0'

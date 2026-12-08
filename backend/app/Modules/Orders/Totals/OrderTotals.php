@@ -39,7 +39,7 @@ final class OrderTotals
         // 3. Order discount on what is left, never more than that.
         $left = $subtotal->minus($lineDiscount);
         $orderDiscount = match ($discountType) {
-            'percent' => $r($left->multipliedBy($discountValue ?? '0')->dividedBy(100, self::WORK_SCALE, RoundingMode::HalfUp)),
+            'percent' => BigDecimal::min($r($left->multipliedBy($discountValue ?? '0')->dividedBy(100, self::WORK_SCALE, RoundingMode::HalfUp)), $left),
             'amount' => BigDecimal::min(BigDecimal::of($discountValue ?? '0'), $left),
             default => $zero,
         };

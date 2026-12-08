@@ -9,10 +9,12 @@ use App\Modules\Menu\Models\MenuCategory;
 use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\MenuItemOutlet;
 use App\Modules\Menu\Models\MenuItemPrice;
+use App\Modules\Menu\Models\ModifierGroup;
 use App\Modules\Menu\Models\Station;
 use App\Modules\Menu\Models\TaxRate;
 use Brick\Math\BigDecimal;
 use Brick\Math\Exception\MathException;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -51,10 +53,35 @@ final class SaveMenuItem
         }
         $basePrice = $this->money($data['base_price'], 'base_price', 'Enter the price.');
         $costPrice = isset($data['cost_price']) && $data['cost_price'] !== '' ? $this->money($data['cost_price'], 'cost_price', 'Enter the cost, or leave it empty.') : null;
-        $outlets = $this->outletRows($data['outlets'] ?? []);
+        [$outlets, $notSold] = $this->outletRows($data['outlets'] ?? []);
         $prices = $this->priceRows($data['prices'] ?? []);
+        $groupIds = $this->groupIds($item, $data['modifier_group_ids'] ?? []);
 
-        return DB::transaction(function () use ($item, $data, $code, $barcode, $basePrice, $costPrice, $outlets, $prices, $by): MenuItem {
+        try {
+            return $this->save($item, $data, $code, $barcode, $basePrice, $costPrice, $outlets, $notSold, $prices, $groupIds, $by);
+        } catch (UniqueConstraintViolationException) {
+            // Two saves at the same moment took the same code or barcode: say which, as above.
+            $this->checkCode($item->exists ? $item : new MenuItem, $code, (string) $data['menu_category_id']);
+            $this->checkBarcode($item->exists ? $item : new MenuItem, $barcode);
+            throw ValidationException::withMessages(['code' => 'Someone saved this dish at the same moment. Try again.']);
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, array{station_id: ?string, popular_sort: ?int}>  $outlets
+     * @param  list<string>  $notSold
+     * @param  array<string, array{outlet_id: ?string, order_type: ?string, price: string}>  $prices
+     * @param  list<string>  $groupIds
+     */
+    private function save(MenuItem $item, array $data, string $code, ?string $barcode, string $basePrice, ?string $costPrice, array $outlets, array $notSold, array $prices, array $groupIds, User $by): MenuItem
+    {
+        return DB::transaction(function () use ($item, $data, $code, $barcode, $basePrice, $costPrice, $outlets, $notSold, $prices, $groupIds, $by): MenuItem {
+            if ($item->exists) {
+                // One save of a dish at a time: its price rows' (outlet, type) pairs can be NULL,
+                // which the unique index does not cover.
+                MenuItem::query()->whereKey($item->getKey())->lockForUpdate()->first();
+            }
             $oldPrice = $item->exists ? $item->base_price : null;
             $item->fill([
                 ...Arr::only($data, ['menu_category_id', 'name', 'ticket_name', 'description', 'tax_rate_id', 'is_active']),
@@ -69,8 +96,8 @@ final class SaveMenuItem
             $changes = Arr::except($item->getDirty(), ['updated_by', 'origin']);
             $item->save();
 
-            $item->modifierGroups()->sync(collect($data['modifier_group_ids'] ?? [])->values()->mapWithKeys(fn (string $id, int $i): array => [$id => ['sort' => $i]])->all());
-            $this->saveOutlets($item, $outlets);
+            $item->modifierGroups()->sync(collect($groupIds)->mapWithKeys(fn (string $id, int $i): array => [$id => ['sort' => $i]])->all());
+            $this->saveOutlets($item, $outlets, $notSold);
             $priceChanges = $this->savePrices($item, $prices, $by);
             if ($oldPrice !== null && $oldPrice !== $item->base_price) {
                 array_unshift($priceChanges, ['price' => 'Base price', 'old' => $oldPrice, 'new' => $item->base_price]);
@@ -137,16 +164,39 @@ final class SaveMenuItem
     }
 
     /**
+     * Option groups must exist and be active; a group the dish already has may stay while it is off.
+     *
+     * @param  array<int, string>  $ids
+     * @return list<string>
+     *
+     * @throws ValidationException
+     */
+    private function groupIds(MenuItem $item, array $ids): array
+    {
+        $ids = array_values(array_unique(array_map('strval', $ids)));
+        $kept = $item->exists ? $item->modifierGroups()->pluck('modifier_groups.id')->map(fn ($id): string => (string) $id)->all() : [];
+        $ok = ModifierGroup::query()->whereKey($ids)->where(fn ($q) => $q->where('is_active', true)->orWhereKey($kept))->pluck('id')->map(fn ($id): string => (string) $id)->all();
+        if (array_diff($ids, $ok) !== []) {
+            throw ValidationException::withMessages(['modifier_group_ids' => 'Choose active option groups.']);
+        }
+
+        return $ids;
+    }
+
+    /**
      * @param  list<OutletRow>  $rows
-     * @return array<string, array{station_id: ?string, popular_sort: ?int}> sold rows by outlet id
+     * @return array{0: array<string, array{station_id: ?string, popular_sort: ?int}>, 1: list<string>} sold rows by outlet id, and the outlets ticked off
      *
      * @throws ValidationException
      */
     private function outletRows(array $rows): array
     {
         $sold = [];
+        $notSold = [];
         foreach ($rows as $i => $row) {
             if (! ($row['sold'] ?? true)) {
+                $notSold[] = (string) $row['outlet_id'];
+
                 continue;
             }
             $stationId = isset($row['station_id']) && $row['station_id'] !== '' ? $row['station_id'] : null;
@@ -160,7 +210,7 @@ final class SaveMenuItem
             $sold[$row['outlet_id']] = ['station_id' => $stationId, 'popular_sort' => $popular];
         }
 
-        return $sold;
+        return [$sold, $notSold];
     }
 
     /**
@@ -195,10 +245,18 @@ final class SaveMenuItem
         return $prices;
     }
 
-    /** @param array<string, array{station_id: ?string, popular_sort: ?int}> $sold */
-    private function saveOutlets(MenuItem $item, array $sold): void
+    /**
+     * Only the outlets the form listed change: a switched-off outlet is not on the form, so its
+     * link (station, Popular place) stays as it is until the outlet is switched on again.
+     *
+     * @param  array<string, array{station_id: ?string, popular_sort: ?int}>  $sold
+     * @param  list<string>  $notSold
+     */
+    private function saveOutlets(MenuItem $item, array $sold, array $notSold): void
     {
-        $item->outlets()->whereNotIn('outlet_id', array_keys($sold))->delete();
+        if ($notSold !== []) {
+            $item->outlets()->whereIn('outlet_id', $notSold)->delete();
+        }
         foreach ($sold as $outletId => $row) {
             MenuItemOutlet::query()->updateOrCreate(
                 ['menu_item_id' => $item->getKey(), 'outlet_id' => $outletId],

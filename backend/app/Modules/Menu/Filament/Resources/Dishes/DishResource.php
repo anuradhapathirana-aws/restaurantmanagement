@@ -187,7 +187,8 @@ class DishResource extends Resource
                                 Select::make('outlet_id')
                                     ->hiddenLabel()
                                     ->placeholder('Every outlet')
-                                    ->options(fn (): array => Outlet::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all()),
+                                    // A price for a switched-off outlet stays on the form, so Save keeps it.
+                                    ->options(fn (Get $get): array => Outlet::query()->where(fn (Builder $q): Builder => $q->where('is_active', true)->orWhereKey($get('outlet_id')))->orderBy('name')->pluck('name', 'id')->all()),
                                 Select::make('order_type')
                                     ->hiddenLabel()
                                     ->placeholder('Every order type')

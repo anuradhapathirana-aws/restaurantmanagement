@@ -106,7 +106,7 @@ export function CartPanel({
   const sentAny = order.lines.some((l) => l.ticket !== null)
   const dine = order.type === 'dine_in'
   const discLabel = order.discount
-    ? `Discount (${order.discount.type === 'percent' ? `${rateLabel(order.discount.value)}%` : `LKR ${fmt.fmt0(order.discount.value)}`})`
+    ? `Discount (${order.discount.type === 'percent' ? `${rateLabel(order.discount.value)}%` : fmt.money(order.discount.value)})`
     : 'Discount'
 
   return (

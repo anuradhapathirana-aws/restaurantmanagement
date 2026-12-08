@@ -5,6 +5,7 @@ namespace App\Modules\Menu\Http\Controllers;
 use App\Core\Catalog\CatalogVersions;
 use App\Core\Enums\CatalogKind;
 use App\Core\Terminals\CurrentTerminal;
+use App\Modules\Menu\Http\Resources\MenuResource;
 use App\Modules\Menu\MenuForTerminal;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,6 @@ final class MenuController
             return response()->noContent(304)->setEtag(trim($etag, '"'));
         }
 
-        return response()->json(['data' => $menu->build($terminal, $version)])->setEtag(trim($etag, '"'));
+        return MenuResource::make($menu->build($terminal, $version))->response($request)->setEtag(trim($etag, '"'));
     }
 }

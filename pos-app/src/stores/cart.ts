@@ -11,6 +11,7 @@ import { ulid } from 'ulid'
 import { terminalDb } from '@/lib/db'
 import type { OrderTypeCode } from '@/lib/settings'
 import { toast } from '@/stores/toast'
+import { useTerminal } from '@/stores/terminal'
 import {
   addLine,
   isSent,
@@ -22,8 +23,8 @@ import {
   type LineOption,
 } from '@/features/orders/cartRules'
 
-/** How long Undo works after a removal (prototype undo(): 6 s). */
-export const UNDO_MS = 6000
+/** How long Undo works after a removal: orders.undo_seconds (prototype undo(): 6 s; 0 = no Undo). */
+export const undoMs = (): number => (useTerminal.getState().settings?.int('orders.undo_seconds') ?? 6) * 1000
 
 interface Saved {
   orderType: OrderTypeCode
@@ -78,11 +79,14 @@ export async function hydrateCart(defaultType: OrderTypeCode): Promise<void> {
     .get<Saved>('cart', STATE_KEY)
     .catch(() => undefined)
   if (useCart.getState().hydrated) return
+  // A dish tapped while the saved cart was loading is kept, on top of the saved orders.
+  const now = useCart.getState()
+  const tapped = Object.values(now.orders).some((o) => o.lines.length > 0)
   useCart.setState({
     hydrated: true,
-    orderType: saved?.orderType ?? defaultType,
-    activeId: saved?.activeId ?? null,
-    orders: saved?.orders ?? {},
+    orderType: tapped ? now.orderType : (saved?.orderType ?? defaultType),
+    activeId: tapped ? now.activeId : (saved?.activeId ?? null),
+    orders: { ...saved?.orders, ...now.orders },
   })
 }
 
@@ -158,21 +162,32 @@ export function addToOrder(input: LineInput, qty: number, options: LineOption[] 
 
 /** Keeps the lines as they were, with the toast's Undo (prototype snapshot). */
 function snapshot(order: DraftOrder, what: string): void {
+  if (undoMs() <= 0) {
+    toast(what)
+    return
+  }
   useCart.setState({ undo: { orderId: order.id, lines: order.lines, at: Date.now() } })
   toast(what, { label: 'Undo', run: undoRemoval })
 }
 
 export function undoRemoval(): void {
   const u = useCart.getState().undo
-  if (!u || Date.now() - u.at > UNDO_MS) {
+  if (!u || Date.now() - u.at > undoMs()) {
     toast('Too late to undo.')
     return
   }
   useCart.setState((s) => {
     const order = s.orders[u.orderId]
     if (!order) return { undo: null }
-    return { ...putOrder(s, { ...order, lines: u.lines }), undo: null }
+    // As the prototype's undo(): the restored order comes back on screen.
+    return {
+      ...putOrder(s, { ...order, lines: u.lines }),
+      activeId: order.id,
+      orderType: order.type,
+      undo: null,
+    }
   })
+  if (useCart.getState().activeId === u.orderId) toast('Restored.')
 }
 
 function removeFrom(order: DraftOrder, line: CartLine): void {

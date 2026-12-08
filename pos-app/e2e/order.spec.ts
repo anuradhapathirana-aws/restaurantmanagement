@@ -51,6 +51,8 @@ test('Takeaway: taps, options, Add by code, search, scans, remove and Undo, note
   page,
   errors: _errors,
 }) => {
+  // One long replay of the prototype flow (about 14 s alone): more time when the workers share the machine.
+  test.slow()
   await openOrderScreen(page)
 
   // Popular first, with its count; the tabs; a new draft says "new order" until it is saved (D1).

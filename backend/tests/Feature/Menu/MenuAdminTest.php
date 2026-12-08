@@ -46,6 +46,11 @@ function dishData(array $overrides = []): array
     ];
 }
 
+it('refuses a tax rate that is not a number or has more than 2 decimals', function (string $rate): void {
+    expect(fn () => app(SaveTaxRate::class)->handle(null, ['name' => 'Odd', 'rate' => $rate], $this->admin))
+        ->toThrow(ValidationException::class, 'Enter a rate from 0 to 100.');
+})->with(['abc', '18.125']);
+
 describe('dishes', function (): void {
     it('saves a dish with its outlet, station, Popular place and options, and tells the terminals', function (): void {
         Event::fake([MenuChanged::class]);
@@ -81,6 +86,33 @@ describe('dishes', function (): void {
         $other = MenuCategory::query()->create(['name' => 'Specials', 'colour_light' => '#000000', 'colour_dark' => '#FFFFFF']);
 
         expect(app(SaveMenuItem::class)->handle(null, dishData(['menu_category_id' => $other->id, 'code' => '905']), $this->admin)->code)->toBe('905');
+    });
+
+    it('keeps the link to a switched-off outlet that is not on the form', function (): void {
+        $pool = Outlet::factory()->create(['name' => 'Pool bar']);
+        $item = app(SaveMenuItem::class)->handle(null, dishData(['outlets' => [
+            ['outlet_id' => $this->outlet->id, 'sold' => true],
+            ['outlet_id' => $pool->id, 'sold' => true, 'popular_sort' => 3],
+        ], 'prices' => [['outlet_id' => $pool->id, 'order_type' => null, 'price' => '1800']]]), $this->admin);
+        $pool->update(['is_active' => false]);
+
+        app(SaveMenuItem::class)->handle($item, dishData(['name' => 'Chicken Kottu (large)', 'outlets' => [['outlet_id' => $this->outlet->id, 'sold' => true]], 'prices' => [['outlet_id' => $pool->id, 'order_type' => null, 'price' => '1800']]]), $this->admin);
+
+        expect($item->outlets()->where('outlet_id', $pool->id)->value('popular_sort'))->toBe(3)
+            ->and($item->prices()->where('outlet_id', $pool->id)->value('price'))->toBe('1800.00');
+
+        app(SaveMenuItem::class)->handle($item, dishData(['outlets' => [['outlet_id' => $this->outlet->id, 'sold' => false]]]), $this->admin);
+        expect($item->outlets()->where('outlet_id', $this->outlet->id)->exists())->toBeFalse()
+            ->and($item->outlets()->where('outlet_id', $pool->id)->exists())->toBeTrue();
+    });
+
+    it('takes only active option groups', function (): void {
+        $off = app(SaveModifierGroup::class)->handle(null, ['name' => 'Old sauces', 'selection' => 'single', 'is_active' => false, 'modifiers' => [['name' => 'Mint', 'price_delta' => '0']]], $this->admin);
+
+        expect(fn () => app(SaveMenuItem::class)->handle(null, dishData(['modifier_group_ids' => [$off->id]]), $this->admin))
+            ->toThrow(ValidationException::class, 'Choose active option groups.')
+            ->and(fn () => app(SaveMenuItem::class)->handle(null, dishData(['modifier_group_ids' => ['01JXXXXXXXXXXXXXXXXXXXXXXX']]), $this->admin))
+            ->toThrow(ValidationException::class, 'Choose active option groups.');
     });
 
     it('takes only a station of the same outlet', function (): void {

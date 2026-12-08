@@ -114,6 +114,13 @@ describe('totals', () => {
       ['450.00', '0.00', '450.00', '0.00', '0.00', '0.00'],
     ],
     [
+      'percent discount above 100',
+      [['450', 1]],
+      '0',
+      { type: 'percent', value: '150' },
+      ['450.00', '0.00', '450.00', '0.00', '0.00', '0.00'],
+    ],
+    [
       'buffet',
       [
         ['4500', 3],
@@ -288,6 +295,26 @@ describe('adding dishes', () => {
     expect(b.created).toBe(false)
     expect(b.order.lines).toHaveLength(1)
     expect(b.order.lines[0]?.qty).toBe(2)
+  })
+
+  it('starts a new line when the price or tax rate changed since the line was added', () => {
+    const a = addLine(empty, kottu, 1, [], '', id)
+    const b = addLine(a.order, { ...kottu, price: '1750.00' }, 1, [], '', id)
+    const c = addLine(
+      b.order,
+      { ...kottu, price: '1750.00', taxRateId: 'vat2', taxRate: '15.00' },
+      1,
+      [],
+      '',
+      id,
+    )
+    expect(b.created).toBe(true)
+    expect(c.created).toBe(true)
+    expect(c.order.lines.map((l) => [l.unit, l.qty, l.taxRate])).toEqual([
+      ['1650.00', 1, '18.00'],
+      ['1750.00', 1, '18.00'],
+      ['1750.00', 1, '15.00'],
+    ])
   })
 
   it('makes a separate line for other options or another note, with the option prices', () => {
