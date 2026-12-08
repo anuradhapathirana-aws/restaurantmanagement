@@ -3,12 +3,9 @@
 namespace App\Modules\Orders\Actions;
 
 use App\Core\Enums\OrderType;
-use App\Core\Models\OutletOrderType;
+use App\Core\Licensing\Modules;
 use App\Core\Models\Terminal;
-use App\Core\Numbering\Actions\TakeNumber;
-use App\Core\Numbering\DocumentType;
 use App\Models\User;
-use App\Modules\Billing\Shifts;
 use App\Modules\Kitchen\Actions\CreateTicketsForOrder;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Menu\SellableItem;
@@ -16,6 +13,7 @@ use App\Modules\Menu\SellableItems;
 use App\Modules\Orders\Enums\LineStatus;
 use App\Modules\Orders\Enums\OrderLineKind;
 use App\Modules\Orders\Enums\OrderStatus;
+use App\Modules\Orders\Events\OrderChanged;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderLine;
 use Brick\Math\BigDecimal;
@@ -41,10 +39,15 @@ final class SendOrder
 {
     public const NOT_SOLD = 'A dish on this order is no longer sold here. Refresh the menu and try again.';
 
+    public const NO_TABLE = 'Select a table first, then add dishes.';
+
+    public const MERGED = 'This order was merged into another table. Open that table to carry on.';
+
+    public const CLOSED = 'This table was released. Select a table again.';
+
     public function __construct(
         private readonly SellableItems $menu,
-        private readonly TakeNumber $numbers,
-        private readonly Shifts $shifts,
+        private readonly StartOrder $start,
         private readonly ApplyOrderGuest $guest,
         private readonly ApplyBuffetCovers $covers,
         private readonly CreateTicketsForOrder $tickets,
@@ -84,6 +87,7 @@ final class SendOrder
 
             $tickets = $this->tickets->handle($order, $terminal, $by);
             $this->recalculate->handle($order->refresh());
+            OrderChanged::dispatch($order->outlet_id, $order->getKey());
 
             return ['order' => $order->refresh(), 'tickets' => $tickets];
         });
@@ -124,19 +128,12 @@ final class SendOrder
         $order = Order::query()->whereKey($orderId)->lockForUpdate()->first();
 
         if ($order === null) {
-            $order = new Order([
-                'outlet_id' => $terminal->outlet_id,
-                'number' => $this->numbers->handle(DocumentType::Order),
-                'order_type' => $type,
-                'status' => OrderStatus::Open,
-                'terminal_id' => $terminal->getKey(),
-                'shift_id' => $this->shifts->openOn($terminal)?->getKey(),
-                'opened_by' => $by->getKey(),
-                'service_rate' => OutletOrderType::query()->where('outlet_id', $terminal->outlet_id)->where('order_type', $type)->value('service_charge_rate') ?? '0',
-            ]);
-            $order->forceFill(['id' => $orderId]);
+            if ($type === OrderType::DineIn && Modules::enabled('Tables')) {
+                // With tables, a dine-in order starts when its table is seated (F6).
+                throw ValidationException::withMessages(['order_id' => self::NO_TABLE]);
+            }
 
-            return $order;
+            return $this->start->handle($terminal, $by, $type, $orderId);
         }
 
         $refuse = fn (string $message) => throw ValidationException::withMessages(['order_id' => $message]);
@@ -144,6 +141,8 @@ final class SendOrder
             $order->outlet_id !== $terminal->outlet_id => $refuse('This order belongs to another outlet.'),
             $order->status === OrderStatus::Paid => $refuse('This order is already paid.'),
             $order->status === OrderStatus::Voided => $refuse('This order was voided.'),
+            $order->status === OrderStatus::Merged => $refuse(self::MERGED),
+            $order->status === OrderStatus::Closed => $refuse(self::CLOSED),
             $order->order_type !== $type => $refuse("This order was sent as a {$order->order_type->getLabel()} order."),
             default => null,
         };

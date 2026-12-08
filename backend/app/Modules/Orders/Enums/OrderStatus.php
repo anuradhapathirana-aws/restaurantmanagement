@@ -11,6 +11,10 @@ enum OrderStatus: string implements HasLabel
     case BillPrinted = 'bill_printed';
     case Paid = 'paid';
     case Voided = 'voided';
+    /** Joined into another table's order (F6 Merge tables); its lines moved there. */
+    case Merged = 'merged';
+    /** Closed with nothing on it: a table seated and released (F6). */
+    case Closed = 'closed';
 
     public function getLabel(): string
     {
@@ -20,6 +24,8 @@ enum OrderStatus: string implements HasLabel
             self::BillPrinted => 'Bill printed',
             self::Paid => 'Paid',
             self::Voided => 'Voided',
+            self::Merged => 'Merged',
+            self::Closed => 'Closed',
         };
     }
 }

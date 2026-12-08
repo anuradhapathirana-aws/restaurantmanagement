@@ -31,9 +31,11 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $tax_rate
  * @property LineStatus $status
  * @property string|null $station_id NULL = no ticket (buffet covers, counter items)
+ * @property string|null $ticket_number the KOT/BOT it went on ("KOT-0038"), copied when part of it moves (F6)
  * @property string|null $note
  * @property CarbonInterface|null $sent_at
  * @property CarbonInterface|null $voided_at
+ * @property string|null $moved_from_order_id the order it came from (Move items, Merge tables)
  * @property string $created_by
  */
 class OrderLine extends CoreModel

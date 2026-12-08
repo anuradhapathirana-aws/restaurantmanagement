@@ -44,6 +44,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // F5: Admin → Print jobs (failed prints, Print again)
         'print_jobs.manage' => ['manager'],
+
+        // F6: Admin → Tables (floor sections and tables)
+        'tables.manage' => ['manager'],
     ];
 
     public function run(): void
