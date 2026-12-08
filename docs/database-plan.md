@@ -86,7 +86,9 @@ Every guest-facing record (`orders`, `table_reservations`, `room_bookings`) has 
 
 **Example: a guest wants a table but won't give details.** The cashier picks "No details" and enters a label "Party of 4". They take the advance; the receipt `ADV-000232` prints for `RS-0013`, with no name and no phone. On arrival the guest shows the receipt, and the cashier seats `RS-0013`. The final bill says "Guest" and deducts the advance.
 
-> ⚠ **Design change needed before F3/F8 are built.** The approved prototype requires a name and phone for reservations (spec §8: "Enter the guest name.", "Enter a phone number…"), and has no privacy choice on order types. Per `CLAUDE.md`, the prototype and `prototype-spec.md` must be updated first, with the client's OK. Then these screens are built.
+> **Order types: designed and built in F3 (Dec 2026, owner's choice).** The prototype and spec §3.1 now show one **Save to guest list** chip on Takeaway, Pickup and Delivery: no details = `anonymous`, details typed = `not_saved`, chip on = `saved` (found by `phone_normalized`, or added). A phone that matches a saved guest offers their details. `ApplyOrderGuest` sets the level at Send (F5); `OrderGuestRules` holds the per-type fields and required details.
+>
+> ⚠ **Still needed before F8:** the approved prototype requires a name and phone for reservations (spec §8: "Enter the guest name.", "Enter a phone number…"), with no privacy choice. The prototype and spec are updated first, with the client's OK, then the reservation dialog is built.
 
 ---
 
@@ -148,6 +150,7 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - **Move items** moves or splits lines into another order and sets `moved_from_order_id`. Sent lines stay sent and nothing prints again.
 - `order_tax_lines`: the tax breakdown per rate.
 - **Built in F2:** `customers`, `orders`, `order_lines`, `order_line_modifiers`, `order_tax_lines` and `RecalculateOrder`. Nothing writes an order to the server before Send (F5) or Hold (F13). Links to tables that come later are plain indexed ULIDs until their feature adds the foreign key: `room_booking_room_id` (F12), `table_reservation_id` (F8), `buffet_session_id` (F4), the `*_approval_id` columns (F9). `order_tables` comes with F6.
+- **Built in F3:** no new tables. `OrderGuestRules` (the guest fields each type keeps, and what Send requires), `ApplyOrderGuest` (sets `guest_privacy`, copies the snapshot fields, finds or adds the `customers` row by `phone_normalized` when the guest agrees), and `POST /api/customers/lookup` (one exact phone match, or `data: null`; 30/min per terminal, 200/hour per person). A saved guest's name and address are only filled in when empty, never overwritten; adds, restores and fill-ins are in the activity log.
 - Orders, their lines and the menu link rows (`menu_item_outlet`, `menu_item_prices`) are never soft-deleted, so their models extend `CoreModel`. Orders are never deleted; a link row is removed outright when a dish stops being sold at an outlet or a price override is taken off (price removals are in the activity log). Saving a dish changes only the outlets on its form, so a switched-off outlet keeps its link.
 
 **Total calculation** (matches spec §2.7 and the prototype's `totals()`): subtotal → − line discounts (**rounded once on the sum**) → − order discount (capped at what's left) → + service on the net → tax **per rate group** (default) or per line → total → optional cash rounding into `orders.rounding_amount`. Each step rounds with `money.decimals` and `money.rounding_mode`. The exact rules are in [`configuration-plan.md`](configuration-plan.md) §5. With the default settings and every item at 18%, this gives exactly the prototype's numbers. A Pest test pins this.
@@ -448,7 +451,7 @@ Foreign keys that point to a table created **later** (for example `orders.room_b
 
 ## 9. Open questions
 
-1. **Privacy UI**: OK to update the prototype and spec (F3 order types, F8 reservation dialog) with the Save / This order only / No details choice? (§4)
+1. **Privacy UI**: order types done in F3 (one Save to guest list chip, spec §3.1). Still open for the F8 reservation dialog. (§4)
 2. **Room guests**: confirm with the client that room bookings must always record a name, phone and ID (no anonymous room bookings).
 3. **Retention**: how many days to keep "this order only" details (default 30)?
 4. **Outlets in reports**: should a Z report cover one terminal (as in the prototype) with an outlet-level daily summary added, or only the terminal?

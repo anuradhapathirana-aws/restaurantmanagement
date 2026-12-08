@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Models;
 
 use App\Core\Models\BaseModel;
+use Carbon\CarbonInterface;
 
 /**
  * A guest saved with their agreement (guest_privacy = saved, F3). Looked up by phone_normalized.
@@ -10,6 +11,8 @@ use App\Core\Models\BaseModel;
  * @property string $name
  * @property string|null $phone
  * @property string|null $phone_normalized
+ * @property string|null $address
+ * @property CarbonInterface|null $anonymised_at
  */
 class Customer extends BaseModel
 {

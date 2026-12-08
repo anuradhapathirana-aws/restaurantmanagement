@@ -60,6 +60,7 @@ export const CONFIG = {
       'security.pin_length': 4,
       'security.auto_lock_idle_minutes': 0,
       'orders.undo_seconds': 6,
+      'privacy.phone_country_code': 94,
       'cashup.opening_float_default': '10000.00',
       'cashup.float_quick_amounts': ['5000.00', '10000.00', '15000.00', '20000.00'],
     },
@@ -99,6 +100,12 @@ export const STAFF = [
   },
   { id: 'u2', name: 'Ruwan Silva', short: 'Ruwan', role: 'manager', role_label: 'Manager', pin: '5555' },
 ] as const
+
+/* The prototype's SAVED_GUESTS [demo only], by the last 9 digits of the phone. */
+export const SAVED_GUESTS: Record<string, { name: string; address: string | null }> = {
+  '771234567': { name: 'Kasun Perera', address: 'No. 45, Temple Road, Mount Lavinia' },
+  '712223344': { name: 'Dilani Jayawardena', address: 'No. 12, Galle Road, Colombo 03' },
+}
 
 export type StaffShort = (typeof STAFF)[number]['short']
 
@@ -183,6 +190,12 @@ export async function pairTerminal(page: Page, config: object = CONFIG): Promise
         },
       },
     })
+  })
+  // The saved guest list (spec §3.1): one exact number, else no guest.
+  await page.route('**/api/customers/lookup', async (route) => {
+    const { phone } = route.request().postDataJSON() as { phone: string }
+    const guest = SAVED_GUESTS[phone.replace(/\D/g, '').slice(-9)]
+    await route.fulfill({ json: { data: guest ?? null } })
   })
   await page.route('**/api/auth/lock', async (route) => {
     server.locks += 1

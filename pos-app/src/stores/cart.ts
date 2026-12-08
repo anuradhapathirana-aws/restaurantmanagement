@@ -19,9 +19,11 @@ import {
   type AddResult,
   type CartLine,
   type DraftOrder,
+  type GuestDetails,
   type LineInput,
   type LineOption,
 } from '@/features/orders/cartRules'
+import { emptyGuest } from '@/features/orders/guest'
 
 /** How long Undo works after a removal: orders.undo_seconds (prototype undo(): 6 s; 0 = no Undo). */
 export const undoMs = (): number => (useTerminal.getState().settings?.int('orders.undo_seconds') ?? 6) * 1000
@@ -86,8 +88,17 @@ export async function hydrateCart(defaultType: OrderTypeCode): Promise<void> {
     hydrated: true,
     orderType: tapped ? now.orderType : (saved?.orderType ?? defaultType),
     activeId: tapped ? now.activeId : (saved?.activeId ?? null),
-    orders: { ...saved?.orders, ...now.orders },
+    orders: { ...withGuest(saved?.orders), ...now.orders },
   })
+}
+
+/** Carts saved before F3 have no guest fields: they load with empty ones. */
+function withGuest(orders: Record<string, DraftOrder> | undefined): Record<string, DraftOrder> {
+  const out: Record<string, DraftOrder> = {}
+  for (const [id, o] of Object.entries(orders ?? {})) {
+    out[id] = { ...o, customer: { ...emptyGuest(), ...o.customer }, guests: o.guests ?? 0 }
+  }
+  return out
 }
 
 /** Resolves once every change so far is on disk (tests, and before a reload). */
@@ -105,7 +116,17 @@ export function openOrderCount(s: Pick<CartState, 'orders' | 'activeId'>): numbe
 }
 
 function emptyOrder(type: OrderTypeCode): DraftOrder {
-  return { id: ulid(), type, no: null, lines: [], note: '', openedAt: Date.now(), discount: null }
+  return {
+    id: ulid(),
+    type,
+    no: null,
+    lines: [],
+    note: '',
+    openedAt: Date.now(),
+    discount: null,
+    customer: emptyGuest(),
+    guests: 0,
+  }
 }
 
 /** Use an empty draft of this type, or start one (prototype newDraft). */
@@ -235,4 +256,48 @@ export function saveNote(text: string): void {
   const note = text.trim()
   useCart.setState((s) => putOrder(s, { ...order, note }))
   toast(note ? 'Order note saved.' : 'Order note cleared.')
+}
+
+/* ---------- the context bar (spec §3, §3.1) ---------- */
+
+type GuestText = Exclude<keyof GuestDetails, 'save'>
+
+function changeGuest(change: (c: GuestDetails) => Partial<GuestDetails>): void {
+  useCart.setState((s) => {
+    const order = activeOrder(s)
+    if (!order) return {}
+    return putOrder(s, { ...order, customer: { ...order.customer, ...change(order.customer) } })
+  })
+}
+
+/**
+ * A field typed in the context bar; the cart title follows as the cashier types. A new phone
+ * is a new guest: Save to guest list goes off, so one guest's OK never carries to another.
+ */
+export function setGuestField(field: GuestText, value: string): void {
+  changeGuest(() => (field === 'phone' ? { phone: value, save: false } : { [field]: value }))
+}
+
+/** Save to guest list (only when the guest agrees). */
+export function toggleSaveGuest(): void {
+  changeGuest((c) => ({ save: !c.save }))
+}
+
+/** Use these details: the saved guest's name and address, and the chip on (prototype guest-use). */
+export function applySavedGuest(guest: { name: string; address: string | null }): void {
+  changeGuest(() => ({ name: guest.name, address: guest.address ?? '', save: true }))
+}
+
+/** Room service: the room to deliver to (prototype room-order; the rooms come with F12). */
+export function chooseRoom(roomId: string): void {
+  changeGuest(() => ({ room: roomId }))
+}
+
+/** Guests − / + (prototype guests: never below 1; the server allows up to 99). */
+export function changeGuests(delta: number): void {
+  useCart.setState((s) => {
+    const order = activeOrder(s)
+    if (!order) return {}
+    return putOrder(s, { ...order, guests: Math.min(99, Math.max(1, order.guests + delta)) })
+  })
 }

@@ -51,6 +51,25 @@ export interface DraftOrder {
   note: string
   openedAt: number
   discount: OrderDiscount | null
+  /** The context bar's fields (spec §3; prototype o.customer). */
+  customer: GuestDetails
+  /** Guests on a Dine-in order without tables (spec §3); Buffet and tables set it later (F4, F6). */
+  guests: number
+}
+
+/** Prototype o.customer: every type's fields, so switching tabs keeps what was typed. */
+export interface GuestDetails {
+  name: string
+  phone: string
+  address: string
+  /** PickMe / Uber Eats order no. */
+  ref: string
+  /** Pickup at, as typed ("20:15"). */
+  time: string
+  /** Room service: the booked room (F12). */
+  room: string
+  /** Save to guest list (spec §3.1). */
+  save: boolean
 }
 
 /** What a tap adds: the dish as the menu has it now, with its price for this order type. */

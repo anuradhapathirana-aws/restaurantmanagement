@@ -1,0 +1,230 @@
+/*
+ * The context bar under the order-type tabs (spec §3, §3.1; prototype ctxHTML and
+ * guestExtraHTML). Same DOM, classes and wording as the prototype. Every field writes to
+ * the cart on this terminal at once; only the saved-guest hint asks the server.
+ */
+import type { OrderTypeCode } from '@/lib/settings'
+import { applySavedGuest, changeGuests, chooseRoom, setGuestField, toggleSaveGuest } from '@/stores/cart'
+import { useSavedGuestLookup } from '../api'
+import type { DraftOrder, GuestDetails } from '../cartRules'
+import { useTerminal } from '@/stores/terminal'
+import { canSaveGuest, DEFAULT_COUNTRY_CODE, PERSONAL_TYPES } from '../guest'
+
+const LATER = 'Comes with a later update.'
+
+/** A checked-in room for Room service (F12 fills the list). */
+export interface InHouseRoom {
+  id: string
+  roomNo: string
+  guest: string
+}
+
+interface ContextBarProps {
+  type: OrderTypeCode
+  order: DraftOrder | null
+  tablesOn: boolean
+  /** The hotel server answered the last call: the saved-guest hint needs it. */
+  online: boolean
+  rooms: InHouseRoom[]
+}
+
+type FieldKey = Exclude<keyof GuestDetails, 'save' | 'room'>
+
+function Field({
+  order,
+  k,
+  label,
+  placeholder,
+  type = 'text',
+  wide = false,
+}: {
+  order: DraftOrder
+  k: FieldKey
+  label: string
+  placeholder: string
+  type?: 'text' | 'tel'
+  wide?: boolean
+}) {
+  return (
+    <label className={`fi${wide ? ' wide' : ''}`}>
+      <span>{label}</span>
+      <input
+        type={type}
+        value={order.customer[k]}
+        placeholder={placeholder}
+        id={`c-${k}`}
+        aria-label={label}
+        autoComplete="off"
+        onChange={(e) => setGuestField(k, e.target.value)}
+      />
+    </label>
+  )
+}
+
+function GuestsStepper({ guests }: { guests: number }) {
+  return (
+    <div className="stepper" aria-label="Guests">
+      <span className="lbl">Guests</span>
+      <button type="button" aria-label="Fewer guests" onClick={() => changeGuests(-1)}>
+        −
+      </button>
+      <span>{guests}</span>
+      <button type="button" aria-label="More guests" onClick={() => changeGuests(1)}>
+        +
+      </button>
+    </div>
+  )
+}
+
+/** Save to guest list and the saved-guest hint (spec §3.1). */
+function GuestExtra({ order, online }: { order: DraftOrder; online: boolean }) {
+  const c = order.customer
+  const countryCode =
+    useTerminal((s) => s.settings?.int('privacy.phone_country_code')) ?? DEFAULT_COUNTRY_CODE
+  const can = canSaveGuest(c, countryCode)
+  const on = c.save && can
+  const saved = useSavedGuestLookup(c.phone, countryCode, online)
+  const showHint = saved && !(c.name === saved.name && c.address === (saved.address ?? ''))
+  return (
+    <span className="guest-extra" id="guest-extra">
+      <button
+        type="button"
+        className={`optchip${on ? ' on' : ''}`}
+        aria-pressed={on}
+        disabled={!can}
+        title={
+          can
+            ? 'Only when the guest agrees. Their name and phone are kept for next time.'
+            : 'Enter a name and phone first.'
+        }
+        onClick={toggleSaveGuest}
+      >
+        Save to guest list
+      </button>
+      {showHint ? (
+        <span className="guest-hint">
+          <span className="ctx-note">Saved guest: {saved.name}.</span>
+          <button type="button" className="btn sm" onClick={() => applySavedGuest(saved)}>
+            Use these details
+          </button>
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+export function ContextBar({ type, order, tablesOn, online, rooms }: ContextBarProps) {
+  if (type === 'dine_in' && tablesOn) {
+    // A Dine-in order with its table (Guests, Move table) comes with F6.
+    if (order) return null
+    return (
+      <div className="ctx">
+        <div className="ctx-main">
+          <strong>No table yet</strong>
+          <span className="ctx-note">Dine-in orders start from a table.</span>
+        </div>
+        <button type="button" className="btn sm primary" title={LATER} disabled>
+          Select table
+        </button>
+      </div>
+    )
+  }
+  if (!order || type === 'buffet') return null // the buffet bar comes with F4
+
+  if (type === 'dine_in') {
+    // Without the Tables module, Dine-in is a quick order with an optional table no. or name.
+    return (
+      <div className="ctx">
+        <div className="fields">
+          <label className="fi">
+            <span>Table no. or name</span>
+            <input
+              type="text"
+              value={order.customer.name}
+              placeholder="e.g. 5 or Kasun"
+              id="c-name"
+              aria-label="Table number or name"
+              autoComplete="off"
+              onChange={(e) => setGuestField('name', e.target.value)}
+            />
+          </label>
+        </div>
+        <GuestsStepper guests={order.guests} />
+      </div>
+    )
+  }
+
+  if (type === 'room_service') {
+    return (
+      <div className="ctx">
+        <div className="ctx-main">
+          <span className="lbl">Deliver to</span>
+          <div className="chips">
+            {rooms.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                className={`optchip${order.customer.room === b.id ? ' on' : ''}`}
+                onClick={() => chooseRoom(b.id)}
+              >
+                Room {b.roomNo}, {b.guest}
+              </button>
+            ))}
+          </div>
+          <span className="ctx-note">Checked-in rooms only. The bill can go on the room account.</span>
+        </div>
+      </div>
+    )
+  }
+
+  if (type === 'pickme' || type === 'ubereats') {
+    const app = type === 'pickme' ? 'PickMe' : 'Uber Eats'
+    return (
+      <div className="ctx">
+        <div className="fields">
+          <Field
+            order={order}
+            k="ref"
+            label={`${app} order no.`}
+            placeholder={type === 'pickme' ? 'PM-00000' : 'UE-XXXX'}
+          />
+          <Field order={order} k="name" label="Rider note" placeholder="Rider pickup" />
+        </div>
+        <span
+          className="ctx-note"
+          title={`Orders from ${app} can also arrive automatically once the integration is on.`}
+        >
+          Imports automatically when the integration is on
+        </span>
+      </div>
+    )
+  }
+
+  if (!PERSONAL_TYPES.has(type)) return null
+  return (
+    <div className="ctx">
+      <div className="fields">
+        <Field
+          order={order}
+          k="name"
+          label="Name"
+          placeholder={type === 'delivery' ? 'e.g. Dilani' : 'e.g. Kasun'}
+        />
+        <Field order={order} k="phone" label="Phone" placeholder="07X XXX XXXX" type="tel" />
+        {type === 'pickup' ? (
+          <Field order={order} k="time" label="Pickup at" placeholder="e.g. 20:15" type="tel" />
+        ) : null}
+        {type === 'delivery' ? (
+          <Field
+            order={order}
+            k="address"
+            label="Address"
+            placeholder="No. 12, Galle Road, Colombo 03"
+            wide
+          />
+        ) : null}
+      </div>
+      <GuestExtra order={order} online={online} />
+    </div>
+  )
+}
