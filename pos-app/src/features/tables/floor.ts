@@ -3,7 +3,7 @@
  * counts, tileHTML's text, the table action's merge selection and moveItemsHTML's list).
  * Pure functions over the server's floor, so the screen and the tests share them.
  */
-import type { Floor, FloorTable, TableRef, TableShape } from './types'
+import type { Floor, FloorSection, FloorTable, TableRef, TableShape } from './types'
 
 export interface ShapeInfo {
   /** "U-shape (curved)": tooltip, context bar, toasts. */
@@ -51,6 +51,24 @@ export const STATE_LABEL: Record<TileState, string> = {
 /** Every table, in floor order, with its section's name. */
 export function allTables(floor: Floor | undefined): Array<FloorTable & { section: string }> {
   return (floor?.sections ?? []).flatMap((s) => s.tables.map((t) => ({ ...t, section: s.name })))
+}
+
+/**
+ * Free-tables bar (spec §7; prototype tableBarHTML): only free tables, so a busy or (F8)
+ * reserved one can't be picked by mistake.
+ */
+export const freeTables = (section: FloorSection): FloorTable[] =>
+  section.tables.filter((t) => tileState(t) === 'free')
+
+/**
+ * The bar's section tab: the one chosen before while it is still on the floor; otherwise the
+ * first section with a free table, else the first section. None when no sections are set up.
+ */
+export function barSection(floor: Floor | undefined, chosen: string | null): FloorSection | undefined {
+  const sections = floor?.sections ?? []
+  return (
+    sections.find((s) => s.id === chosen) ?? sections.find((s) => freeTables(s).length > 0) ?? sections[0]
+  )
 }
 
 /** "12 occupied, 6 free, 1 waiting to pay, 2 reserved" (prototype tablesView). */

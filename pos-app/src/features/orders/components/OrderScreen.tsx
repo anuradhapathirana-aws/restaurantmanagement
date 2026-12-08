@@ -44,6 +44,7 @@ import type { AfterStep } from '@/stores/cart'
 import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
 import { goTo } from '@/app/navigate'
 import { pickNewTable } from '@/features/tables/pick'
+import { FreeTablesBar } from '@/features/tables/components/FreeTablesBar'
 
 const NO_TABLE = 'Select a table first, then add dishes.'
 
@@ -395,6 +396,9 @@ export function OrderScreen() {
           onClearSearch={clearSearch}
           gridRef={gridRef}
         />
+        {orderType === 'dine_in' && tablesOn ? (
+          <FreeTablesBar typeLabel={types.find((t) => t.type === 'dine_in')?.label ?? 'Dine-in'} />
+        ) : null}
         <FunctionBar
           hasLines={!!order?.lines.length}
           hasSent={hasSent}
