@@ -75,11 +75,13 @@ export interface LabelContext {
   tablesOn: boolean
   /** Room service: "Room 201, S. Fernando" once the room is picked (F12). */
   roomLabel?: string | null
+  /** Buffet: the session's name, "Lunch". */
+  buffetSession?: string | null
 }
 
 /**
  * The cart title (prototype orderLabelRaw): "Takeaway Kasun", "Pickup Kasun at 20:15",
- * "PickMe PM-58213". With no name it shows the order no. once saved (F2 decision D1).
+ * "PickMe PM-58213", "Lunch buffet". With no name it shows the order no. once saved (F2 decision D1).
  */
 export function orderLabel(order: DraftOrder, ctx: LabelContext): string {
   const c = order.customer
@@ -91,7 +93,7 @@ export function orderLabel(order: DraftOrder, ctx: LabelContext): string {
         // Dine-in with tables shows the table (F6); without, the typed table no. or name.
         return ctx.tablesOn ? ctx.typeLabel : `${ctx.typeLabel} ${nameOrNo}`
       case 'buffet':
-        return ctx.typeLabel // the session name and the guest come with F4
+        return ctx.buffetSession ? `${ctx.buffetSession} buffet ${nameOrNo}` : `${ctx.typeLabel} ${nameOrNo}`
       case 'pickup':
         return `${ctx.typeLabel} ${nameOrNo}${c.time.trim() ? ` at ${c.time.trim()}` : ''}`
       case 'room_service':

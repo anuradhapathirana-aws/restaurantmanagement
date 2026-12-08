@@ -4,10 +4,11 @@ namespace App\Modules\Menu;
 
 use App\Core\Enums\OrderType;
 use App\Core\Models\Terminal;
+use App\Modules\Menu\Enums\GuestKind;
+use App\Modules\Menu\Models\BuffetSession;
 use App\Modules\Menu\Models\MenuCategory;
 use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\MenuItemOutlet;
-use App\Modules\Menu\Models\MenuItemPrice;
 use App\Modules\Menu\Models\Modifier;
 use App\Modules\Menu\Models\ModifierGroup;
 use App\Modules\Menu\Models\Station;
@@ -83,20 +84,41 @@ final class MenuForTerminal
                         'is_default' => $m->is_default,
                     ])->values()->all(),
                 ])->all(),
+            'buffet_sessions' => $this->buffetSessions($outletId, $linkByItem->keys()->all()),
             'tax_rates' => TaxRate::query()->get()
                 ->map(fn (TaxRate $t): array => ['id' => $t->getKey(), 'name' => $t->name, 'rate' => $t->rate])->all(),
         ];
     }
 
+    /**
+     * The outlet's active buffet sessions in chip order (spec §4), each with its adult and child
+     * cover dish. A session whose cover dish this outlet doesn't sell is left out.
+     *
+     * @param  list<string>  $soldItemIds
+     * @return list<array{id: string, name: string, starts_at: string, ends_at: string, adult_item_id: string, child_item_id: string}>
+     */
+    private function buffetSessions(string $outletId, array $soldItemIds): array
+    {
+        return BuffetSession::query()->active()->where('outlet_id', $outletId)->with('rates')
+            ->orderBy('sort')->orderBy('starts_at')->get()
+            ->map(fn (BuffetSession $s): array => [
+                'id' => $s->getKey(),
+                'name' => $s->name,
+                'starts_at' => substr($s->starts_at, 0, 5),
+                'ends_at' => substr($s->ends_at, 0, 5),
+                'adult_item_id' => (string) $s->coverItemId(GuestKind::Adult),
+                'child_item_id' => (string) $s->coverItemId(GuestKind::Child),
+            ])
+            ->filter(fn (array $s): bool => in_array($s['adult_item_id'], $soldItemIds, true) && in_array($s['child_item_id'], $soldItemIds, true))
+            ->values()->all();
+    }
+
     /** @return array<string, string> price per order type value, e.g. ['dine_in' => '1650.00', …] */
     private function prices(MenuItem $item, string $outletId): array
     {
-        $find = fn (?string $outlet, ?OrderType $type): ?string => $item->prices
-            ->first(fn (MenuItemPrice $p): bool => $p->outlet_id === $outlet && $p->order_type === $type)?->price;
-
         $prices = [];
         foreach (OrderType::cases() as $type) {
-            $prices[$type->value] = $find($outletId, $type) ?? $find(null, $type) ?? $find($outletId, null) ?? $item->base_price;
+            $prices[$type->value] = $item->priceFor($outletId, $type);
         }
 
         return $prices;

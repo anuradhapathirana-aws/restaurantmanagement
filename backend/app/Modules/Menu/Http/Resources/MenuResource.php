@@ -7,7 +7,7 @@ use Illuminate\Http\Resources\Json\JsonResource;
 
 /**
  * GET /api/menu: the outlet's menu as MenuForTerminal builds it (categories, Popular,
- * stations, dishes with their prices per order type, option groups, tax rates).
+ * stations, dishes with their prices per order type, option groups, buffet sessions, tax rates).
  *
  * @property array<string, mixed> $resource
  */

@@ -445,7 +445,12 @@ Table buffet_sessions {
   ends_at time [not null]
   sort smallint [default: 0]
   is_active boolean [default: true]
-  Note: 'timestamps, soft'
+  updated_by ulid [ref: > users.id]
+  origin varchar(5) [default: 'edge']
+  Indexes {
+    (outlet_id, is_active, sort)
+  }
+  Note: 'timestamps, soft. Active sessions of an outlet never overlap (SaveBuffetSession). Built in F4 (Menu module).'
 }
 
 Table buffet_session_rates {
