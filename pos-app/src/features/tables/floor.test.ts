@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  barSection,
   contextNote,
+  freeTables,
   floorSummary,
   inUse,
   isWide,
@@ -142,5 +144,30 @@ describe('move items destinations', () => {
     expect(list.map((d) => d.code)).toEqual(['T1', 'T2', 'T4', 'P1'])
     expect(list[2]!.text).toBe('T4, Indoor, U-shape (curved), 6 seats, free')
     expect(list[1]!.text).toBe('T2, Indoor, Round, 4 seats, occupied (adds to its bill)')
+  })
+})
+
+describe('free-tables bar (spec §7)', () => {
+  it('lists only the free tables of a section', () => {
+    expect(freeTables(FLOOR.sections[0]!).map((t) => t.code)).toEqual(['T1', 'T4'])
+    // Waiting to pay is busy too.
+    expect(freeTables(FLOOR.sections[1]!)).toEqual([])
+  })
+
+  it('opens on the first section with a free table', () => {
+    const terraceFirst: Floor = { sections: [FLOOR.sections[1]!, FLOOR.sections[0]!] }
+    expect(barSection(terraceFirst, null)?.name).toBe('Indoor')
+  })
+
+  it('keeps the chosen section, even with no free table left', () => {
+    expect(barSection(FLOOR, 's2')?.name).toBe('Terrace')
+  })
+
+  it('falls back when the chosen section is gone, and has none with no sections', () => {
+    expect(barSection(FLOOR, 'gone')?.name).toBe('Indoor')
+    const full: Floor = { sections: [FLOOR.sections[1]!] }
+    expect(barSection(full, null)?.name).toBe('Terrace')
+    expect(barSection({ sections: [] }, null)).toBeUndefined()
+    expect(barSection(undefined, null)).toBeUndefined()
   })
 })

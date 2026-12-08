@@ -89,9 +89,13 @@ async function refreshLocal(qc: QueryClient, orderId: string): Promise<void> {
   }
 }
 
-/** Tap a free table (prototype seat): a new order sits there at once, then Order. */
-export function seatTable(qc: QueryClient, table: FloorTable & { section: string }): Promise<void> {
-  return once(async () => {
+/**
+ * Tap a free table (prototype seat), on the floor plan or the free-tables bar: a new order sits
+ * there at once, then Order. Resolves true once seated.
+ */
+export async function seatTable(qc: QueryClient, table: FloorTable & { section: string }): Promise<boolean> {
+  let seated = false
+  await once(async () => {
     try {
       const order = await post<SeatedOrder>(`tables/${table.id}/seat`)
       const ref = tableRef(table)
@@ -99,12 +103,14 @@ export function seatTable(qc: QueryClient, table: FloorTable & { section: string
       clearPick()
       toast(seatedMessage(ref, order.number))
       goTo('/order')
+      seated = true
     } catch (error) {
       toast(messageOf(error, NO_SERVER_SEAT))
     } finally {
       void refreshFloor(qc)
     }
   })
+  return seated
 }
 
 /** Tap an occupied table: its order as the server has it, then Order (F6 D4). */
