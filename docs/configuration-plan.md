@@ -218,11 +218,13 @@ Rules:
 ### kitchen (module Kitchen)
 | Key | Type | Default | Scope |
 |---|---|---|---|
-| `ticket_warn_minutes` | int | 10 (amber) | O |
-| `ticket_late_minutes` | int | 15 (red) | O |
-| `kot_copies` | int | 1 | O |
-| `print_void_ticket` | bool | true | O |
+| `ticket_warn_minutes` | int 1–120 | 10 (amber) | G/O |
+| `ticket_late_minutes` | int 1–180 | 15 (red) | G/O |
+| `kot_copies` | int 1–3 | 1 | G/O |
+| `print_void_ticket` | bool | true | G/O |
 | `combine_station_tickets` | bool | false | O/T |
+
+- Built in F5 (`KitchenSettings`, core group "Kitchen", manager-editable, sent to terminals). `combine_station_tickets` waits for the single-PC work (F21, F5 D7).
 
 - `combine_station_tickets`: when kitchen and bar print on the **same printer** (POS Lite), print **one** slip with KITCHEN and BAR sections instead of one slip per station. Ticket numbers stay per station (KOT-0046, BOT-0016).
 - Which printer each station uses is not a setting. It's the `stations.printer_id` row, which the installer seeds and the admin can change.

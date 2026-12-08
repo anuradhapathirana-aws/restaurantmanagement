@@ -252,7 +252,7 @@ npm run build; npm audit
 | `pos-app/` React code | `vercel-react-best-practices` skill + Frontend conventions above |
 | shadcn components, theming, Tailwind in `pos-app/` | `shadcn` skill |
 | Writing or updating the user manual (only when the user asks, at the end) | `docs/user-manual.md`; screenshots with `tools/manual-screens/capture.mjs` |
-| Before merge or release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
+| At the end of the project, and before every client release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
 
 ## Workflow
 - Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13). Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
@@ -270,8 +270,11 @@ npm run build; npm audit
   - any other document the change affects
 - A feature is done when it passes the §14 acceptance checks in `docs/prototype-spec.md`, compared side by side with the prototype at 1366×768, light and dark. The user manual is not part of this check: it is updated at the end, when the user asks (`docs/user-manual.md` §5).
 - Write Pest/PHPUnit tests for domain rules (room overlap, merge/split, station splitting, money rounding, permissions).
-- Run `/code-review` before merging and `/security-review` on auth, payment, sync and webhook code.
-- Run the `qa-security-reviewer` agent before merging and before every client release.
+- **Reviews wait for the end of the project** (the owner's decision, 8 Dec 2026, to save time and tokens):
+  - Feature branches are merged without the `qa-security-reviewer` agent, `/code-review` or `/security-review`.
+  - Each feature still runs its tests, Pint, PHPStan, typecheck and lint, and is merged only when they pass.
+  - Whenever a feature raises an architectural or security question, ask the owner then; don't save it for the review.
+  - Once the system is finished, and before every client release, run all three (`/security-review` on auth, payment, sync and webhook code).
 - The full architecture plan is in `docs/architecture-plan.md`. Read it before planning a new module.
 - The database plan (tables, relationships, ERD) is in `docs/database-plan.md`, with every column in `docs/database/schema.dbml`. Read both before writing migrations or models.
 - POS settings (decimals, rounding, tax-inclusive prices, touch mode, receipts, shifts and so on) are listed in `docs/configuration-plan.md`. Never hard-code a value that is listed there; read it through `SettingsRepository`.

@@ -15,6 +15,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $name
  * @property string $ticket_prefix
  * @property string $ticket_title
+ * @property string|null $printer_id null = no printer: tickets show only on the display
+ * @property bool $has_display
+ * @property int $sort
  * @property bool $is_active
  */
 class Station extends BaseModel

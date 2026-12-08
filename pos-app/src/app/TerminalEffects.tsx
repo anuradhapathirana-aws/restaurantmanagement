@@ -2,12 +2,20 @@
  * What runs while the terminal is up: the theme setting, live settings and menu updates
  * through Reverb, and the safety-net version check every device.version_check_minutes in case
  * an update message was missed (prototype setInterval; architecture-plan §3.3).
+ * Also the outbox: writes saved while the server was unreachable go as soon as it answers
+ * (every 15 seconds while any wait, and when the browser says the network is back), and the
+ * print-failed alert with Print again (F5 D6).
  */
 import { useEffect } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { KDS_KEY } from '@/features/kitchen/api'
 import { refreshMenu } from '@/features/menu/api'
-import { api } from '@/lib/api'
+import { api, ApiError } from '@/lib/api'
+import { terminalDb } from '@/lib/db'
 import { connectRealtime } from '@/lib/echo'
+import { flushOutbox } from '@/lib/outbox'
+import '@/features/orders/sendFlow'
+import { toast } from '@/stores/toast'
 import { applyTheme, type Theme } from '@/lib/theme'
 import { refreshConfig, useTerminal } from '@/stores/terminal'
 
@@ -23,6 +31,23 @@ async function checkSettingsVersion(): Promise<void> {
     if (changed) await refreshConfig()
   } catch {
     useTerminal.setState({ server: false })
+  }
+}
+
+/** Seconds between tries while writes wait in the outbox. */
+export const OUTBOX_RETRY_MS = 15_000
+
+async function flushIfWaiting(): Promise<void> {
+  if ((await terminalDb().pending()).length) await flushOutbox()
+}
+
+/** Print again on the print-failed alert: the server queues the job once more. */
+async function printAgain(jobId: string): Promise<void> {
+  try {
+    await api(`print-jobs/${jobId}/retry`, { method: 'POST', body: {} })
+    toast('Sent to the printer again.')
+  } catch (error) {
+    toast(error instanceof ApiError ? error.message : "Can't reach the hotel server.")
   }
 }
 
@@ -45,6 +70,9 @@ export function TerminalEffects() {
         if (version > (useTerminal.getState().settings?.version ?? 0)) void refreshConfig()
       },
       onMenuChanged: () => void refreshMenu(queryClient),
+      onTicketsSent: () => void queryClient.invalidateQueries({ queryKey: KDS_KEY }),
+      onTicketAdvanced: () => void queryClient.invalidateQueries({ queryKey: KDS_KEY }),
+      onPrintFailed: ({ job, message }) => toast(message, { label: 'Print again', run: () => void printAgain(job) }),
     })
   }, [outletId, realtimeKey, queryClient])
 
@@ -52,6 +80,17 @@ export function TerminalEffects() {
     const id = setInterval(() => void checkSettingsVersion(), checkMinutes * 60_000)
     return () => clearInterval(id)
   }, [checkMinutes])
+
+  useEffect(() => {
+    const flush = () => void flushIfWaiting().catch(() => undefined)
+    flush()
+    const id = setInterval(flush, OUTBOX_RETRY_MS)
+    window.addEventListener('online', flush)
+    return () => {
+      clearInterval(id)
+      window.removeEventListener('online', flush)
+    }
+  }, [])
 
   return null
 }

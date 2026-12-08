@@ -1,7 +1,7 @@
 /*
  * The cart (spec §2.6; prototype stepsHTML, cartHTML, updateMore). Same DOM, classes and
- * wording as the prototype. Send, Print bill, Pay and Open orders come with F5, F10 and
- * F13: until then they show their state but stay disabled (decision D3).
+ * wording as the prototype. Send works from F5; Print bill, Pay and Open orders come with F10
+ * and F13: until then they show their state but stay disabled (decision D3).
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/pos'
@@ -62,8 +62,11 @@ export function CartPanel({
   dineNoTable,
   openCount,
   canPay,
+  canSend,
+  sending,
   fmt,
   onNote,
+  onSend,
 }: {
   order: DraftOrder | null
   view: CartView | null
@@ -71,8 +74,12 @@ export function CartPanel({
   dineNoTable: boolean
   openCount: number
   canPay: boolean
+  canSend: boolean
+  /** Its Send is on its way: the button waits. */
+  sending: boolean
   fmt: Formatters
   onNote: () => void
+  onSend: () => void
 }) {
   if (!order || !view) {
     return (
@@ -157,7 +164,13 @@ export function CartPanel({
         ) : null}
       </div>
       <div className="cart-actions">
-        <button type="button" className="btn primary send" title={un ? LATER : undefined} disabled>
+        <button
+          type="button"
+          className="btn primary send"
+          disabled={!un || !canSend || sending}
+          aria-busy={sending || undefined}
+          onClick={onSend}
+        >
           Send to kitchen &amp; bar {un ? <span className="count">{un}</span> : null}
         </button>
         {dine ? (

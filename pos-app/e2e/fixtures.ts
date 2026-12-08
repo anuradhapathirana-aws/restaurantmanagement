@@ -61,6 +61,9 @@ export const CONFIG = {
       'security.auto_lock_idle_minutes': 0,
       'orders.undo_seconds': 6,
       'orders.buffet_grace_minutes': 90,
+      'orders.after_send': 'stay',
+      'kitchen.ticket_warn_minutes': 10,
+      'kitchen.ticket_late_minutes': 15,
       'privacy.phone_country_code': 94,
       'cashup.opening_float_default': '10000.00',
       'cashup.float_quick_amounts': ['5000.00', '10000.00', '15000.00', '20000.00'],
@@ -128,6 +131,8 @@ export async function pairTerminal(page: Page, config: object = CONFIG): Promise
 
   await page.route('**/api/terminal/config', (route) => route.fulfill({ json: { data: config } }))
   await page.route('**/api/menu', (route) => route.fulfill({ json: { data: MENU } }))
+  // The rail's Kitchen badge reads the board; tests of the display route their own.
+  await page.route('**/api/kds/tickets', (route) => route.fulfill({ json: { data: { stations: [], tickets: [] } } }))
   await page.route('**/api/auth/staff', (route) =>
     route.fulfill({
       json: {

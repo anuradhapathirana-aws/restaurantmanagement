@@ -43,7 +43,7 @@ test('Dine-in without a table asks for one first', async ({ page, errors: _error
   await expect(page.locator('.steps li.now')).toHaveText('2Table')
 
   await tile(page, 'Egg Hoppers (2)').click()
-  await expect(toasts(page)).toHaveText(['Select a table first, then add dishes.'])
+  await expect(toasts(page).last()).toHaveText('Select a table first, then add dishes.')
   await expect(cart(page).locator('.line')).toHaveCount(0)
 })
 

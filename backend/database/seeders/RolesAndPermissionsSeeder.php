@@ -41,6 +41,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // F2: Admin → Menu (categories, dishes, option groups) and Admin → Settings → Tax rates
         'menu.manage' => ['manager'],
+
+        // F5: Admin → Print jobs (failed prints, Print again)
+        'print_jobs.manage' => ['manager'],
     ];
 
     public function run(): void

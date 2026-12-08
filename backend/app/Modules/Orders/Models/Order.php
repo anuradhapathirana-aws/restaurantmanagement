@@ -35,6 +35,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int $adults buffet guests
  * @property int $children
  * @property string $terminal_id
+ * @property string|null $shift_id
+ * @property string $opened_by
+ * @property string|null $note the order note, printed on its tickets ("NOTE: …")
+ * @property CarbonInterface|null $bill_printed_at
  * @property DiscountType|null $discount_type
  * @property string|null $discount_value
  * @property string $service_rate

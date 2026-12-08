@@ -10,6 +10,8 @@ import { toast } from '@/stores/toast'
 import { homeView, resolveView, type View } from './nav'
 import { SignInScreen } from '@/features/auth/components/SignInScreen'
 import { OrderScreen } from '@/features/orders/components/OrderScreen'
+import { KitchenDisplay } from '@/features/kitchen/components/KitchenDisplay'
+import { KdsScreen } from '@/features/kitchen/components/KitchenScreens'
 import { Placeholder } from './screens'
 import { Shell } from './Shell'
 
@@ -56,7 +58,14 @@ export function posRouter(): PosRouter {
         ...SCREENS.map((s) => ({
           path: `/${s.view}`,
           loader: guard(s.view),
-          element: s.view === 'order' ? <OrderScreen /> : <Placeholder title={s.title} feature={s.feature} />,
+          element:
+            s.view === 'order' ? (
+              <OrderScreen />
+            ) : s.view === 'kitchen' ? (
+              <KitchenDisplay />
+            ) : (
+              <Placeholder title={s.title} feature={s.feature} />
+            ),
         })),
         /* [development only] The shared components in their prototype states (f00.md §3.6). Not in production builds. */
         ...(import.meta.env.DEV
@@ -76,8 +85,8 @@ export function posRouter(): PosRouter {
         { path: '*', loader: () => redirect('/order') },
       ],
     },
-    /* Kitchen and bar screens (/kds?station=kitchen|bar) have no rail: F5. */
-    { path: '/kds', element: <Placeholder title="Kitchen display" feature="F5" /> },
+    /* A KDS device's kitchen or bar screen (/kds?station=kitchen|bar): no rail, no sign-in (F5 D3). */
+    { path: '/kds', element: <KdsScreen /> },
   ])
   return router
 }

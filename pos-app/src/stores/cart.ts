@@ -24,6 +24,7 @@ import {
   type LineOption,
 } from '@/features/orders/cartRules'
 import { emptyGuest } from '@/features/orders/guest'
+import { applySent, type SentOrder } from '@/features/orders/send'
 import {
   changeCount,
   chooseSession,
@@ -55,6 +56,8 @@ interface UndoEntry {
 
 interface CartState extends Saved {
   hydrated: boolean
+  /** The order whose Send is on its way: its Send button waits (no double send). */
+  sending: string | null
   /** The line that just changed: it flashes and scrolls into view (n re-triggers it). */
   flash: { lineId: string; n: number } | null
   undo: UndoEntry | null
@@ -62,6 +65,7 @@ interface CartState extends Saved {
 
 export const useCart = create<CartState>(() => ({
   hydrated: false,
+  sending: null,
   orderType: 'dine_in',
   activeId: null,
   orders: {},
@@ -382,4 +386,34 @@ export function addBuffetCover(index: MenuIndex, itemId: string, qty: number, gr
   }))
   if (done.switched) toast(`${done.switched.name} buffet prices applied.`)
   return true
+}
+
+/* ---------- Send (spec §5) ---------- */
+
+export function setSending(orderId: string | null): void {
+  useCart.setState({ sending: orderId })
+}
+
+/** The server's answer to a Send: the order number and each line's ticket. */
+export function applySentOrder(orderId: string, sent: SentOrder): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? putOrder(s, applySent(order, sent)) : {}
+  })
+}
+
+export type AfterStep = 'stay' | 'clear' | 'tables'
+
+/**
+ * What the cart does after Send or Print bill (orders.after_send / after_bill; prototype
+ * afterStep). The order stays open under Open orders. Returns the toast's extra sentence.
+ * "tables" opens the floor plan with F6; until then it clears like "clear".
+ */
+export function afterStep(orderId: string, step: AfterStep, tablesOn: boolean, label: string): string {
+  const s = useCart.getState()
+  const order = s.orders[orderId]
+  if (step === 'stay' || !order || s.activeId !== orderId) return ''
+  if (order.type === 'dine_in' && tablesOn) useCart.setState({ activeId: null })
+  else useCart.setState((st) => newDraft(st, order.type))
+  return ` ${label} is under Open orders.`
 }
