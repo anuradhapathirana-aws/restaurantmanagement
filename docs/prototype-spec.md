@@ -212,6 +212,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
 | Receptionist | no | no | yes (front desk drawer) | no | yes |
 | Manager | yes | yes | yes | yes | yes |
 
+- **Table reservations** (§8): cashiers and managers book, cancel, mark no-shows and change tables; waiters only open a reservation, seat the guests and give a table to a walk-in.
 - A cashier can still **charge a bill to a checked-in room** (§10). It reads the in-house guest list but can't open Rooms.
 - Kitchen and Bar roles use the KDS screens only (`/kds`).
 - The admin sets each user's role in the admin panel. Permissions are `module.action` (spatie/laravel-permission).
@@ -639,6 +640,7 @@ The edition and module flags come from the **installation profile** ([`installat
 
 Domain rules are in `architecture-plan.md` §3.2. This section covers the screens.
 
+- **Who:** cashiers and managers book, cancel, mark no-shows and change tables (`reservations.book`; the advance needs a cash drawer). Waiters don't see **Reserve a table**, **Change tables**, **Cancel booking** or **No-show**; they can open a reservation, reprint its advance receipt, seat the guests and give a table to a walk-in (`reservations.seat`). Added Dec 2026 (owner).
 - **Start:** **Reserve a table** (floor plan or Open orders) puts the floor plan in **reserve mode**.
   - Banner: "Reserve a table: tap one or more tables. A table can be booked for later even if it is busy now."
   - Picked tiles show a numbered check in the bottom-right corner.
@@ -646,6 +648,7 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
 - **Reserve dialog** (`xwide`, two columns, **no scrolling**):
   - **Left column:**
     - Guest name, Phone.
+    - **Save to guest list** chip under them, with the same rules and tooltips as §3.1: off by default; disabled until a name and a phone (9+ digits) are typed ("Enter a name and phone first."); "Only when the guest agrees. Their name and phone are kept for next time."; changing the phone turns it off. A phone that matches a saved guest shows "Saved guest: {name}." with **Use these details** (fills the name, turns the chip on). Chip off = kept for this booking only; on = saved. Name and phone are always required, so there are no anonymous bookings. Added Dec 2026 (owner, `database-plan.md` §4).
     - Date (today or later), Time (30-min slots 11:00–22:30, default 20:00), Guests stepper (1–30; default = seats picked).
     - **Tables** chips (all tables, each with its style icon and seat count). The picked ones are on; more can be added to merge. Tables already reserved within 2 hours are disabled.
     - The tables legend says "T3 + T4, seats 8" or "Seats 4, 6 guests: add a table", plus "Held 2 hours either side."
@@ -676,6 +679,10 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - Today's bookings mark their tables **Reserved** on the floor plan.
 - **Reservation dialog** (opened from Open orders or by tapping a reserved tile):
   - Shows table, phone, advance (amount, method, receipt), note, "Booked by Nimali, 16:40".
+  - **Change tables** (small button beside the table; added Dec 2026, owner) opens "Change tables for RS-0012" (sub as the reservation's): the same table chips and legend as the Reserve dialog, tables clashing with *other* bookings disabled; error line; **Back** (to the reservation) and **Save tables** (primary).
+    - Errors: "Choose a table.", "The selected tables seat 4. Add a table for 6 guests.", "A selected table is already reserved around this time."
+    - Saved: back to the reservation dialog; toast "RS-0012 is now at T5 + T6. Reprint the advance receipt if the guest needs it."
+    - This is how a booking that gave its table to a walk-in gets a new one, and how it moves off a table that is still occupied.
   - **Buttons:**
     - **Cancel booking**
     - **No-show** (today only)
@@ -687,6 +694,7 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
     - "This booking is for another day. Seat the guests on the day."
 - **Outcomes:**
   - **Seat:** opens a dine-in order on the booked tables with the name, phone, note and advance. The cart shows **Balance due**.
+    - An advance bigger than the bill: Balance due is LKR 0.00 and **Complete payment** closes the bill with no tenders. The rest goes back to the guest by the advance's method (cash leaves this till's drawer, which opens) and the receipt shows "Advance returned 3,312.60". Cash-up counts it as an advance refund. No manager PIN: the guest is owed it.
   - **No-show:** the advance is kept, and the table becomes free.
   - **Cancel:** a choice between **Keep advance** and **Refund LKR x**. A refund needs manager approval, with the reasons Cancelled in time / Hotel cancelled / Goodwill.
   - **Walk-in:** the table goes to a new order. The booking loses that table and must get a new one.
@@ -775,6 +783,7 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - Subtotal, item discounts, order discount, service charge 10%, VAT 18%, **TOTAL LKR**.
   - **Rounding** line, only when cash rounding is switched on and the amount is not zero (off by default, so the prototype shows none).
   - With an advance, also "Advance paid ADV-…" and **BALANCE LKR**.
+  - An advance bigger than the bill: BALANCE LKR 0.00, then "Advance returned 3,312.60" (§8).
   - Split part, tenders and change.
   - "Thank you. Come again!"
   - The address and phone come from settings **[the real address is still needed from the client]**.

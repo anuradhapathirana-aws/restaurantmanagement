@@ -208,6 +208,8 @@ Rules:
 | `advance_quick_amounts` | list money | [5000, 10000] | O |
 | `refund_cutoff_hours` | int | 24 | O |
 
+- Built in F8 (`ReservationSettings`, registered by the Tables module, so it has no tab with Tables off; manager-editable; sent to terminals). `hold_hours` holds each table that long before and after the booking time; another booking clashes when its time falls inside the hold. The advance receipt prints "Cancel at least {refund_cutoff_hours} hours before for a full refund." No anonymous bookings (owner, F8 D1), so there is no privacy setting for them.
+
 ### rooms (module Rooms)
 | Key | Type | Default | Scope |
 |---|---|---|---|
@@ -271,7 +273,6 @@ Not in the prototype; these defaults are proposed in [`inventory-plan.md`](inven
 | Key | Type | Default | Scope | Notes |
 |---|---|---|---|---|
 | `unsaved_details_days` | int | 30 | G | |
-| `allow_anonymous_reservations` | bool | true | G | |
 | `phone_country_code` | int 1–999 | 94 | G | (F3) a local number (`077 123 4567`) is matched as `+94771234567`, so a saved guest is found however the number is typed |
 
 ### sync (module Sync, only with the cloud node)

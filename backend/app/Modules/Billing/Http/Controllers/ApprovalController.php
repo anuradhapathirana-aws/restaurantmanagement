@@ -16,7 +16,7 @@ final class ApprovalController
 {
     public function __invoke(GrantApprovalRequest $request, GrantApproval $grant): JsonResponse
     {
-        /** @var array{action: string, order_id: string, line_id?: string|null, reason_id: string, pin?: string|null, discount?: array{type: string, value: string|int|float}|null, amount?: string|int|float|null} $data */
+        /** @var array{action: string, order_id?: string|null, advance_id?: string|null, line_id?: string|null, reason_id: string, pin?: string|null, discount?: array{type: string, value: string|int|float}|null, amount?: string|int|float|null} $data */
         $data = $request->validated();
         $approval = $grant->handle(CurrentTerminal::of($request), CurrentStaff::user($request), $data);
 

@@ -79,8 +79,20 @@ export function orderFromServer(detail: OrderDetail, tables: TableRef[], local?:
           locked: true,
         }
       : (local?.split ?? null),
+    advance: advanceOf(detail),
   }
 }
+
+/** The order's advance as the cart keeps it (F8), or null. */
+export const advanceOf = (order: SeatedOrder): DraftOrder['advance'] =>
+  order.advance
+    ? {
+        number: order.advance.number,
+        amount: order.advance.amount,
+        reservationId: order.advance.reservation_id ?? '',
+        reservation: order.advance.reservation,
+      }
+    : null
 
 /** A table just seated: an empty order with the server's number and guests. */
 export function seatedOrder(order: SeatedOrder, table: TableRef, now: number): DraftOrder {

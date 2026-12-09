@@ -3,8 +3,10 @@
 namespace App\Modules\Billing\Support;
 
 use App\Core\Models\Terminal;
+use App\Core\Settings\ResolvedSettings;
 use App\Core\Settings\SettingsRepository;
 use App\Models\User;
+use App\Modules\Billing\Models\Advance;
 use App\Modules\Billing\Models\Payment;
 use App\Modules\Billing\Models\Receipt;
 use App\Modules\Menu\Models\TaxRate;
@@ -37,7 +39,7 @@ final class BillPaper
      *               business: array{name: string|null, legal_name: string|null, address: string|null, phone: string|null, tax_reg_no: string|null, header_lines: list<string>, show_logo: bool},
      *               lines: list<array{quantity: int, name: string, amount: string, options: list<string>, discount_percent: string|null, discount_amount: string|null}>,
      *               subtotal: string, item_discounts: string|null, order_discount: array{label: string, amount: string}|null, service: array{label: string, amount: string}|null,
-     *               taxes: list<array{label: string, amount: string}>, total: string, rounding: string|null, advance: null, balance: null,
+     *               taxes: list<array{label: string, amount: string}>, total: string, rounding: string|null, advance: array{number: string, amount: string, returned: string|null}|null, balance: string|null,
      *               part: array{label: string, amount: string}|null, tenders: list<array{name: string, amount: string}>, change: string|null, footer: string|null}
      */
     public function for(Order $order, Terminal $terminal, User $staff, ?Receipt $receipt = null): array
@@ -47,6 +49,8 @@ final class BillPaper
         $lines = $order->lines()->where('status', '!=', LineStatus::Voided)->with('modifiers')->get();
         $payments = $receipt === null ? collect() : $receipt->payments()->with('method')->get();
         $part = $receipt?->part;
+        $advance = BigDecimal::of($order->advance_applied ?? '0')->isZero() ? null
+            : Advance::query()->where('used_on_order_id', $order->getKey())->first();
         $rounding = BigDecimal::of($order->rounding_amount)->plus($payments->reduce(fn (BigDecimal $a, Payment $p): BigDecimal => $a->plus($p->rounding_amount), BigDecimal::zero()));
 
         return [
@@ -59,15 +63,7 @@ final class BillPaper
             'guests' => $order->guests,
             'staff' => $staff->shortName(),
             'terminal' => $terminal->code,
-            'business' => [
-                'name' => $s->string('business.name'),
-                'legal_name' => $s->string('business.legal_name'),
-                'address' => $s->string('business.address'),
-                'phone' => $s->string('business.phone'),
-                'tax_reg_no' => $s->string('business.tax_reg_no'),
-                'header_lines' => array_map('strval', $s->list('receipts.header_lines')),
-                'show_logo' => $s->bool('receipts.show_logo'),
-            ],
+            'business' => self::business($s),
             'lines' => $lines->map(fn (OrderLine $l): array => [
                 'quantity' => $l->quantity,
                 'name' => $l->item_name,
@@ -89,8 +85,13 @@ final class BillPaper
             'taxes' => $this->taxes($order),
             'total' => $order->total,
             'rounding' => $rounding->isZero() ? null : (string) $rounding->toScale(2),
-            'advance' => null, // F8: "Advance paid ADV-…" and BALANCE LKR
-            'balance' => null,
+            // F8: "Advance paid ADV-000231 -5,000.00", "Advance returned 3,312.60" (D5) and BALANCE LKR
+            'advance' => $advance === null ? null : [
+                'number' => $advance->number,
+                'amount' => $order->advance_applied,
+                'returned' => $this->returned($order),
+            ],
+            'balance' => $advance === null ? null : $order->balance_due,
             'part' => $part === null ? null : ['label' => $part->label(), 'amount' => $part->total],
             'tenders' => $payments->map(fn (Payment $p): array => [
                 'name' => $p->method->name,
@@ -98,6 +99,32 @@ final class BillPaper
             ])->values()->all(),
             'change' => $receipt === null || BigDecimal::of($receipt->change_given)->isZero() ? null : $receipt->change_given,
             'footer' => $s->string('receipts.footer'),
+        ];
+    }
+
+    /** The part of the advance bigger than the bill, returned to the guest (spec §8), or null. */
+    private function returned(Order $order): ?string
+    {
+        $over = BigDecimal::of($order->advance_applied ?? '0')->minus($order->total);
+
+        return $over->isPositive() ? (string) $over->toScale(2) : null;
+    }
+
+    /**
+     * The business block at the top of every slip (bill, receipt, advance receipt).
+     *
+     * @return array{name: string|null, legal_name: string|null, address: string|null, phone: string|null, tax_reg_no: string|null, header_lines: list<string>, show_logo: bool}
+     */
+    public static function business(ResolvedSettings $s): array
+    {
+        return [
+            'name' => $s->string('business.name'),
+            'legal_name' => $s->string('business.legal_name'),
+            'address' => $s->string('business.address'),
+            'phone' => $s->string('business.phone'),
+            'tax_reg_no' => $s->string('business.tax_reg_no'),
+            'header_lines' => array_map('strval', $s->list('receipts.header_lines')),
+            'show_logo' => $s->bool('receipts.show_logo'),
         ];
     }
 

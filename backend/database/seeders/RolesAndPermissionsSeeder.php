@@ -53,6 +53,11 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // F10: Admin → Payment methods (the chips of the payment dialog)
         'payment_methods.manage' => ['manager'],
+
+        // F8: table reservations with an advance (spec §8, owner D4). The advance needs a cash
+        // drawer, so waiters don't book; they seat arrived guests and give a table to a walk-in.
+        'reservations.book' => ['manager', 'cashier'],          // book, cancel, no-show, change tables
+        'reservations.seat' => ['manager', 'cashier', 'waiter'], // seat the guests, give a table to a walk-in
     ];
 
     public function run(): void

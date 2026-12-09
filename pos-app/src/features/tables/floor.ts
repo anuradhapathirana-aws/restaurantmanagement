@@ -35,10 +35,10 @@ export const isWide = (t: Pick<FloorTable, 'seats'>): boolean => t.seats >= 6
 
 export type TileState = 'free' | 'occ' | 'billed' | 'res'
 
-/** Reserved comes with F8: until then a table is free, occupied or waiting to pay. */
+/** Occupied or waiting to pay while it has an order; else Reserved when booked for today (F8); else free. */
 export function tileState(t: FloorTable): TileState {
   if (t.order) return t.order.status === 'bill_printed' ? 'billed' : 'occ'
-  return 'free'
+  return t.reserved ? 'res' : 'free'
 }
 
 export const STATE_LABEL: Record<TileState, string> = {

@@ -534,6 +534,18 @@ export function BillSlip({ paper, fmt }: { paper: BillPaper; fmt: Formatters }) 
         <PaperRow key={t.label} label={t.label} value={fmt.num2(t.amount)} />
       ))}
       <PaperRow label="TOTAL LKR" value={fmt.num2(paper.total)} big />
+      {paper.advance ? (
+        <>
+          <PaperRow
+            label={`Advance paid ${paper.advance.number}`}
+            value={`-${fmt.num2(paper.advance.amount)}`}
+          />
+          <PaperRow label="BALANCE LKR" value={fmt.num2(paper.balance ?? '0')} big />
+          {paper.advance.returned ? (
+            <PaperRow label="Advance returned" value={fmt.num2(paper.advance.returned)} />
+          ) : null}
+        </>
+      ) : null}
       {paper.rounding ? <PaperRow label="Rounding" value={fmt.num2(paper.rounding)} /> : null}
       {paper.part ? (
         <>

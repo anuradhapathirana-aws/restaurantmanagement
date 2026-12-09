@@ -13,6 +13,7 @@ use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Events\OrderChanged;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderLine;
+use App\Modules\Tables\Support\Reservations;
 use App\Modules\Tables\Support\Seating;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -47,6 +48,9 @@ final class MergeTables
             $orders = [];
             foreach ($tableIds as $id) {
                 $order = Seating::orderAt($tables[$id]);
+                if ($order === null) {
+                    Reservations::assertNotReservedToday($tables[$id], Reservations::RESERVED);
+                }
                 if ($order !== null) {
                     Seating::assertOpen($order);
                     SplitLock::assertOpen($order->getKey(), SplitLock::ITEMS);

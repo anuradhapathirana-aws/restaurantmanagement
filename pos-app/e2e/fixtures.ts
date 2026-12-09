@@ -73,6 +73,15 @@ export const CONFIG = {
       'privacy.phone_country_code': 94,
       'cashup.opening_float_default': '10000.00',
       'cashup.float_quick_amounts': ['5000.00', '10000.00', '15000.00', '20000.00'],
+      'reservations.hold_hours': '2.00',
+      'reservations.slot_minutes': 30,
+      'reservations.first_slot': '11:00',
+      'reservations.last_slot': '22:30',
+      'reservations.default_time': '20:00',
+      'reservations.max_guests': 30,
+      'reservations.advance_per_guest': '1000.00',
+      'reservations.advance_quick_amounts': ['5000.00', '10000.00'],
+      'reservations.refund_cutoff_hours': 24,
     },
   },
   catalog_versions: { menu: 1 },
@@ -81,8 +90,16 @@ export const CONFIG = {
 
 /* The prototype's STAFF and PERMS (spec §0.7), each with their own PIN, as the development seeder. */
 const PERMS = {
-  cashier: ['pos.use', 'orders.bill', 'orders.pay', 'drawer.open', 'cashup.close'],
-  waiter: ['pos.use', 'orders.bill'],
+  cashier: [
+    'pos.use',
+    'orders.bill',
+    'orders.pay',
+    'drawer.open',
+    'cashup.close',
+    'reservations.book',
+    'reservations.seat',
+  ],
+  waiter: ['pos.use', 'orders.bill', 'reservations.seat'],
   reception: ['rooms.book', 'rooms.checkin', 'drawer.open', 'cashup.close'],
   manager: [
     'pos.use',
@@ -93,6 +110,8 @@ const PERMS = {
     'approvals.grant',
     'rooms.book',
     'rooms.checkin',
+    'reservations.book',
+    'reservations.seat',
   ],
 } as const
 
@@ -131,6 +150,11 @@ export const REASONS = {
     { id: 'r-left', label: 'Customer left' },
     { id: 'r-mistake', label: 'Entered by mistake' },
   ],
+  reservation_cancel: [
+    { id: 'r-in-time', label: 'Cancelled in time' },
+    { id: 'r-hotel', label: 'Hotel cancelled' },
+    { id: 'r-goodwill', label: 'Goodwill' },
+  ],
 }
 
 export type StaffShort = (typeof STAFF)[number]['short']
@@ -159,6 +183,10 @@ export async function pairTerminal(page: Page, config: object = CONFIG): Promise
   )
   // The rail's Tables badge reads the floor plan; tests of the floor route their own.
   await page.route('**/api/tables', (route) => route.fulfill({ json: { data: { sections: [] } } }))
+  // Open orders' count reads the bookings (F8); tests of reservations route their own.
+  await page.route('**/api/reservations', (route) => route.fulfill({ json: { data: [] } }))
+  // The payment dialogs' method chips load on every screen; tests of payment route their own.
+  await page.route('**/api/payment-methods', (route) => route.fulfill({ json: { data: [] } }))
   await page.route('**/api/reasons', (route) => route.fulfill({ json: { data: REASONS } }))
   await page.route('**/api/auth/staff', (route) =>
     route.fulfill({

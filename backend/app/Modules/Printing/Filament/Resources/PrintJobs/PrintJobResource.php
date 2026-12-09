@@ -2,6 +2,7 @@
 
 namespace App\Modules\Printing\Filament\Resources\PrintJobs;
 
+use App\Modules\Billing\Models\Advance;
 use App\Modules\Billing\Models\Receipt;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Orders\Models\Order;
@@ -121,7 +122,7 @@ class PrintJobResource extends Resource
     {
         return match (true) {
             $record->document === PrintDocument::Drawer => $record->document->getLabel(),
-            $record->printable instanceof KitchenTicket, $record->printable instanceof Receipt => $record->printable->number,
+            $record->printable instanceof KitchenTicket, $record->printable instanceof Receipt, $record->printable instanceof Advance => $record->printable->number,
             $record->printable instanceof Order => "Bill, order {$record->printable->number}",
             default => $record->document->getLabel(),
         };

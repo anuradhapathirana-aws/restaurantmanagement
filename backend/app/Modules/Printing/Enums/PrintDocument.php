@@ -4,7 +4,7 @@ namespace App\Modules\Printing\Enums;
 
 use Filament\Support\Contracts\HasLabel;
 
-/** What a print job prints. Bills, receipts and the drawer pulse come with F10; advance receipts and reports with F8 and F11. */
+/** What a print job prints. Bills, receipts and the drawer pulse come with F10, advance receipts with F8, reports with F11. */
 enum PrintDocument: string implements HasLabel
 {
     case Kot = 'kot';

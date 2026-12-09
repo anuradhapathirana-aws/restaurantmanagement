@@ -27,17 +27,7 @@ final class BillRenderer
         $biz = $paper['business'];
 
         for ($copy = 0; $copy < max(1, $copies); $copy++) {
-            $p->initialize();
-            $p->setJustification(Printer::JUSTIFY_CENTER);
-            if ($biz['show_logo'] && $biz['name'] !== null) {
-                $p->setTextSize(2, 2);
-                $p->text(wordwrap($biz['name'], intdiv($width, 2), "\n", true)."\n");
-                $p->setTextSize(1, 1);
-            }
-            foreach (array_filter([$biz['legal_name'], $biz['address'], $biz['phone'] !== null ? "Tel: {$biz['phone']}" : null, ...$biz['header_lines'], $biz['tax_reg_no'] !== null ? "VAT reg. no. {$biz['tax_reg_no']}" : null]) as $line) {
-                $p->text(wordwrap((string) $line, $width, "\n", true)."\n");
-            }
-            $p->setJustification(Printer::JUSTIFY_LEFT);
+            $this->business($p, $biz, $width);
             $p->text($rule);
             $p->text($row($paper['heading'], $paper['time']));
             $p->text($paper['label'].($paper['guests'] > 0 ? ", guests: {$paper['guests']}" : '')."\n");
@@ -71,6 +61,17 @@ final class BillRenderer
             $p->text($row('TOTAL LKR', $money($paper['total'])));
             $p->setTextSize(1, 1);
             $p->setEmphasis(false);
+            if ($paper['advance'] !== null) {
+                $p->text($row("Advance paid {$paper['advance']['number']}", '-'.$money($paper['advance']['amount'])));
+                $p->setEmphasis(true);
+                $p->setTextSize(1, 2);
+                $p->text($row('BALANCE LKR', $money((string) $paper['balance'])));
+                $p->setTextSize(1, 1);
+                $p->setEmphasis(false);
+                if (($paper['advance']['returned'] ?? null) !== null) {
+                    $p->text($row('Advance returned', $money($paper['advance']['returned'])));
+                }
+            }
             if ($paper['rounding'] !== null) {
                 $p->text($row('Rounding', $money($paper['rounding'])));
             }
@@ -102,6 +103,74 @@ final class BillRenderer
         $p->close();
 
         return $bytes;
+    }
+
+    /**
+     * An advance receipt (spec §8, prototype paperAdvance): ADVANCE RECEIPT, its number, the
+     * booking's rows, ADVANCE LKR, Paid by, the refund note and who took it.
+     *
+     * @param  array{number: string, business: array{name: string|null, legal_name: string|null, address: string|null, phone: string|null, tax_reg_no: string|null, header_lines: list<string>, show_logo: bool},
+     *               rows: list<array{0: string, 1: string}>, amount: string, method: string, note: string, taken: string}  $paper  AdvancePaper::for()
+     */
+    public function advance(array $paper, int $paperMm = 80, int $copies = 1): string
+    {
+        $width = $paperMm >= 80 ? 48 : 32;
+        $connector = new MemoryPrintConnector;
+        $p = new Printer($connector);
+        $rule = str_repeat('-', $width)."\n";
+
+        for ($copy = 0; $copy < max(1, $copies); $copy++) {
+            $this->business($p, $paper['business'], $width);
+            $p->setJustification(Printer::JUSTIFY_CENTER);
+            $p->text("ADVANCE RECEIPT\n");
+            $p->setEmphasis(true);
+            $p->setTextSize(1, 2);
+            $p->text($paper['number']."\n");
+            $p->setTextSize(1, 1);
+            $p->setEmphasis(false);
+            $p->setJustification(Printer::JUSTIFY_LEFT);
+            $p->text($rule);
+            foreach ($paper['rows'] as [$label, $value]) {
+                $p->text($this->row($label, $value, $width));
+            }
+            $p->text($rule);
+            $p->setEmphasis(true);
+            $p->setTextSize(1, 2);
+            $p->text($this->row('ADVANCE LKR', number_format((float) $paper['amount'], 2), $width));
+            $p->setTextSize(1, 1);
+            $p->setEmphasis(false);
+            $p->text($this->row('Paid by', $paper['method'], $width));
+            $p->text($rule);
+            $p->text(wordwrap($paper['note'], $width, "\n", true)."\n");
+            $p->text($paper['taken']."\n");
+            $p->feed(2);
+            $p->cut();
+        }
+
+        $bytes = $connector->getData();
+        $p->close();
+
+        return $bytes;
+    }
+
+    /**
+     * The top of every slip: the business name for the logo, address, phone, header lines, VAT no.
+     *
+     * @param  array{name: string|null, legal_name: string|null, address: string|null, phone: string|null, tax_reg_no: string|null, header_lines: list<string>, show_logo: bool}  $biz
+     */
+    private function business(Printer $p, array $biz, int $width): void
+    {
+        $p->initialize();
+        $p->setJustification(Printer::JUSTIFY_CENTER);
+        if ($biz['show_logo'] && $biz['name'] !== null) {
+            $p->setTextSize(2, 2);
+            $p->text(wordwrap($biz['name'], intdiv($width, 2), "\n", true)."\n");
+            $p->setTextSize(1, 1);
+        }
+        foreach (array_filter([$biz['legal_name'], $biz['address'], $biz['phone'] !== null ? "Tel: {$biz['phone']}" : null, ...$biz['header_lines'], $biz['tax_reg_no'] !== null ? "VAT reg. no. {$biz['tax_reg_no']}" : null]) as $line) {
+            $p->text(wordwrap((string) $line, $width, "\n", true)."\n");
+        }
+        $p->setJustification(Printer::JUSTIFY_LEFT);
     }
 
     /** The cash drawer's pulse (pin 2), nothing printed. */

@@ -527,7 +527,7 @@ Table reservation_tables {
   dining_table_id ulid [not null, ref: > dining_tables.id]
   hold_from datetime [not null, note: 'reserved_for - 2h']
   hold_until datetime [not null, note: 'reserved_for + 2h']
-  released_at timestamp [note: 'table given to a walk-in / booking ended']
+  released_at timestamp [note: 'table given to a walk-in, moved by Change tables, or booking ended']
   Indexes {
     (dining_table_id, hold_from, hold_until)
     table_reservation_id
@@ -897,9 +897,11 @@ Table advances {
   shift_id ulid [not null, ref: > shifts.id, note: 'shift that took it']
   terminal_id ulid [not null, ref: > terminals.id]
   taken_by ulid [not null, ref: > users.id]
-  used_on_order_id ulid [ref: > orders.id]
+  used_on_order_id ulid [ref: > orders.id, note: 'the order it is on: set when seated, cleared if that order is voided / released (F8)']
   used_at timestamp
+  returned_amount decimal(12,2) [default: 0, note: 'the part of a used advance bigger than the bill, paid back to the guest by its method (F8 D5); cash leaves the paying till, cash-up counts it as an advance refund']
   settled_shift_id ulid [ref: > shifts.id, note: 'shift that used / refunded / kept it']
+  settled_by ulid [ref: > users.id, note: 'who used / refunded / kept it (F8)']
   refund_approval_id ulid [ref: > approvals.id]
   settled_at timestamp
   Indexes {

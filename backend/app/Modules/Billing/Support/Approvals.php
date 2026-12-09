@@ -9,8 +9,8 @@ use Brick\Math\BigDecimal;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Checks the approval a discount or void carries (F9 D1). An approval is one manager decision:
- * this action, on this order or line, for this value, from this terminal. Using it again for
+ * Checks the approval a discount, void or advance refund (F8) carries (F9 D1). An approval is one
+ * manager decision: this action, on this order, line or advance, for this value, from this terminal. Using it again for
  * the same thing (a retried Send, an outbox replay) is the same decision, so it is accepted.
  */
 final class Approvals
@@ -18,7 +18,7 @@ final class Approvals
     public const MISSING = 'This needs a manager\'s approval. Ask a manager again.';
 
     /**
-     * @param  'order'|'order_line'  $subjectType
+     * @param  'order'|'order_line'|'advance'  $subjectType
      * @param  array{type: string, value: string}|null  $discount  the discount it must have approved
      *
      * @throws ValidationException

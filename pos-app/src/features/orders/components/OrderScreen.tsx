@@ -14,7 +14,6 @@ import {
   addToOrder,
   chooseOrderType,
   hydrateCart,
-  openOrderCount,
   saveNote,
   splitGuard,
   useCart,
@@ -22,7 +21,7 @@ import {
 import { can as canDo, useSession } from '@/stores/session'
 import { useTerminal } from '@/stores/terminal'
 import { toast } from '@/stores/toast'
-import { lastOpenLine, payable, rulesFrom, tileBadges, totals, DEFAULT_RULES } from '../cartRules'
+import { balanceDue, lastOpenLine, rulesFrom, tileBadges, totals, DEFAULT_RULES } from '../cartRules'
 import { rateLabel, useFormatters } from '../format'
 import { BarcodeScanner, looksLikeBarcode } from '../scanner'
 import { CartPanel, type CartView } from './CartPanel'
@@ -57,6 +56,7 @@ import {
   type PayContext,
 } from '@/features/billing/payFlow'
 import { useQueryClient } from '@tanstack/react-query'
+import { useOpenOrdersCount } from '@/features/tables/openOrders'
 import { pickNewTable } from '@/features/tables/pick'
 import { FreeTablesBar } from '@/features/tables/components/FreeTablesBar'
 
@@ -96,6 +96,7 @@ export function OrderScreen() {
   const activeId = useCart((s) => s.activeId)
   const order = activeOrder({ orders, activeId })
   const sending = useCart((s) => s.sending)
+  const openCount = useOpenOrdersCount()
   const sentTickets = useSentTickets()
   const kdsOn = config?.installation.modules.kds !== false
   const reasons = useReasons()
@@ -390,7 +391,7 @@ export function OrderScreen() {
           label: view.title,
           labelOf: (o) =>
             orderLabel(o, { typeLabel: view.typeLabel, tablesOn, buffetSession: session?.name }),
-          due: payable(view.totals),
+          due: balanceDue(view.totals, order.advance),
           tablesOn,
           afterBill: (settings?.string('orders.after_bill') ?? 'stay') as AfterStep,
           qc,
@@ -401,7 +402,7 @@ export function OrderScreen() {
     if (!order || !view) return
     if (act === 'reprint') updateModal({ kind: 'reprint', orderId: order.id, label: view.title })
     else if (act === 'discount') openOrderDiscount(order.id)
-    else if (act === 'split') openSplit(order.id, view.title, payable(view.totals))
+    else if (act === 'split') openSplit(order.id, view.title, balanceDue(view.totals, order.advance))
     else openVoidOrder(order.id)
   }
 
@@ -470,7 +471,7 @@ export function OrderScreen() {
         view={view}
         tableStep={orderType === 'dine_in' && tablesOn}
         dineNoTable={dineNoTable}
-        openCount={openOrderCount({ orders, activeId })}
+        openCount={openCount}
         canPay={userCan('orders.pay')}
         canSend={userCan('orders.bill')}
         sending={!!order && sending === order.id}

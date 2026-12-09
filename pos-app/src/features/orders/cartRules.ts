@@ -82,6 +82,18 @@ export interface DraftOrder {
   billedAt?: number | null
   /** A split bill (F10): on this terminal until a part is paid, then on the server too. */
   split?: BillSplit | null
+  /** A seated reservation's advance (F8): "Advance ADV-000231 −5,000.00", then Balance due. */
+  advance?: OrderAdvance | null
+}
+
+/** The advance on an order, as the server put it there when the reservation was seated. */
+export interface OrderAdvance {
+  number: string
+  /** Decimal string. */
+  amount: string
+  reservationId: string
+  /** "RS-0012": for "RS-0012 is reserved again with its advance." */
+  reservation: string | null
 }
 
 /** A table as the cart keeps it on a dine-in order (F6). */
@@ -392,6 +404,16 @@ export function totals(
 
 /** What to pay: the total plus any cash rounding. */
 export const payable = (t: Totals): string => add(t.total, t.rounding)
+
+/**
+ * What is left to pay once a reservation's advance is taken off (spec §8; prototype payable):
+ * never below 0. An advance bigger than the bill leaves 0, and the rest goes back to the guest (D5).
+ */
+export function balanceDue(t: Totals, advance: OrderAdvance | null | undefined): string {
+  if (!advance) return payable(t)
+  const left = subtract(payable(t), advance.amount)
+  return compare(left, 0) > 0 ? left : '0.00'
+}
 
 /* ---------------- the helper line (spec §2.6 item 8) ---------------- */
 

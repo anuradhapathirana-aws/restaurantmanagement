@@ -600,6 +600,9 @@ legend small{color:var(--muted);font-weight:400}
 .split-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:13px}
 .summary{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;background:var(--surface-2);border-radius:var(--r-sm);padding:9px 11px;margin:0;font-size:13px}
 .summary dt{color:var(--muted)} .summary dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+/* Reservation dialog: Change tables sits beside the tables it changes, so the footer keeps one row. */
+.summary dd.res-tables{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:-6px 0}
+.summary dd.res-tables .btn{font-weight:600}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
 /* Reserve-a-table dialog: details left, advance right; sized to fit 1366x768 without scrolling. */
 .modal.xwide{width:min(980px,100%)}
@@ -608,6 +611,9 @@ legend small{color:var(--muted);font-weight:400}
 .resv-left{display:flex;flex-direction:column;gap:10px;min-width:0}
 .resv-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .resv-row.three{grid-template-columns:1.2fr .8fr auto}
+/* Save to guest list (F3 chip) under the name and phone; the saved-guest hint sits beside it. */
+.resv-guest{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.resv-guest .optchip[disabled]{opacity:.42;cursor:not-allowed}
 .resv .field input,.resv .field select{min-height:var(--tap-lg)}
 .resv .field .stepper{min-height:var(--tap-lg)}
 .resv .field .stepper button{width:var(--tap-lg);height:var(--tap-lg)}
@@ -759,10 +765,12 @@ function avatarSVG(s) {
 /* A real staff photo (uploaded with the person's consent in the admin panel) replaces the illustration when set: STAFF[i].photo = 'assets/staff-nimali.jpg'. */
 /* The illustration sits under the photo, so a missing photo file falls back to it instead of a broken image. */
 const avatar = (s, cls = '') => `<span class="avatar pic ${cls}">${avatarSVG(s)}${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>`;
-/* Each role sees only its own screens. pos = Order, Tables and Kitchen; rooms = room booking; checkin = check a guest in.
-   Real permission names: pos.use, orders.pay, cashup.close, drawer.open, orders.bill, approvals.grant, rooms.book, rooms.checkin. */
-const PERMS = {cashier:['pos','pay','cashup','drawer','bill'], waiter:['pos','bill'], reception:['rooms','checkin','cashup','drawer'],
-  manager:['pos','pay','cashup','drawer','bill','approve','rooms','checkin']};
+/* Each role sees only its own screens. pos = Order, Tables and Kitchen; rooms = room booking; checkin = check a guest in;
+   reserve = book, cancel, no-show and change tables of a table reservation (the advance needs a drawer, so not waiters).
+   Real permission names: pos.use, orders.pay, cashup.close, drawer.open, orders.bill, approvals.grant, rooms.book, rooms.checkin,
+   reservations.book; seating a reservation and giving its table to a walk-in is reservations.seat (every pos role). */
+const PERMS = {cashier:['pos','pay','cashup','drawer','bill','reserve'], waiter:['pos','bill'], reception:['rooms','checkin','cashup','drawer'],
+  manager:['pos','pay','cashup','drawer','bill','approve','rooms','checkin','reserve']};
 
 const CATS = [
   {id:'pop', name:'Popular'}, {id:'buf', name:'Buffet'}, {id:'sl', name:'Sri Lankan'}, {id:'west', name:'Western'}, {id:'chi', name:'Chinese'},
@@ -1423,7 +1431,7 @@ function tablesView() {
         <div class="legend shapes" aria-label="Table styles">${Object.entries(TABLE_SHAPES).map(([k, s]) => `<span class="lg">${shapeIcon({shape:k})}${s.short === 'Rect' ? 'Rectangle' : s.short === 'O' ? 'Round (O)' : s.short + '-shape'}</span>`).join('')}</div>
       </div>
       <div class="modes">
-        <button class="btn sm primary" data-act="resv-new">Reserve a table</button>
+        ${can('reserve') ? '<button class="btn sm primary" data-act="resv-new">Reserve a table</button>' : ''}
         <button class="btn sm ${S.tableMode === 'merge' ? 'on' : ''}" data-act="mode" data-mode="merge">Merge tables</button>
         <button class="btn sm ${S.tableMode === 'split' ? 'on' : ''}" data-act="mode" data-mode="split">Move items</button>
       </div>
@@ -1665,7 +1673,7 @@ function paperBill(o, receiptNo, tenders, change, part) {
     ${t.svc ? row('Service charge 10%', num2(t.svc)) : ''}
     ${row('VAT 18%', num2(t.vat))}
     ${row('TOTAL LKR', num2(t.total), 'p-big')}
-    ${o.deposit ? `${row(`Advance paid ${o.deposit.receipt}`, '-' + num2(o.deposit.amount))}${row('BALANCE LKR', num2(payable(o)), 'p-big')}` : ''}
+    ${o.deposit ? `${row(`Advance paid ${o.deposit.receipt}`, '-' + num2(o.deposit.amount))}${row('BALANCE LKR', num2(payable(o)), 'p-big')}${o.deposit.amount > t.total ? row('Advance returned', num2(r2(o.deposit.amount - t.total))) : ''}` : ''}
     ${part ? `<hr>${row(`${part.label} pays`, num2(part.amount), 'p-big')}` : ''}
     ${tenders ? `<hr>${tenders.map(x => row(PAY_LABEL[x.method] + (x.method === 'room' ? ' ' + S.bookings.find(b => b.id === x.booking).roomId : ''), num2(x.amount))).join('')}${change > 0 ? row('Change', num2(change)) : ''}` : ''}
     <hr>
@@ -1924,11 +1932,35 @@ function checkinHTML() {
 /* Reserve a table: guest, time, table and an advance taken now. */
 const RES_METHODS = ['cash','visa','master','bank'];
 /* Two columns, no scrolling: booking details on the left, the advance (amount, pad, method) on the right. */
+/* Guest privacy on a booking (database-plan §4): name and phone are always needed to reach the guest.
+   Chip off = kept for this booking only; on = saved to the guest list (only when the guest agrees). No anonymous bookings. */
+function resGuestHTML(c) {
+  const can = !!(c.name.trim() && phoneKey(c.phone));
+  const g = S.server && SAVED_GUESTS[phoneKey(c.phone)];
+  const hint = g && c.name !== g.name ? `<span class="ctx-note">Saved guest: ${esc(g.name)}.</span><button class="btn sm" data-act="rs-guest-use">Use these details</button>` : '';
+  return `<div class="resv-guest" id="rs-guest"><button class="optchip ${c.save && can ? 'on' : ''}" data-act="rs-save" aria-pressed="${!!(c.save && can)}" ${can ? 'title="Only when the guest agrees. Their name and phone are kept for next time."' : 'disabled title="Enter a name and phone first."'}>Save to guest list</button>${hint}</div>`;
+}
+/* The table chips and their legend, shared by Reserve a table and Change tables. Clashing tables are disabled. */
+function resTablesFieldset(c, exceptId) {
+  const seats = c.tableIds.reduce((a, id) => a + TBL(id).seats, 0);
+  const seatNote = !c.tableIds.length ? 'Tap a table below.' : seats < c.guests ? `Seats ${seats}, ${c.guests} guests: add a table.` : `${c.tableIds.join(' + ')}, ${shapeNames(c.tableIds.map(TBL))}, seats ${seats}`;
+  return `<fieldset><legend>Tables <small>(${seatNote}. Held 2 hours either side.)</small></legend>
+          <div class="tchips">${TABLES.map(t => {
+            const busy = resConflict(t.id, c.date, c.time, exceptId);
+            return `<button class="optchip ${c.tableIds.includes(t.id) ? 'on' : ''}" data-act="rs-table" data-id="${t.id}" aria-pressed="${c.tableIds.includes(t.id)}" ${busy ? 'disabled title="Already reserved around this time"' : `title="${shapeOf(t).label} table, ${t.seats} seats"`}>${t.id}<small>${shapeIcon(t)}${t.seats}</small></button>`;
+          }).join('')}</div>
+        </fieldset>`;
+}
+/* The same table checks for a new booking and for Change tables. */
+function resTablesProblem(c, exceptId) {
+  const seats = c.tableIds.reduce((a, id) => a + TBL(id).seats, 0);
+  return !c.tableIds.length ? 'Choose a table.'
+    : seats < c.guests ? `The selected tables seat ${seats}. Add a table for ${c.guests} guests.`
+    : c.tableIds.some(id => resConflict(id, c.date, c.time, exceptId)) ? 'A selected table is already reserved around this time.' : '';
+}
 function resvHTML() {
   const c = S.mctx, dep = Number(c.buf) || 0;
-  const seats = c.tableIds.reduce((a, id) => a + TBL(id).seats, 0);
   const quick = [...new Set([1000 * c.guests, 5000, 10000])];
-  const seatNote = !c.tableIds.length ? 'Tap a table below.' : seats < c.guests ? `Seats ${seats}, ${c.guests} guests: add a table.` : `${c.tableIds.join(' + ')}, ${shapeNames(c.tableIds.map(TBL))}, seats ${seats}`;
   return `${head('Reserve a table', 'Take an advance now. It is deducted from the final bill.')}
     <div class="m-body"><div class="resv">
       <div class="resv-left">
@@ -1936,17 +1968,13 @@ function resvHTML() {
           <label class="field">Guest name<input type="text" id="rs-name" data-rs="name" value="${esc(c.name)}" placeholder="e.g. Mrs. Jayasuriya" aria-label="Guest name"></label>
           <label class="field">Phone<input type="tel" id="rs-phone" data-rs="phone" value="${esc(c.phone)}" placeholder="07X XXX XXXX" aria-label="Phone"></label>
         </div>
+        ${resGuestHTML(c)}
         <div class="resv-row three">
           <label class="field">Date<input type="date" id="rs-date" value="${c.date}" min="${T0}"></label>
           <label class="field">Time<select id="rs-time">${RES_SLOTS.map(s => `<option ${s === c.time ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
           <div class="field">Guests<span class="stepper"><button data-act="rs-guests" data-d="-1" aria-label="Fewer guests">−</button><span>${c.guests}</span><button data-act="rs-guests" data-d="1" aria-label="More guests">+</button></span></div>
         </div>
-        <fieldset><legend>Tables <small>(${seatNote}. Held 2 hours either side.)</small></legend>
-          <div class="tchips">${TABLES.map(t => {
-            const busy = resConflict(t.id, c.date, c.time, c.id);
-            return `<button class="optchip ${c.tableIds.includes(t.id) ? 'on' : ''}" data-act="rs-table" data-id="${t.id}" aria-pressed="${c.tableIds.includes(t.id)}" ${busy ? 'disabled title="Already reserved around this time"' : `title="${shapeOf(t).label} table, ${t.seats} seats"`}>${t.id}<small>${shapeIcon(t)}${t.seats}</small></button>`;
-          }).join('')}</div>
-        </fieldset>
+        ${resTablesFieldset(c, null)}
         <label class="field">Note<input type="text" id="rs-note" data-rs="note" value="${esc(c.note)}" placeholder="e.g. birthday, high chair, window seat" aria-label="Reservation note"></label>
         <div class="err" role="alert">${c.err || ''}</div>
       </div>
@@ -1968,7 +1996,7 @@ function resDetailHTML() {
   return `${head(`Reservation ${r.id}`, `${esc(r.name)}, ${r.guests} guests, ${r.date === T0 ? 'today' : fmtDay(r.date)} at ${r.time}`)}
     <div class="m-body">
       <dl class="summary">
-        <dt>Table</dt><dd>${r.tableIds.length ? `${r.tableIds.join(' + ')}, ${shapeNames(r.tableIds.map(TBL))}` : 'No table yet'}</dd>
+        <dt>Table</dt><dd class="res-tables">${r.tableIds.length ? `${r.tableIds.join(' + ')}, ${shapeNames(r.tableIds.map(TBL))}` : 'No table yet'}${can('reserve') ? '<button class="btn sm" data-act="res-tables">Change tables</button>' : ''}</dd>
         <dt>Phone</dt><dd>${esc(r.phone)}</dd>
         <dt>Advance</dt><dd>${money2(r.deposit)}, ${PAY_LABEL[r.method].toLowerCase()}, receipt ${r.receipt}</dd>
         ${r.note ? `<dt>Note</dt><dd>${esc(r.note)}</dd>` : ''}
@@ -1978,13 +2006,24 @@ function resDetailHTML() {
       ${r.date !== T0 ? '<p class="hint left">This booking is for another day. Seat the guests on the day.</p>' : ''}
     </div>
     <div class="m-foot">
-      <button class="btn" data-act="res-cancel">Cancel booking</button>
-      ${r.date === T0 ? '<button class="btn" data-act="res-noshow">No-show</button>' : ''}
+      ${can('reserve') ? `<button class="btn" data-act="res-cancel">Cancel booking</button>
+      ${r.date === T0 ? '<button class="btn" data-act="res-noshow">No-show</button>' : ''}` : ''}
       <button class="btn" data-act="res-receipt">Advance receipt</button>
       ${c.fromTable ? `<button class="btn" data-act="res-walkin" data-t="${c.fromTable}">Give table to a walk-in</button>` : ''}
       <span class="spacer"></span>
       <button class="btn primary" data-act="res-seat" ${canSeat ? '' : 'disabled'}>Guests arrived, seat them</button>
     </div>`;
+}
+/* Change tables (owner, Dec 2026): give a booking other tables, e.g. after its table went to a walk-in.
+   Same chips, clash rule and seat check as Reserve a table; the booking's own hold is left out of the clash. */
+function resTablesHTML() {
+  const c = S.mctx, r = S.reservations.find(x => x.id === c.resId);
+  return `${head(`Change tables for ${r.id}`, `${esc(r.name)}, ${r.guests} guests, ${r.date === T0 ? 'today' : fmtDay(r.date)} at ${r.time}`)}
+    <div class="m-body">
+      ${resTablesFieldset(c, r.id)}
+      <div class="err" role="alert">${c.err || ''}</div>
+    </div>
+    <div class="m-foot"><button class="btn" data-act="res-tables-back">Back</button><span class="spacer"></span><button class="btn primary" data-act="res-tables-do">Save tables</button></div>`;
 }
 function paperAdvance(r) {
   const row = (a, b, cls = '') => `<div class="p-row ${cls}"><span>${a}</span><span>${b}</span></div>`;
@@ -2113,7 +2152,7 @@ function openOrdersHTML() {
         <span><strong>${esc(orderLabel(o))}</strong>, ${TYPE_LABEL[o.type]}<small>Order ${o.no}, opened ${hhmm(o.openedAt)}${o.status === 'billed' ? ', bill printed' : ''}${unsentCount(o) ? `, ${unsentCount(o)} not sent` : ''}</small></span>
         <span class="num">${money(totals(o).total)}</span></button>`).join('')}
     </div></div>
-    <div class="m-foot"><button class="btn" data-act="close">Close</button><button class="btn primary" data-act="resv-new">Reserve a table</button></div>`;
+    <div class="m-foot"><button class="btn" data-act="close">Close</button>${can('reserve') ? '<button class="btn primary" data-act="resv-new">Reserve a table</button>' : ''}</div>`;
 }
 
 /* ================= on-screen keyboard ================= */
@@ -2769,7 +2808,7 @@ const A = {
   'resv-continue'() {
     const ids = [...(S.resSel || [])], seats = ids.reduce((a, id) => a + TBL(id).seats, 0);
     S.tableMode = null; S.resSel = []; render();
-    S.mctx = {type:'resv', id:null, name:'', phone:'', date:T0, time:'20:00', guests:Math.max(2, Math.min(seats || 2, 30)), tableIds:ids, buf:'', method:'cash', note:'', err:''};
+    S.mctx = {type:'resv', id:null, name:'', phone:'', date:T0, time:'20:00', guests:Math.max(2, Math.min(seats || 2, 30)), tableIds:ids, buf:'', method:'cash', note:'', save:false, err:''};
     S.mctx.buf = String(1000 * S.mctx.guests);
     showModal(resvHTML(), 'xwide');
   },
@@ -2783,22 +2822,22 @@ const A = {
   },
   'resv-cancel-pick'() { S.tableMode = null; S.resSel = []; render(); },
   'rs-guests'(el) { const c = S.mctx; c.guests = Math.min(30, Math.max(1, c.guests + +el.dataset.d)); c.err = ''; refreshModal(resvHTML); },
-  'rs-table'(el) { const c = S.mctx, id = el.dataset.id; c.tableIds = c.tableIds.includes(id) ? c.tableIds.filter(x => x !== id) : [...c.tableIds, id]; c.err = ''; refreshModal(resvHTML); },
+  'rs-table'(el) { const c = S.mctx, id = el.dataset.id; c.tableIds = c.tableIds.includes(id) ? c.tableIds.filter(x => x !== id) : [...c.tableIds, id]; c.err = ''; refreshModal(c.type === 'rest' ? resTablesHTML : resvHTML); },
+  'rs-save'() { S.mctx.save = !S.mctx.save; const gx = $('#rs-guest'); if (gx) gx.outerHTML = resGuestHTML(S.mctx); },
+  'rs-guest-use'() { const c = S.mctx, g = SAVED_GUESTS[phoneKey(c.phone)]; if (!g) return; c.name = g.name; c.save = true; refreshModal(resvHTML); },
   rkey(el) { S.mctx.buf = editBuf(S.mctx.buf, el.dataset.k, 7); refreshModal(resvHTML); },
   'rs-quick'(el) { S.mctx.buf = el.dataset.v; refreshModal(resvHTML); },
   'rs-method'(el) { S.mctx.method = el.dataset.m; refreshModal(resvHTML); },
   'resv-do'() {
-    const c = S.mctx, dep = Number(c.buf) || 0, seats = c.tableIds.reduce((a, id) => a + TBL(id).seats, 0);
+    const c = S.mctx, dep = Number(c.buf) || 0;
     c.err = !c.name.trim() ? 'Enter the guest name.'
       : c.phone.replace(/\D/g, '').length < 9 ? 'Enter a phone number so the guest can be reached.'
-      : !c.tableIds.length ? 'Choose a table.'
-      : seats < c.guests ? `The selected tables seat ${seats}. Add a table for ${c.guests} guests.`
-      : c.tableIds.some(id => resConflict(id, c.date, c.time, null)) ? 'A selected table is already reserved around this time.'
+      : resTablesProblem(c, null) ? resTablesProblem(c, null)
       : c.date === T0 && minsOf(c.time) < new Date().getHours() * 60 + new Date().getMinutes() - 30 ? 'That time has already passed today.'
       : dep <= 0 ? 'Enter the advance amount.' : '';
     if (c.err) { refreshModal(resvHTML); return; }
     const r = {id:'RS-' + pad(++seq.res), receipt:'ADV-' + pad(++seq.adv, 6), status:'booked', name:c.name.trim(), phone:c.phone.trim(), date:c.date, time:c.time,
-      guests:c.guests, tableIds:[...c.tableIds], deposit:dep, method:c.method, note:c.note.trim(), by:S.user.short, createdAt:Date.now()};
+      guests:c.guests, tableIds:[...c.tableIds], deposit:dep, method:c.method, note:c.note.trim(), privacy:c.save ? 'saved' : 'not_saved', by:S.user.short, createdAt:Date.now()};
     S.reservations.push(r);
     if (S.shift) S.shift.advances.push({kind:'in', method:r.method, amount:dep, resId:r.id, at:Date.now()});
     applyResToTables(); closeModal(); render();
@@ -2807,6 +2846,22 @@ const A = {
     toast(`Advance of ${money(dep)} taken. ${r.id} is under Open orders.`);
   },
   'res-open'(el) { S.mctx = {type:'resd', resId:el.dataset.id}; showModal(resDetailHTML(), 'wide'); },
+  'res-tables'() {
+    const r = S.reservations.find(x => x.id === S.mctx.resId);
+    S.mctx = {type:'rest', resId:r.id, fromTable:S.mctx.fromTable, date:r.date, time:r.time, guests:r.guests, tableIds:[...r.tableIds], err:''};
+    showModal(resTablesHTML(), 'wide');
+  },
+  'res-tables-back'() { S.mctx = {type:'resd', resId:S.mctx.resId, fromTable:S.mctx.fromTable}; showModal(resDetailHTML(), 'wide'); },
+  'res-tables-do'() {
+    const c = S.mctx, r = S.reservations.find(x => x.id === c.resId);
+    c.err = resTablesProblem(c, r.id);
+    if (c.err) { refreshModal(resTablesHTML); return; }
+    r.tableIds = [...c.tableIds].sort((a, b) => TABLES.indexOf(TBL(a)) - TABLES.indexOf(TBL(b)));
+    applyResToTables(); render();
+    S.mctx = {type:'resd', resId:r.id, fromTable:r.tableIds.includes(c.fromTable) ? c.fromTable : undefined};
+    showModal(resDetailHTML(), 'wide');
+    toast(`${r.id} is now at ${r.tableIds.join(' + ')}. Reprint the advance receipt if the guest needs it.`);
+  },
   'res-receipt'() { const r = S.reservations.find(x => x.id === S.mctx.resId); showModal(`${head('Advance receipt', `${r.receipt}, reprint`)}<div class="m-body"><div class="tickets">${paperAdvance(r)}</div></div><div class="m-foot"><button class="btn primary" data-act="close">Done</button></div>`); },
   'res-seat'() {
     const r = S.reservations.find(x => x.id === S.mctx.resId);
@@ -2990,7 +3045,7 @@ document.addEventListener('input', e => {
   if ((t.id === 'mod-note' || t.id === 'line-note') && S.mctx) { S.mctx.note = t.value; return; }
   if (t.id === 'note-text' && S.mctx) { S.mctx.note = t.value; return; }
   if (t.id === 'payref' && S.mctx) { S.mctx.ref = t.value; return; }
-  if (t.dataset.rs && S.mctx) { S.mctx[t.dataset.rs] = t.value; return; }
+  if (t.dataset.rs && S.mctx) { S.mctx[t.dataset.rs] = t.value; if (t.dataset.rs === 'phone') S.mctx.save = false; if (t.dataset.rs !== 'note') { const gx = $('#rs-guest'); if (gx) gx.outerHTML = resGuestHTML(S.mctx); } return; }
   if (t.dataset.bk && S.mctx) { if (t.tagName === 'SELECT') { S.mctx[t.dataset.bk] = t.value; refreshModal(bookHTML); } else if (t.type === 'checkbox') { S.mctx[t.dataset.bk] = t.checked; S.mctx.err = ''; refreshModal(bookHTML); } else S.mctx[t.dataset.bk] = t.value; return; }
 });
 document.addEventListener('change', e => {
