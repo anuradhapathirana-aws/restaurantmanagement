@@ -27,7 +27,7 @@ interface FKey {
   act?: FAct
 }
 
-export type FAct = 'reprint' | 'discount' | 'void'
+export type FAct = 'reprint' | 'discount' | 'split' | 'void'
 
 const GROUPS: Array<{ name: string; keys: FKey[] }> = [
   {
@@ -64,7 +64,7 @@ const GROUPS: Array<{ name: string; keys: FKey[] }> = [
         label: 'Split',
         title: 'Split the bill between guests',
         needs: 'order',
-        builtIn: 'F10',
+        act: 'split',
       },
       {
         icon: 'void',

@@ -1,8 +1,8 @@
 /*
  * The cart (spec §2.6; prototype stepsHTML, cartHTML, updateMore). Same DOM, classes and
- * wording as the prototype. Send works from F5, ✎ and the void of a sent line from F9; Print
- * bill, Pay and Open orders come with F10 and F13: until then they show their state but stay
- * disabled (decision D3).
+ * wording as the prototype. Send works from F5, ✎ and the void of a sent line from F9, Print
+ * bill, Pay and the split bill's parts from F10; Open orders comes with F13 and stays disabled
+ * until then (decision D3).
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -11,6 +11,9 @@ import { goTo } from '@/app/navigate'
 import { clearTableOrder } from '@/features/tables/api'
 import { pickNewTable } from '@/features/tables/pick'
 import { compare } from '@/lib/money'
+import { formatClock } from '@/app/clockFormat'
+import { nextPart, type SplitPart } from '@/features/billing/split'
+import { useTerminal } from '@/stores/terminal'
 import { changeQty, clearOrder, removeLine, useCart } from '@/stores/cart'
 import {
   helperLine,
@@ -72,6 +75,10 @@ export function CartPanel({
   fmt,
   onNote,
   onSend,
+  onBill,
+  onPay,
+  onPayPart,
+  onUndoSplit,
   onEditLine,
   onVoidLine,
 }: {
@@ -87,12 +94,20 @@ export function CartPanel({
   fmt: Formatters
   onNote: () => void
   onSend: () => void
+  /** Print bill (F10). */
+  onBill: () => void
+  /** Pay LKR x, or Pay Guest n on a split bill (F10). */
+  onPay: () => void
+  /** Pay on one part of a split bill. */
+  onPayPart: (part: SplitPart) => void
+  onUndoSplit: () => void
   /** ✎ on a line (F9). */
   onEditLine: (lineId: string) => void
   /** × on a sent line: a void, with a manager's approval (F9). */
   onVoidLine: (lineId: string) => void
 }) {
   const qc = useQueryClient()
+  const timeFormat = useTerminal((s) => s.settings?.string('locale.time_format') ?? '24h')
   if (!order || !view) {
     return (
       <aside className="pane cart" id="cart" aria-label="Current order">
@@ -133,6 +148,8 @@ export function CartPanel({
   const dine = order.type === 'dine_in'
   /* A table's order (F6): Clear frees the table once nothing on it was sent (prototype clear). */
   const atTable = dine && !!order.tables?.length
+  const split = order.split ?? null
+  const next = nextPart(split)
   const discLabel = order.discount
     ? `Discount (${order.discount.type === 'percent' ? `${rateLabel(order.discount.value)}%` : fmt.money(order.discount.value)})`
     : 'Discount'
@@ -160,6 +177,11 @@ export function CartPanel({
           <OpenOrdersButton count={openCount} />
         </div>
       </div>
+      {order.billedAt ? (
+        <div className="status-note">
+          Bill printed at {formatClock(new Date(order.billedAt), timeFormat)}. Waiting for payment.
+        </div>
+      ) : null}
       <CartLines order={order} fmt={fmt} onNote={onNote} onEditLine={onEditLine} onVoidLine={onVoidLine} />
       <div className="totals">
         <div className="tsub">
@@ -194,6 +216,35 @@ export function CartPanel({
           </div>
         ) : null}
       </div>
+      {split ? (
+        <div className="parts">
+          {split.parts.map((p) => (
+            <div key={p.part} className="part">
+              <span>{p.label}</span>
+              <span className="num">{fmt.money2(p.amount)}</span>
+              {p.paid ? (
+                <span className="chip paid">Paid</span>
+              ) : (
+                <button
+                  type="button"
+                  className="btn sm"
+                  disabled={!canPay || !!un}
+                  onClick={() => onPayPart(p)}
+                >
+                  Pay
+                </button>
+              )}
+            </div>
+          ))}
+          {split.parts.some((p) => p.paid) ? null : (
+            <div style={{ textAlign: 'right' }}>
+              <button type="button" className="linkish" onClick={onUndoSplit}>
+                Undo split
+              </button>
+            </div>
+          )}
+        </div>
+      ) : null}
       <div className="cart-actions">
         <button
           type="button"
@@ -205,17 +256,17 @@ export function CartPanel({
           Send to kitchen &amp; bar {un ? <span className="count">{un}</span> : null}
         </button>
         {dine ? (
-          <button type="button" className="btn" title={order.lines.length ? LATER : undefined} disabled>
+          <button type="button" className="btn" disabled={!order.lines.length || !canSend} onClick={onBill}>
             Print bill
           </button>
         ) : null}
         <button
           type="button"
           className={`btn go pay${dine ? '' : ' full'}`}
-          title={order.lines.length && canPay ? LATER : undefined}
-          disabled
+          disabled={!order.lines.length || !canPay}
+          onClick={onPay}
         >
-          Pay {fmt.money2(payable(t))}
+          {next ? `Pay ${next.label}` : `Pay ${fmt.money2(payable(t))}`}
         </button>
       </div>
       <div className="cart-help" aria-live="polite">

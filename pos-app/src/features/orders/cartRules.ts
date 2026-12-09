@@ -8,6 +8,7 @@
  */
 import { add, compare, divide, multiply, round, subtract, type RoundingMode } from '@/lib/money'
 import type { OrderTypeCode, Settings } from '@/lib/settings'
+import type { BillSplit } from '@/features/billing/split'
 
 export interface LineOption {
   id: string
@@ -77,6 +78,10 @@ export interface DraftOrder {
    * server's newer values win (another terminal's Send, a merge).
    */
   base?: { guests: number; note: string }
+  /** When the bill was printed (F10): the order shows "Bill printed" until something changes. */
+  billedAt?: number | null
+  /** A split bill (F10): on this terminal until a part is paid, then on the server too. */
+  split?: BillSplit | null
 }
 
 /** A table as the cart keeps it on a dine-in order (F6). */
@@ -395,5 +400,6 @@ export function helperLine(order: DraftOrder, canPay: boolean): string {
   if (!order.lines.length) return 'Add a dish to send it to the kitchen or bar.'
   if (un) return `${un} new item${un === 1 ? '' : 's'} not sent yet. Send before taking payment.`
   if (!canPay) return 'Waiters send orders and print bills. A cashier takes payment.'
+  if (order.billedAt) return 'Bill printed. Take payment when the guest is ready.'
   return 'Everything is sent. Print the bill or take payment.'
 }

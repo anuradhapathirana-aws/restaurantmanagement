@@ -10,6 +10,7 @@ use App\Modules\Billing\Enums\ReasonContext;
 use App\Modules\Billing\Models\Reason;
 use App\Modules\Billing\Support\Approvals;
 use App\Modules\Billing\Support\DiscountLimit;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Orders\Enums\DiscountType;
 use App\Modules\Orders\Models\Order;
 use Brick\Math\BigDecimal;
@@ -48,6 +49,7 @@ final class ApplyOrderDiscount
         if ($type === $order->discount_type && $order->discount_value !== null && $value->isEqualTo($order->discount_value) && $reasonId === $order->discount_reason_id) {
             return false;
         }
+        SplitLock::assertOpen($order->getKey(), SplitLock::DISCOUNT, 'discount');
 
         $reason = $reasonId === null ? null : Reason::query()->chipsFor(ReasonContext::Discount)->find($reasonId);
         if ($reason === null && $this->settings->for($terminal)->bool('discounts.require_reason')) {
@@ -86,6 +88,7 @@ final class ApplyOrderDiscount
         if ($order->discount_type === null) {
             return false;
         }
+        SplitLock::assertOpen($order->getKey(), SplitLock::DISCOUNT, 'discount');
 
         $old = $this->describe($order);
         $order->forceFill(['discount_type' => null, 'discount_value' => null, 'discount_reason_id' => null, 'discount_approval_id' => null])->save();

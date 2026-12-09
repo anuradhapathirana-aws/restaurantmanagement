@@ -1,0 +1,20 @@
+/*
+ * Payment dialog (spec §10; prototype .due, .quick, .change.give, .paygrid, .paycol, .tenders,
+ * .tender, .pick-list, .pick). Copied as they are. .change itself lives in tables.css.
+ */
+@layer components {
+  .due{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  .quick{display:flex;gap:4px;flex-wrap:wrap}
+  .change.give{background:var(--go-soft);color:var(--go)}
+  .paygrid{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:18px}
+  @media (max-width:640px){.paygrid{grid-template-columns:minmax(0,1fr)}}
+  .paycol{display:flex;flex-direction:column;gap:10px;min-width:0}
+  .paycol .keypad{margin:0;max-width:none}
+  .tenders{display:grid;gap:4px}
+  .tender{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:2px 2px 2px 10px;border:1px solid var(--line);border-radius:var(--r-sm);font-variant-numeric:tabular-nums}
+  .tender .num{display:flex;align-items:center;gap:4px;font-weight:600}
+  .pick-list{display:grid;gap:4px}
+  .pick{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:var(--tap-lg);padding:5px 10px;border-radius:var(--r-sm);border:1px solid var(--line);background:var(--surface);text-align:left;font-size:13px}
+  .pick.on{border-color:var(--primary);background:var(--primary-soft)}
+  .pick small{color:var(--muted);display:block;font-size:12px}
+}

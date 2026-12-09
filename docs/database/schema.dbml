@@ -730,9 +730,10 @@ Table printers {
 Table print_jobs {
   id ulid [pk]
   printer_id ulid [not null, ref: > printers.id]
+  terminal_id ulid [ref: > terminals.id, note: 'NEW (F10): the terminal that asked for a bill or receipt (the paper names it)']
   printable_type varchar(60) [not null, note: 'ulidMorphs: kitchen_ticket | receipt | advance | shift_report | order (bill)']
   printable_id ulid [not null]
-  document varchar(20) [not null, note: 'kot|void|bill|receipt|advance_receipt|x_report|z_report']
+  document varchar(20) [not null, note: 'kot|void|bill|receipt|advance_receipt|x_report|z_report|drawer (F10: the cash drawer pulse through the receipt printer)']
   is_copy boolean [default: false, note: 'prints COPY']
   copies tinyint [default: 1, note: 'slips this job prints (kitchen.kot_copies; 1 for a reprint)']
   status varchar(10) [not null, note: 'queued|printing|done|failed']
@@ -761,7 +762,8 @@ Table payment_methods {
   opens_drawer boolean [default: false]
   sort smallint [default: 0]
   is_active boolean [default: true]
-  Note: 'timestamps, soft'
+  updated_by ulid [ref: > users.id, note: 'NEW (F10): who last edited it in Admin → Payment methods']
+  Note: 'timestamps, soft. Admin-editable chips of the payment dialog (Admin → Payment methods, F10). Seeded by PaymentMethodSeeder with the prototype methods. Room charge shows on the POS once Rooms (F12) lists checked-in guests.'
 }
 
 Table reasons {
@@ -805,7 +807,7 @@ Table bill_splits {
   order_id ulid [not null, ref: > orders.id]
   mode varchar(10) [not null, note: 'equal|by_item']
   parts tinyint [not null, note: '2-8']
-  status varchar(10) [not null, note: 'active|locked|undone']
+  status varchar(10) [not null, note: 'active|locked|undone. F10 saves a split with its first part paid, so it is locked from the start (F10 D3); before that it lives on the terminal']
   created_by ulid [not null, ref: > users.id]
   undone_at timestamp
   Indexes {
@@ -841,7 +843,8 @@ Table payments {
   outlet_id ulid [not null, ref: > outlets.id]
   order_id ulid [ref: > orders.id, note: 'NULL only for a room folio settlement']
   bill_split_part_id ulid [ref: > bill_split_parts.id]
-  room_booking_id ulid [ref: > room_bookings.id, note: 'charge to room, or folio settlement']
+  receipt_id ulid [ref: > receipts.id, note: 'NEW (F10): the receipt this tender is on']
+  room_booking_id ulid [ref: > room_bookings.id, note: 'charge to room, or folio settlement (foreign key added with Rooms, F12)']
   shift_id ulid [not null, ref: > shifts.id]
   terminal_id ulid [not null, ref: > terminals.id]
   payment_method_id ulid [not null, ref: > payment_methods.id]
@@ -870,7 +873,8 @@ Table receipts {
   room_booking_id ulid [ref: > room_bookings.id, note: 'check-out folio receipt']
   terminal_id ulid [not null, ref: > terminals.id]
   shift_id ulid [not null, ref: > shifts.id]
-  total money [not null]
+  total money [not null, note: 'what it settles: the bill or the part, plus any cash rounding']
+  change_given money [not null, default: 0, note: 'NEW (F10): change given, for Payment complete and reprints']
   issued_by ulid [not null, ref: > users.id]
   issued_at timestamp [not null]
   reprint_count smallint [default: 0]

@@ -47,6 +47,8 @@ export interface SeatedOrder {
   status: string
   guests: number
   total: string
+  /** What is left to pay (total + rounding − advance), from the server. */
+  balance_due?: string
 }
 
 /** GET /api/orders/{order} (backend OrderDetailResource). */
@@ -56,6 +58,15 @@ export interface OrderDetail extends SeatedOrder {
   discount?: { type: 'percent' | 'amount'; value: string; reason_id: string | null } | null
   customer_name: string | null
   opened_at: string | null
+  /** When its bill was last printed (F10): the cart's "Bill printed at 20:14". */
+  bill_printed_at?: string | null
+  /** A split bill with a part paid; a split not paid yet lives on the terminal (F10 D3). */
+  split?: {
+    mode: 'equal' | 'by_item'
+    guests: number
+    locked: boolean
+    parts: Array<{ part: number; label: string; amount: string; paid: boolean }>
+  } | null
   /** Table ids, the first (primary) table first. */
   tables: string[]
   lines: Array<{

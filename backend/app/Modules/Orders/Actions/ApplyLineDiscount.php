@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Modules\Billing\Enums\ApprovalAction;
 use App\Modules\Billing\Support\Approvals;
 use App\Modules\Billing\Support\DiscountLimit;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Orders\Models\OrderLine;
 use Brick\Math\BigDecimal;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +42,7 @@ final class ApplyLineDiscount
         if ($new->isEqualTo($old)) {
             return false;
         }
+        SplitLock::assertOpen($line->order_id, SplitLock::DISCOUNT, $field);
 
         if ($new->isPositive() && ! $this->settings->for($terminal)->bool('discounts.allow_line_discount')) {
             throw ValidationException::withMessages([$field => self::SWITCHED_OFF]);

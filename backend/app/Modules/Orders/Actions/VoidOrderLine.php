@@ -6,6 +6,7 @@ use App\Core\Models\Terminal;
 use App\Models\User;
 use App\Modules\Billing\Enums\ApprovalAction;
 use App\Modules\Billing\Support\Approvals;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Kitchen\Actions\CreateVoidTickets;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Orders\Enums\LineStatus;
@@ -42,6 +43,7 @@ final class VoidOrderLine
     {
         return DB::transaction(function () use ($order, $lineId, $approvalId, $terminal, $by): array {
             $locked = OpenOrders::lock($order, $terminal);
+            SplitLock::assertOpen($locked->getKey(), SplitLock::VOID_LINE);
             $line = OrderLine::query()->where('order_id', $locked->getKey())->whereKey($lineId)->lockForUpdate()->first();
             if ($line === null || $line->status === LineStatus::Voided) {
                 throw ValidationException::withMessages(['line' => 'This item is no longer on the order. Refresh and try again.']);

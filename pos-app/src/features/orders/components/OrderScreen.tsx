@@ -16,12 +16,13 @@ import {
   hydrateCart,
   openOrderCount,
   saveNote,
+  splitGuard,
   useCart,
 } from '@/stores/cart'
 import { can as canDo, useSession } from '@/stores/session'
 import { useTerminal } from '@/stores/terminal'
 import { toast } from '@/stores/toast'
-import { lastOpenLine, rulesFrom, tileBadges, totals, DEFAULT_RULES } from '../cartRules'
+import { lastOpenLine, payable, rulesFrom, tileBadges, totals, DEFAULT_RULES } from '../cartRules'
 import { rateLabel, useFormatters } from '../format'
 import { BarcodeScanner, looksLikeBarcode } from '../scanner'
 import { CartPanel, type CartView } from './CartPanel'
@@ -47,6 +48,15 @@ import { closeTickets, sendActiveOrder, useSentTickets } from '../sendFlow'
 import type { AfterStep } from '@/stores/cart'
 import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
 import { goTo } from '@/app/navigate'
+import {
+  openSplit,
+  payPart,
+  printTheBill,
+  startPayment,
+  undoSplit,
+  type PayContext,
+} from '@/features/billing/payFlow'
+import { useQueryClient } from '@tanstack/react-query'
 import { pickNewTable } from '@/features/tables/pick'
 import { FreeTablesBar } from '@/features/tables/components/FreeTablesBar'
 
@@ -76,6 +86,7 @@ export function OrderScreen() {
   const user = useSession((s) => s.user)
   const server = useTerminal((s) => s.server)
   const fmt = useFormatters()
+  const qc = useQueryClient()
 
   const types = useMemo(() => config?.outlet.order_types ?? [], [config])
   const tablesOn = config?.installation.modules.tables !== false
@@ -146,6 +157,8 @@ export function OrderScreen() {
         needTable()
         return
       }
+      // A split not paid yet is removed by the change; one with a part paid stops it (prototype addItem).
+      if (cur && !splitGuard(cur.id)) return
       // A cover card on a buffet order raises that counter, like + (prototype addItem).
       if ((cur?.buffet || (!cur && type === 'buffet')) && addBuffetCover(index, item.id, qty, graceMinutes))
         return
@@ -356,21 +369,39 @@ export function OrderScreen() {
   const userCan = (p: string) => canDo(user, p)
   const hasSent = !!order?.lines.some((l) => l.ticket !== null && l.ticket !== 'Buffet')
 
+  const sendContext = (label: string) => ({
+    sessionId: session?.id ?? null,
+    countryCode: settings?.int('privacy.phone_country_code') ?? 94,
+    label,
+    after: (settings?.string('orders.after_send') ?? 'stay') as AfterStep,
+    tablesOn,
+  })
+
   const send = () => {
     if (!order || !view) return
-    void sendActiveOrder({
-      sessionId: session?.id ?? null,
-      countryCode: settings?.int('privacy.phone_country_code') ?? 94,
-      label: view.title,
-      after: (settings?.string('orders.after_send') ?? 'stay') as AfterStep,
-      tablesOn,
-    })
+    void sendActiveOrder(sendContext(view.title))
   }
+
+  /** Pay and Print bill (F10): both send unsent items first. */
+  const payContext = (): PayContext | null =>
+    order && view
+      ? {
+          send: sendContext(view.title),
+          label: view.title,
+          labelOf: (o) =>
+            orderLabel(o, { typeLabel: view.typeLabel, tablesOn, buffetSession: session?.name }),
+          due: payable(view.totals),
+          tablesOn,
+          afterBill: (settings?.string('orders.after_bill') ?? 'stay') as AfterStep,
+          qc,
+        }
+      : null
 
   const onAct = (act: FAct) => {
     if (!order || !view) return
     if (act === 'reprint') updateModal({ kind: 'reprint', orderId: order.id, label: view.title })
     else if (act === 'discount') openOrderDiscount(order.id)
+    else if (act === 'split') openSplit(order.id, view.title, payable(view.totals))
     else openVoidOrder(order.id)
   }
 
@@ -446,6 +477,16 @@ export function OrderScreen() {
         fmt={fmt}
         onNote={() => updateModal({ kind: 'note' })}
         onSend={send}
+        onBill={() => {
+          const ctx = payContext()
+          if (ctx) void printTheBill(ctx)
+        }}
+        onPay={() => {
+          const ctx = payContext()
+          if (ctx) void startPayment(ctx)
+        }}
+        onPayPart={(part) => order && view && payPart(order.id, view.title, part)}
+        onUndoSplit={() => order && undoSplit(order.id)}
         onEditLine={(lineId) => order && openLineEdit(order.id, lineId)}
         onVoidLine={voidSentLine}
       />

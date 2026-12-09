@@ -12,7 +12,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ApprovalDialog, Dialog, Keypad, KEYPAD_LIMITS, editBuf, pressKey } from '@/components/pos'
 import { compare } from '@/lib/money'
 import type { Settings } from '@/lib/settings'
-import { editLine, orderVoided, setOrderDiscount } from '@/stores/cart'
+import { editLine, orderVoided, setOrderDiscount, splitGuard } from '@/stores/cart'
 import { can, useSession } from '@/stores/session'
 import { toast } from '@/stores/toast'
 import { FLOOR_KEY } from '@/features/tables/api'
@@ -27,7 +27,8 @@ import {
 import { rateLabel, type Formatters } from '@/features/orders/format'
 import { requestApproval, saveLineDiscount, saveOrderDiscount, useReasons, voidOrder } from '../api'
 import { cashierLimit, discountBase, discountMax, isOverLimit, type DiscountKind } from '../discount'
-import { close, failed, show, useBillingModal, type ApprovalStep } from '../modal'
+import { close, failed, show, splitLocked, useBillingModal, type ApprovalStep } from '../modal'
+import { SPLIT_DISCOUNT } from '../split'
 import type { Reason } from '../types'
 
 /** The chips with the chosen one first (prototype [c.reason, ...REASONS.filter(r => r !== c.reason)]). */
@@ -102,6 +103,12 @@ export function BillingDialogs(ctx: BillingContext) {
           const percent = String(edit.disc)
           const changed = compare(percent, line.discountPercent) !== 0
           const onServer = isSent(line) && order.no !== null
+          // F10: a new quantity changes the split (prototype line-apply); a paid part closes discounts.
+          if (!isSent(line) && edit.qty !== line.qty && !splitGuard(order.id)) return
+          if (changed && splitLocked(order.id)) {
+            toast(SPLIT_DISCOUNT)
+            return
+          }
           const commit = async (approvalId: string | null): Promise<boolean> => {
             if (onServer && changed) {
               try {

@@ -35,3 +35,78 @@ export interface VoidResult {
   tickets: TicketPaper[]
   approved_by: string
 }
+
+/* ---------- payment, Print bill (spec §10, F10) ---------- */
+
+/** What a bill or receipt says (backend Billing\Support\BillPaper): amounts are decimal strings. */
+export interface BillPaper {
+  kind: 'bill' | 'receipt'
+  number: string
+  /** "Receipt B01-001087" or "Bill, order A-0119". */
+  heading: string
+  time: string
+  date: string
+  label: string
+  guests: number
+  staff: string
+  terminal: string
+  business: {
+    name: string | null
+    legal_name: string | null
+    address: string | null
+    phone: string | null
+    tax_reg_no: string | null
+    header_lines: string[]
+    show_logo: boolean
+  }
+  lines: Array<{
+    quantity: number
+    name: string
+    amount: string
+    options: string[]
+    discount_percent: string | null
+    discount_amount: string | null
+  }>
+  subtotal: string
+  item_discounts: string | null
+  order_discount: { label: string; amount: string } | null
+  service: { label: string; amount: string } | null
+  taxes: Array<{ label: string; amount: string }>
+  total: string
+  rounding: string | null
+  /** F8: the advance and BALANCE LKR. */
+  advance: null
+  balance: null
+  part: { label: string; amount: string } | null
+  tenders: Array<{ name: string; amount: string }>
+  change: string | null
+  footer: string | null
+}
+
+export interface PaymentBody {
+  /** What the dialog showed: the server refuses when its own amount differs. */
+  amount_due: string
+  part?: number
+  split?: { mode: 'equal' | 'by_item'; guests: number; assign?: Record<string, number> }
+  tenders: Array<{ method: string; amount: string; reference?: string | null }>
+}
+
+export interface PaymentResult {
+  receipt: {
+    id: string
+    number: string
+    total: string
+    change: string
+    part: number | null
+    /** "Cash", "Visa": for "Paid by cash and visa". */
+    methods: string[]
+    paper: BillPaper
+  }
+  order: OrderDetail & { status: string }
+  split: {
+    mode: 'equal' | 'by_item'
+    guests: number
+    locked: boolean
+    parts: Array<{ part: number; label: string; amount: string; paid: boolean }>
+  } | null
+}

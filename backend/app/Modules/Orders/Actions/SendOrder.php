@@ -6,6 +6,7 @@ use App\Core\Enums\OrderType;
 use App\Core\Licensing\Modules;
 use App\Core\Models\Terminal;
 use App\Models\User;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Kitchen\Actions\CreateTicketsForOrder;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Menu\SellableItem;
@@ -187,6 +188,7 @@ final class SendOrder
             if ($existing !== null && $existing->status !== LineStatus::Pending) {
                 continue; // already sent (or voided): sent lines never change
             }
+            SplitLock::assertOpen($order->getKey(), SplitLock::ITEMS, 'lines');
 
             $line = $existing ?? (new OrderLine)->forceFill([
                 'id' => $input['id'],

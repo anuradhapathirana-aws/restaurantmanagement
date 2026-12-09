@@ -1,5 +1,5 @@
 /*
- * Billing's server calls (spec §9). Reasons are cached on the terminal; approvals, voids and the
+ * Billing's server calls (spec §9, §10). Reasons are cached on the terminal; approvals, voids and the
  * discount of an order already on the server are writes that must reach the server (F9 D2).
  * The PIN goes to the server only and is never kept here.
  */
@@ -8,7 +8,8 @@ import type { PinCheck } from '@/components/pos'
 import { api, ApiError } from '@/lib/api'
 import { useTerminal } from '@/stores/terminal'
 import type { OrderDetail } from '@/features/tables/types'
-import type { ApprovalRequest, Reasons, VoidResult } from './types'
+import type { ApprovalRequest, BillPaper, PaymentBody, PaymentResult, Reasons, VoidResult } from './types'
+import type { PayMethod } from './payment'
 
 const NO_REASONS: Reasons = { discount: [], void_line: [], void_order: [] }
 
@@ -77,3 +78,40 @@ export const voidLine = (orderId: string, lineId: string, approvalId: string): P
 
 export const voidOrder = (orderId: string, approvalId: string): Promise<VoidResult> =>
   data(`orders/${orderId}/void`, 'POST', { approval_id: approvalId })
+
+/* ---------- payment, Print bill (spec §10, F10) ---------- */
+
+/** The payment dialog's method chips; loaded again when the settings version changes. */
+export function usePaymentMethods(): PayMethod[] {
+  const version = useTerminal((s) => s.settings?.version ?? 0)
+  const query = useQuery({
+    queryKey: ['payment-methods', version],
+    queryFn: async ({ signal }) =>
+      (await api<{ data: PayMethod[] }>('payment-methods', { signal }))?.data ?? [],
+    staleTime: Infinity,
+    gcTime: Infinity,
+  })
+  return query.data ?? []
+}
+
+/** POST orders/{order}/bill: the order shows "Bill printed"; the bill prints at the counter. */
+export const printBill = (
+  orderId: string,
+): Promise<{ order: OrderDetail; paper: BillPaper; printer: string | null }> =>
+  data(`orders/${orderId}/bill`, 'POST', {})
+
+/** POST orders/{order}/payments. The key is the attempt's, so a retry never pays twice. */
+export const takePayment = async (
+  orderId: string,
+  body: PaymentBody,
+  idempotencyKey: string,
+): Promise<PaymentResult> =>
+  (
+    (await api<{ data: PaymentResult }>(`orders/${orderId}/payments`, {
+      method: 'POST',
+      body,
+      idempotencyKey,
+    })) as {
+      data: PaymentResult
+    }
+  ).data

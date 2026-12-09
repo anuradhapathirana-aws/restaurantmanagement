@@ -2,7 +2,9 @@
 
 namespace App\Modules\Printing\Filament\Resources\PrintJobs;
 
+use App\Modules\Billing\Models\Receipt;
 use App\Modules\Kitchen\Models\KitchenTicket;
+use App\Modules\Orders\Models\Order;
 use App\Modules\Printing\Actions\PrintAgain;
 use App\Modules\Printing\Enums\PrintDocument;
 use App\Modules\Printing\Enums\PrintJobStatus;
@@ -114,10 +116,15 @@ class PrintJobResource extends Resource
             ]);
     }
 
-    /** "KOT-0038" for a ticket; the document's name otherwise. */
+    /** "KOT-0038" for a ticket, "B01-001087" for a receipt, "Bill, order A-0119" for a bill; the document's name otherwise. */
     private static function what(PrintJob $record): string
     {
-        return $record->printable instanceof KitchenTicket ? $record->printable->number : $record->document->getLabel();
+        return match (true) {
+            $record->document === PrintDocument::Drawer => $record->document->getLabel(),
+            $record->printable instanceof KitchenTicket, $record->printable instanceof Receipt => $record->printable->number,
+            $record->printable instanceof Order => "Bill, order {$record->printable->number}",
+            default => $record->document->getLabel(),
+        };
     }
 
     public static function getPages(): array

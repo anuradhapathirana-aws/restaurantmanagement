@@ -69,6 +69,11 @@ if ($models !== []) {
     // stops being sold at an outlet by removing its link): they extend CoreModel, by name.
     $neverSoftDeleted = [
         'App\Modules\Billing\Models\Approval',
+        'App\Modules\Billing\Models\BillSplit',
+        'App\Modules\Billing\Models\BillSplitPart',
+        'App\Modules\Billing\Models\BillSplitPartLine',
+        'App\Modules\Billing\Models\Payment',
+        'App\Modules\Billing\Models\Receipt',
         'App\Modules\Kitchen\Models\KitchenTicket',
         'App\Modules\Kitchen\Models\KitchenTicketLine',
         'App\Modules\Menu\Models\BuffetSessionRate',
