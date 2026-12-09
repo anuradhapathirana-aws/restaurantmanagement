@@ -43,11 +43,11 @@ export const NO_SERVER_MOVE = "Can't reach the hotel server. Nothing was moved. 
 export const NO_SERVER_RELEASE =
   "Can't reach the hotel server. The table was not released. Try again when it's back."
 
-const messageOf = (error: unknown, offline: string): string =>
+export const messageOf = (error: unknown, offline: string): string =>
   error instanceof ApiError && error.kind !== 'network' ? error.message : offline
 
-const floorOf = (qc: QueryClient): Floor | undefined => qc.getQueryData<Floor>(FLOOR_KEY)
-const refreshFloor = (qc: QueryClient): Promise<void> => qc.invalidateQueries({ queryKey: FLOOR_KEY })
+export const floorOf = (qc: QueryClient): Floor | undefined => qc.getQueryData<Floor>(FLOOR_KEY)
+export const refreshFloor = (qc: QueryClient): Promise<void> => qc.invalidateQueries({ queryKey: FLOOR_KEY })
 
 /* One floor write at a time: a double tap never seats twice. */
 let busy = false
@@ -64,7 +64,7 @@ async function once(run: () => Promise<void>): Promise<void> {
 const post = async <T>(path: string, body: object = {}): Promise<T> =>
   ((await api<{ data: T }>(path, { method: 'POST', body })) as { data: T }).data
 
-const getOrder = async (id: string): Promise<OrderDetail> =>
+export const getOrder = async (id: string): Promise<OrderDetail> =>
   ((await api<{ data: OrderDetail }>(`orders/${id}`)) as { data: OrderDetail }).data
 
 const OPEN = new Set(['open', 'bill_printed'])
@@ -165,9 +165,11 @@ export function moveOrderToTable(
 async function release(qc: QueryClient, order: DraftOrder, quiet: boolean): Promise<void> {
   const codes = tableCodes(order.tables ?? [])
   try {
-    await post(`orders/${order.id}/release`)
+    const r = await post<{ reservation?: string | null }>(`orders/${order.id}/release`)
     dropOrder(order.id)
-    if (!quiet) toast(`Table ${codes} released.`)
+    // A seated reservation's empty table: the booking is Reserved again (prototype restoreReservation).
+    const back = r?.reservation ? ` ${r.reservation} is reserved again with its advance.` : ''
+    if (!quiet || back) toast(`Table ${codes} released.${back}`)
   } catch (error) {
     toast(messageOf(error, NO_SERVER_RELEASE))
   } finally {

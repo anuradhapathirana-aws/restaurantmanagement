@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * who approved. Append-only (database-plan rule 7): written once, never updated or deleted.
  *
  * @property ApprovalAction $action
- * @property string $approvable_type 'order' or 'order_line'
+ * @property string $approvable_type 'order', 'order_line' or 'advance' (F8)
  * @property string $approvable_id the terminal-made id (the row may not be on the server yet)
  * @property string|null $reason_id
  * @property string|null $reason_text

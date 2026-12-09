@@ -6,7 +6,9 @@ use App\Core\Models\Terminal;
 use App\Core\Settings\SettingsRepository;
 use App\Models\User;
 use App\Modules\Auth\StaffDirectory;
+use App\Modules\Billing\Enums\AdvanceStatus;
 use App\Modules\Billing\Enums\ApprovalAction;
+use App\Modules\Billing\Models\Advance;
 use App\Modules\Billing\Models\Approval;
 use App\Modules\Billing\Models\Reason;
 use App\Modules\Billing\Shifts;
@@ -21,7 +23,8 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
- * POST /api/approvals (spec §9, prototype approval()): a manager approves one discount or void.
+ * POST /api/approvals (spec §9, prototype approval()): a manager approves one discount or void,
+ * or (spec §8) refunding a reservation's advance.
  *
  * - With a PIN: the active staff member of this outlet behind it (pin_lookup, then the bcrypt
  *   PIN) who holds approvals.grant. Any other PIN is "not right", so it never tells whose PIN
@@ -47,7 +50,7 @@ final class GrantApproval
     ) {}
 
     /**
-     * @param  array{action: string, order_id: string, line_id?: string|null, reason_id: string, pin?: string|null,
+     * @param  array{action: string, order_id?: string|null, advance_id?: string|null, line_id?: string|null, reason_id: string, pin?: string|null,
      *               discount?: array{type: string, value: string|int|float}|null, amount?: string|int|float|null}  $data  validated (GrantApprovalRequest)
      *
      * @throws ValidationException
@@ -84,14 +87,18 @@ final class GrantApproval
     }
 
     /**
-     * @param  array{action: string, order_id: string, line_id?: string|null, amount?: string|int|float|null}  $data
-     * @return array{0: 'order'|'order_line', 1: string, 2: string|null} type, id, amount
+     * @param  array{action: string, order_id?: string|null, advance_id?: string|null, line_id?: string|null, amount?: string|int|float|null}  $data
+     * @return array{0: 'order'|'order_line'|'advance', 1: string, 2: string|null} type, id, amount
      *
      * @throws ValidationException
      */
     private function subject(Terminal $terminal, ApprovalAction $action, array $data): array
     {
-        $order = Order::query()->find($data['order_id']);
+        if ($action === ApprovalAction::RefundAdvance) {
+            return $this->advance($terminal, (string) ($data['advance_id'] ?? ''));
+        }
+
+        $order = Order::query()->find($data['order_id'] ?? '');
         $lineId = $data['line_id'] ?? null;
 
         if ($order !== null) {
@@ -119,6 +126,23 @@ final class GrantApproval
         }
 
         return $lineId !== null ? ['order_line', $lineId, null] : ['order', (string) $data['order_id'], null];
+    }
+
+    /**
+     * Refunding a held advance of this outlet (spec §8: "Approve the refund"); the amount is the server's.
+     *
+     * @return array{0: 'advance', 1: string, 2: string}
+     *
+     * @throws ValidationException
+     */
+    private function advance(Terminal $terminal, string $advanceId): array
+    {
+        $advance = Advance::query()->find($advanceId);
+        if ($advance === null || $advance->outlet_id !== $terminal->outlet_id || $advance->status !== AdvanceStatus::Held) {
+            throw ValidationException::withMessages(['advance_id' => 'This advance can no longer be refunded. Refresh and try again.']);
+        }
+
+        return ['advance', $advance->getKey(), $advance->amount];
     }
 
     /** @throws ValidationException */

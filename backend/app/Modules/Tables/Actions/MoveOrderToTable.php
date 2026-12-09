@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Orders\Events\OrderChanged;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Tables\Models\DiningTable;
+use App\Modules\Tables\Support\Reservations;
 use App\Modules\Tables\Support\Seating;
 use Illuminate\Support\Facades\DB;
 
@@ -26,6 +27,7 @@ final class MoveOrderToTable
             $tables = Seating::lock($terminal->outlet_id, [...$current->modelKeys(), $to->getKey()])->keyBy('id');
             $dest = $tables[$to->getKey()];
             Seating::assertFree($dest);
+            Reservations::assertNotReservedToday($dest, Seating::NOT_FREE);
 
             $from = Seating::codes($current);
             Seating::release($locked, $tables->only($current->modelKeys())->values());

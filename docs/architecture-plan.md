@@ -130,7 +130,9 @@ Modules:
     - When the bill is paid, the advance is recorded as "used" and the reservation is `completed`.
   - **Cancel:** refund the advance (needs a manager PIN, like every refund) or keep it as a cancellation fee.
   - **No-show:** the advance is kept.
-  - **Walk-in:** a reserved table can be given to a walk-in. The booking then needs a new table.
+  - **Walk-in:** a reserved table can be given to a walk-in. The booking then needs a new table (**Change tables**, same overlap check, excluding its own hold).
+  - **Guest details:** name and phone are required; the booking is saved to the guest list only when the guest agrees (`guest_privacy` saved / not_saved, no anonymous bookings).
+  - **Who:** `reservations.book` (book, cancel, no-show, change tables) for cashier and manager; `reservations.seat` (seat, walk-in) for every POS role.
   - If a seated reservation's order is cleared or voided, the booking goes back to *Reserved* with its advance.
   - Status is one of `booked | seated | completed | cancelled | no-show`, and every change is audited.
 - **Table merge/split:** merge moves orders into one target order, with an audit trail. Split moves selected lines or quantities to a new order or table. Bill split is a separate feature.

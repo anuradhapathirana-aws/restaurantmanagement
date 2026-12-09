@@ -26,6 +26,8 @@ export interface RealtimeHandlers {
   onOrderChanged?: (event: { order: string }) => void
   /** The admin changed the sections or tables (FloorChanged, F6). */
   onFloorChanged?: () => void
+  /** A booking was made, changed, seated or ended (ReservationsChanged, F8). */
+  onReservationsChanged?: () => void
 }
 
 export type Disconnect = () => void
@@ -69,6 +71,9 @@ export function connectRealtime(config: TerminalConfig, handlers: RealtimeHandle
 
   echo.private(channel).listen('.OrderChanged', (event: { order: string }) => {
     handlers.onOrderChanged?.(event)
+  })
+  echo.private(channel).listen('.ReservationsChanged', () => {
+    handlers.onReservationsChanged?.()
   })
   echo.private(channel).listen('.FloorChanged', () => {
     handlers.onFloorChanged?.()

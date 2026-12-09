@@ -83,12 +83,12 @@ final class FloorActionsController
         return response()->json(['data' => $result]);
     }
 
-    /** POST /api/orders/{order}/release: "Table T4 released." */
+    /** POST /api/orders/{order}/release: "Table T4 released." (+ " RS-0012 is reserved again with its advance.") */
     public function release(FloorRequest $request, Order $order, ReleaseTable $release): JsonResponse
     {
         $result = $release->handle($this->sameOutletOrder($request, $order), CurrentTerminal::of($request), CurrentStaff::user($request));
 
-        return response()->json(['data' => ['tables' => $result['tables']]]);
+        return response()->json(['data' => ['tables' => $result['tables'], 'reservation' => $result['reservation']]]);
     }
 
     private function sameOutlet(FloorRequest $request, DiningTable $table): DiningTable

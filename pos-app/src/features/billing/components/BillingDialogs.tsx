@@ -245,9 +245,12 @@ export function BillingDialogs(ctx: BillingContext) {
               void qc.invalidateQueries({ queryKey: FLOOR_KEY })
             }
             orderVoided(order.id, ctx.tablesOn)
+            const back = order.advance?.reservation
+              ? ` ${order.advance.reservation} is reserved again with its advance.`
+              : ''
             const showPrinted = printed.length && (ctx.settings?.bool('kitchen.print_void_ticket') ?? true)
             toast(
-              `Order${order.no ? ` ${order.no}` : ''} voided, approved by ${by}.${showPrinted ? ` ${printed.join(' and ')} printed.` : ''}`,
+              `Order${order.no ? ` ${order.no}` : ''} voided, approved by ${by}.${showPrinted ? ` ${printed.join(' and ')} printed.` : ''}${back}`,
             )
           },
         })

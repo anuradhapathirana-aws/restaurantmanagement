@@ -5,8 +5,10 @@ namespace App\Modules\Printing\Listeners;
 use App\Core\Models\Printer;
 use App\Core\Models\Terminal;
 use App\Core\Settings\SettingsRepository;
+use App\Modules\Billing\Events\AdvancePrintRequested;
 use App\Modules\Billing\Events\BillPrinted;
 use App\Modules\Billing\Events\ReceiptIssued;
+use App\Modules\Billing\Models\Advance;
 use App\Modules\Billing\Models\Receipt;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Printing\Enums\PrintDocument;
@@ -57,6 +59,26 @@ final class QueueBillingPrints
         $copies = $settings->int('receipts.copies');
         if ($settings->bool('receipts.auto_print') && $copies > 0) {
             $this->queue($terminal, $receipt, PrintDocument::Receipt, $copies, $event->userId);
+        }
+    }
+
+    /**
+     * An advance taken or refunded (spec §8): its receipt (one slip; a reprint is the same slip),
+     * and the drawer when cash goes in or out.
+     */
+    public function advance(AdvancePrintRequested $event): void
+    {
+        $terminal = Terminal::query()->with('receiptPrinter')->find($event->terminalId);
+        $advance = Advance::query()->find($event->advanceId);
+        if ($terminal === null || $advance === null) {
+            return;
+        }
+
+        if ($event->opensDrawer && $terminal->has_cash_drawer) {
+            $this->queue($terminal, $advance, PrintDocument::Drawer, 1, $event->userId);
+        }
+        if ($event->receipt) {
+            $this->queue($terminal, $advance, PrintDocument::AdvanceReceipt, 1, $event->userId);
         }
     }
 

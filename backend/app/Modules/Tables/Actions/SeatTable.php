@@ -11,6 +11,7 @@ use App\Modules\Orders\Actions\StartOrder;
 use App\Modules\Orders\Events\OrderChanged;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Tables\Models\DiningTable;
+use App\Modules\Tables\Support\Reservations;
 use App\Modules\Tables\Support\Seating;
 use Illuminate\Support\Facades\DB;
 
@@ -34,6 +35,7 @@ final class SeatTable
         return DB::transaction(function () use ($table, $terminal, $by, $guests): Order {
             $locked = Seating::lock($terminal->outlet_id, [$table->getKey()])->sole();
             Seating::assertFree($locked);
+            Reservations::assertNotReservedToday($locked, Seating::NOT_FREE);
 
             $order = $this->start->handle($terminal, $by, OrderType::DineIn);
             $order->guests = max(1, min($guests, $locked->seats));

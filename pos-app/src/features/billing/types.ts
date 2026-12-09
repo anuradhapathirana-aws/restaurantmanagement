@@ -12,14 +12,19 @@ export interface Reasons {
   discount: Reason[]
   void_line: Reason[]
   void_order: Reason[]
+  /** F8: Cancelled in time, Hotel cancelled, Goodwill. */
+  reservation_cancel?: Reason[]
 }
 
-export type ApprovalAction = 'discount' | 'void_line' | 'void_order'
+export type ApprovalAction = 'discount' | 'void_line' | 'void_order' | 'refund_advance'
 
 /** POST /api/approvals: what the manager approves. */
 export interface ApprovalRequest {
   action: ApprovalAction
-  order_id: string
+  /** Every action but refund_advance. */
+  order_id?: string
+  /** refund_advance (F8): the advance to refund. */
+  advance_id?: string
   line_id?: string
   reason_id: string
   /** Absent: the signed-in manager approves it themselves. */
@@ -74,9 +79,9 @@ export interface BillPaper {
   taxes: Array<{ label: string; amount: string }>
   total: string
   rounding: string | null
-  /** F8: the advance and BALANCE LKR. */
-  advance: null
-  balance: null
+  /** F8: "Advance paid ADV-000231", BALANCE LKR, and "Advance returned" when the advance was bigger (D5). */
+  advance: { number: string; amount: string; returned: string | null } | null
+  balance: string | null
   part: { label: string; amount: string } | null
   tenders: Array<{ name: string; amount: string }>
   change: string | null

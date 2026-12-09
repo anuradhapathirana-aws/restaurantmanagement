@@ -9,6 +9,7 @@ use Illuminate\Validation\Rule;
 
 /**
  * POST /api/orders/{order}/payments: {amount_due, part?, split?: {mode, guests, assign}, tenders: [{method, amount, reference?}]}.
+ * tenders may be empty only when nothing is left to pay (an advance covers the bill, spec §8).
  * Only staff who may take payment (orders.pay: cashiers and managers, not waiters).
  */
 final class TakePaymentRequest extends FormRequest
@@ -29,7 +30,7 @@ final class TakePaymentRequest extends FormRequest
             'split.guests' => ['required_with:split', 'integer', 'min:'.SplitCalculator::MIN_GUESTS, 'max:'.SplitCalculator::MAX_GUESTS],
             'split.assign' => ['nullable', 'array'],
             'split.assign.*' => ['integer', 'min:0', 'max:'.(SplitCalculator::MAX_GUESTS - 1)],
-            'tenders' => ['required', 'array', 'min:1', 'max:10'],
+            'tenders' => ['present', 'array', 'max:10'],
             'tenders.*.method' => ['required', 'string', 'max:20'],
             'tenders.*.amount' => ['required', 'decimal:0,2', 'gt:0', 'max:9999999999'],
             'tenders.*.reference' => ['nullable', 'string', 'max:60'],
@@ -40,7 +41,7 @@ final class TakePaymentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'tenders.required' => 'Choose how the guest pays.',
+            'tenders.present' => 'Choose how the guest pays.',
             'tenders.*.amount.*' => 'Enter an amount to pay.',
             'tenders.*.reference.max' => 'Keep the reference to 60 characters.',
         ];

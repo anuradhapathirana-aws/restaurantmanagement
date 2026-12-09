@@ -209,7 +209,7 @@ test('floor plan: toolbar, sections and tiles as the prototype', async ({ page, 
     'I-shape',
   ])
   await expect(page.locator('.section h2')).toHaveText('Indoor 0 of 8 in use')
-  await expect(page.getByRole('button', { name: 'Reserve a table' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Reserve a table' })).toBeEnabled()
   const t4 = tileOf(page, 'T4')
   await expect(t4).toHaveAttribute('title', 'T4: U-shape (curved) table, 6 seats')
   await expect(t4).toHaveClass(/wide/)

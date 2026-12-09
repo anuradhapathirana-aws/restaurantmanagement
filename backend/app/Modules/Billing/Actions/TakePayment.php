@@ -57,6 +57,9 @@ final class TakePayment
 
     public const NO_METHOD = 'This payment method can\'t be used here.';
 
+    /** No tenders while something is left to pay (none are needed when an advance covers the bill). */
+    public const NO_TENDERS = 'Choose how the guest pays.';
+
     public function __construct(
         private readonly RecalculateOrder $recalculate,
         private readonly SplitCalculator $splits,
@@ -100,6 +103,10 @@ final class TakePayment
 
             if (isset($data['amount_due']) && ! BigDecimal::of((string) $data['amount_due'])->isEqualTo($due)) {
                 throw ValidationException::withMessages(['amount_due' => self::CHANGED]);
+            }
+
+            if ($tenders === [] && BigDecimal::of($due)->isPositive()) {
+                throw ValidationException::withMessages(['tenders' => self::NO_TENDERS]);
             }
 
             $settled = $this->tenders->settle($due, $tenders, $this->settings->for($terminal));

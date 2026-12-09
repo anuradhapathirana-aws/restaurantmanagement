@@ -26,6 +26,19 @@ export interface FloorTable {
   /** free | occupied | bill_printed */
   status: string
   order: FloorOrder | null
+  /** Today's booking holding this table (F8): the tile shows Reserved while it has no order. */
+  reserved?: FloorReservation | null
+}
+
+/** GET tables: the booking on a table today, as its tile shows it ("19:30, Perera"). */
+export interface FloorReservation {
+  id: string
+  number: string
+  time: string
+  name: string
+  guests: number
+  /** Decimal string, or null when the booking has no advance. */
+  advance: string | null
 }
 
 export interface FloorSection {
@@ -49,6 +62,13 @@ export interface SeatedOrder {
   total: string
   /** What is left to pay (total + rounding − advance), from the server. */
   balance_due?: string
+  /** A seated reservation's advance (F8). */
+  advance?: {
+    number: string
+    amount: string
+    reservation_id: string | null
+    reservation: string | null
+  } | null
 }
 
 /** GET /api/orders/{order} (backend OrderDetailResource). */

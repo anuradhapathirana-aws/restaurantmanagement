@@ -88,7 +88,7 @@ Every guest-facing record (`orders`, `table_reservations`, `room_bookings`) has 
 
 > **Order types: designed and built in F3 (Dec 2026, owner's choice).** The prototype and spec §3.1 now show one **Save to guest list** chip on Takeaway, Pickup and Delivery: no details = `anonymous`, details typed = `not_saved`, chip on = `saved` (found by `phone_normalized`, or added). A phone that matches a saved guest offers their details. `ApplyOrderGuest` sets the level at Send (F5); `OrderGuestRules` holds the per-type fields and required details.
 >
-> ⚠ **Still needed before F8:** the approved prototype requires a name and phone for reservations (spec §8: "Enter the guest name.", "Enter a phone number…"), with no privacy choice. The prototype and spec are updated first, with the client's OK, then the reservation dialog is built.
+> **Reservations (F8, owner 9 Dec 2026):** the Reserve dialog gets the same **Save to guest list** chip (prototype and spec updated first). Name and phone stay required, so a booking is `saved` or `not_saved`; anonymous bookings are not offered for now.
 
 ---
 
@@ -143,6 +143,7 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `dining_tables.status` stores only free / occupied / bill_printed. **"Reserved" is worked out** from today's `reservation_tables`, so it can never get out of step.
 - `table_reservations` + `reservation_tables`. Each row holds that table's **hold window** (time ±2 h), indexed for the overlap check. A walk-in sets `released_at` on that table only.
 - The advance is an `advances` row (morph to the reservation).
+- **Built in F8:** a booking clashes with another when its time falls inside that one's hold (prototype `resConflict`); only `booked` reservations hold tables. Seating sets `advances.used_on_order_id` and `orders.advance_applied`, so the bill shows "Advance paid ADV-…" and **BALANCE LKR**; voiding or releasing that order clears both and the booking is `booked` again. An advance bigger than the bill: the bill is paid at 0.00 with no tenders, and `advances.returned_amount` records the rest, paid back by the advance's method (cash leaves the paying till's drawer; cash-up counts it as an advance refund; no manager PIN). Change tables and walk-ins set `released_at` on the old rows and add new ones, so the history stays. A refund is an approval (`refund_advance`, reasons of `reservation_cancel`) on the advance itself. Billing prints the advance receipt through the `HoldsAdvance` contract, so it never depends on the optional Tables module (room bookings, F12, implement it too).
 
 ### 5.6 Orders (F2, F3, F9, F13)
 - `orders`: one row per bill, whatever the type. Type-specific fields are nullable columns, so they can be searched and indexed; there is no JSON blob.
@@ -462,7 +463,7 @@ Foreign keys that point to a table created **later** (for example `orders.room_b
 
 ## 9. Open questions
 
-1. **Privacy UI**: order types done in F3 (one Save to guest list chip, spec §3.1). Still open for the F8 reservation dialog. (§4)
+1. ~~Privacy UI~~: done. Order types in F3 (one Save to guest list chip, spec §3.1); reservations get the same chip in F8, with no anonymous bookings for now (§4).
 2. **Room guests**: confirm with the client that room bookings must always record a name, phone and ID (no anonymous room bookings).
 3. **Retention**: how many days to keep "this order only" details (default 30)?
 4. **Outlets in reports**: should a Z report cover one terminal (as in the prototype) with an outlet-level daily summary added, or only the terminal?

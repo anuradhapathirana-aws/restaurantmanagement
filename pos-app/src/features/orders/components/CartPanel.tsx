@@ -1,8 +1,8 @@
 /*
  * The cart (spec §2.6; prototype stepsHTML, cartHTML, updateMore). Same DOM, classes and
  * wording as the prototype. Send works from F5, ✎ and the void of a sent line from F9, Print
- * bill, Pay and the split bill's parts from F10; Open orders comes with F13 and stays disabled
- * until then (decision D3).
+ * bill, Pay and the split bill's parts from F10; Open orders from F8 (D2: F13 adds held orders
+ * from every terminal).
  */
 import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
@@ -10,6 +10,7 @@ import { Icon } from '@/components/pos'
 import { goTo } from '@/app/navigate'
 import { clearTableOrder } from '@/features/tables/api'
 import { pickNewTable } from '@/features/tables/pick'
+import { openOpenOrders } from '@/features/tables/reservations'
 import { compare } from '@/lib/money'
 import { formatClock } from '@/app/clockFormat'
 import { nextPart, type SplitPart } from '@/features/billing/split'
@@ -18,14 +19,13 @@ import { changeQty, clearOrder, removeLine, useCart } from '@/stores/cart'
 import {
   helperLine,
   isSent,
+  balanceDue,
   lineAmount,
-  payable,
   unsentCount,
   type DraftOrder,
   type Totals,
 } from '../cartRules'
 import { rateLabel, type Formatters } from '../format'
-import { LATER } from './FunctionBar'
 
 function StepGuide({ order, tableStep }: { order: DraftOrder | null; tableStep: boolean }) {
   const names = ['Type', tableStep ? 'Table' : 'Customer', 'Items', 'Send', 'Pay']
@@ -45,9 +45,10 @@ function StepGuide({ order, tableStep }: { order: DraftOrder | null; tableStep: 
   )
 }
 
+/** Open orders (F8 D2): this terminal's orders and the booked reservations. */
 function OpenOrdersButton({ count }: { count: number }) {
   return (
-    <button type="button" className="btn sm" title={LATER} disabled>
+    <button type="button" className="btn sm" onClick={openOpenOrders}>
       Open orders ({count})
     </button>
   )
@@ -194,10 +195,25 @@ export function CartPanel({
           <span>{view.taxLabel}</span>
           <b>{fmt.num2(t.tax)}</b>
         </div>
-        <div className="ttotal">
-          <span>Total</span>
-          <span>{fmt.money2(t.total)}</span>
-        </div>
+        {order.advance ? (
+          <>
+            <div className="tsub" style={{ marginTop: 3 }}>
+              <span>Total</span>
+              <b>{fmt.num2(t.total)}</b>
+              <span>Advance {order.advance.number}</span>
+              <b>−{fmt.num2(order.advance.amount)}</b>
+            </div>
+            <div className="ttotal">
+              <span>Balance due</span>
+              <span>{fmt.money2(balanceDue(t, order.advance))}</span>
+            </div>
+          </>
+        ) : (
+          <div className="ttotal">
+            <span>Total</span>
+            <span>{fmt.money2(t.total)}</span>
+          </div>
+        )}
         {!sentAny && order.lines.length ? (
           <div style={{ textAlign: 'right' }}>
             <button
@@ -266,7 +282,7 @@ export function CartPanel({
           disabled={!order.lines.length || !canPay}
           onClick={onPay}
         >
-          {next ? `Pay ${next.label}` : `Pay ${fmt.money2(payable(t))}`}
+          {next ? `Pay ${next.label}` : `Pay ${fmt.money2(balanceDue(t, order.advance))}`}
         </button>
       </div>
       <div className="cart-help" aria-live="polite">

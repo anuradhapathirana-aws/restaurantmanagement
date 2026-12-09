@@ -12,7 +12,9 @@ final class GrantApprovalRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return CurrentStaff::user($this)->can('orders.bill');
+        $user = CurrentStaff::user($this);
+
+        return $this->input('action') === ApprovalAction::RefundAdvance->value ? $user->can('reservations.book') : $user->can('orders.bill');
     }
 
     /** @return array<string, mixed> */
@@ -21,8 +23,9 @@ final class GrantApprovalRequest extends FormRequest
         $action = $this->input('action');
 
         return [
-            'action' => ['required', Rule::in([ApprovalAction::Discount->value, ApprovalAction::VoidLine->value, ApprovalAction::VoidOrder->value])],
-            'order_id' => ['required', 'ulid'],
+            'action' => ['required', Rule::in([ApprovalAction::Discount->value, ApprovalAction::VoidLine->value, ApprovalAction::VoidOrder->value, ApprovalAction::RefundAdvance->value])],
+            'order_id' => [Rule::requiredIf($action !== ApprovalAction::RefundAdvance->value), 'nullable', 'ulid'],
+            'advance_id' => [Rule::requiredIf($action === ApprovalAction::RefundAdvance->value), 'nullable', 'ulid'],
             'line_id' => [Rule::requiredIf($action === ApprovalAction::VoidLine->value), 'nullable', 'ulid'],
             'reason_id' => ['required', 'ulid'],
             'pin' => ['nullable', 'string', 'regex:/^\d{4,6}$/'],

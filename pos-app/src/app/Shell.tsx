@@ -9,6 +9,7 @@ import { Toaster } from '@/components/pos/Toaster'
 import { PaymentDialogs } from '@/features/billing/components/PaymentDialogs'
 import { SessionWatch } from '@/features/auth/components/SessionWatch'
 import { KitchenBadge } from '@/features/kitchen/components/KitchenScreens'
+import { ReservationDialogs } from '@/features/tables/components/ReservationDialogs'
 import { TablesBadge } from '@/features/tables/components/TablesBadge'
 import { usePick } from '@/features/tables/pick'
 import { setNavigate } from './navigate'
@@ -24,7 +25,7 @@ export function Shell() {
   }, [navigate])
   // Leaving the floor plan ends a table pick and the Merge / Move items modes (prototype fromHash).
   useEffect(() => {
-    if (pathname !== '/tables') usePick.setState({ pick: null, mode: null, mergeSel: [] })
+    if (pathname !== '/tables') usePick.setState({ pick: null, mode: null, mergeSel: [], resSel: [] })
   }, [pathname])
   return (
     <>
@@ -40,6 +41,7 @@ export function Shell() {
       <KitchenBadge />
       <TablesBadge />
       {locked ? null : <PaymentDialogs />}
+      {locked ? null : <ReservationDialogs />}
       <OnScreenKeyboard />
       <Toaster />
     </>

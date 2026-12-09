@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { EmptyState } from '@/components/pos'
 import { goTo } from '@/app/navigate'
 import { useFormatters } from '@/features/orders/format'
+import { can, useSession } from '@/stores/session'
 import { toast } from '@/stores/toast'
 import { mergeTables, moveOrderToTable, openTable, seatTable, useFloor } from '../api'
 import {
@@ -23,12 +24,11 @@ import {
   tileState,
   toggleMergeSelection,
 } from '../floor'
-import { clearPick, setMergeSelection, toggleMode, usePick } from '../pick'
+import { clearPick, setMergeSelection, stopReserving, toggleMode, toggleReserveTable, usePick } from '../pick'
+import { showReservation, startReservation } from '../reservations'
 import type { FloorTable } from '../types'
 import { MoveItemsDialog } from './MoveItemsDialog'
 import { ShapeIcon } from './ShapeIcon'
-
-const LATER = 'Comes with a later update.'
 
 /** The minute count on busy tiles moves on by itself (prototype data-since). */
 function useMinuteClock(): number {
@@ -50,7 +50,7 @@ function Tile({
   table: FloorTable
   now: number
   picking: boolean
-  /** Its place in the merge selection, or -1. */
+  /** Its place in the merge or reserve selection, or -1. */
   selIndex: number
   onTap: () => void
 }) {
@@ -95,6 +95,15 @@ function Tile({
           <b>{fmt.money(o.total)}</b>
           {others.length ? <span>Merged with {others.join(', ')}</span> : null}
         </span>
+      ) : table.reserved ? (
+        <span className="tmid">
+          <span>
+            {table.reserved.time}, {table.reserved.name}
+          </span>
+          <span>
+            {table.reserved.guests} guests, advance {fmt.fmt0(table.reserved.advance ?? '0')}
+          </span>
+        </span>
       ) : (
         <span className="tmid muted">Ready for guests</span>
       )}
@@ -118,17 +127,19 @@ export function FloorPlan() {
   const pick = usePick((s) => s.pick)
   const mode = usePick((s) => s.mode)
   const mergeSel = usePick((s) => s.mergeSel)
+  const resSel = usePick((s) => s.resSel)
+  const user = useSession((s) => s.user)
   const [moveFrom, setMoveFrom] = useState<FloorTable | null>(null)
 
   const sections = floor.data?.sections ?? []
   const summary = useMemo(() => floorSummary(floor.data), [floor.data])
-  const picking = mode === 'merge'
+  const picking = mode === 'merge' || mode === 'reserve'
 
   const tap = (table: FloorTable, section: string) => {
     const t = { ...table, section }
     if (pick) {
       if (pick.mode === 'move') {
-        if (t.order) {
+        if (t.order || t.reserved) {
           toast('Choose a free table to move the order to.')
           return
         }
@@ -140,7 +151,15 @@ export function FloorPlan() {
         return
       }
     }
+    if (mode === 'reserve') {
+      toggleReserveTable(t.id)
+      return
+    }
     if (mode === 'merge') {
+      if (!mergeSel.includes(t.code) && t.reserved && !t.order) {
+        toast(`${t.code} is reserved. Seat the reservation first.`)
+        return
+      }
       setMergeSelection(toggleMergeSelection(mergeSel, t))
       return
     }
@@ -154,6 +173,10 @@ export function FloorPlan() {
     }
     if (t.order) {
       void openTable(qc, t)
+      return
+    }
+    if (t.reserved) {
+      showReservation({ kind: 'detail', id: t.reserved.id, fromTable: t.id })
       return
     }
     void seatTable(qc, t)
@@ -187,6 +210,40 @@ export function FloorPlan() {
         <button type="button" className="btn sm" onClick={() => toggleMode('merge')}>
           Done
         </button>
+      </div>
+    )
+  } else if (mode === 'reserve') {
+    const chosen = resSel.flatMap((id) => sections.flatMap((s) => s.tables.filter((t) => t.id === id)))
+    const seats = chosen.reduce((n, t) => n + t.seats, 0)
+    banner = (
+      <div className="banner">
+        <span>
+          {chosen.length ? (
+            <>
+              Reserving <strong>{chosen.map((t) => t.code).join(' + ')}</strong>, {seats} seats. Tap more
+              tables to add them, or tap again to remove.
+            </>
+          ) : (
+            'Reserve a table: tap one or more tables. A table can be booked for later even if it is busy now.'
+          )}
+        </span>
+        <span style={{ display: 'flex', gap: 4 }}>
+          <button type="button" className="btn sm" onClick={stopReserving}>
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn sm primary"
+            disabled={!chosen.length}
+            onClick={() => {
+              const ids = [...resSel]
+              stopReserving()
+              showReservation({ kind: 'reserve', tableIds: ids })
+            }}
+          >
+            Continue{chosen.length ? ` with ${chosen.length} table${chosen.length === 1 ? '' : 's'}` : ''}
+          </button>
+        </span>
       </div>
     )
   } else if (mode === 'split') {
@@ -236,10 +293,11 @@ export function FloorPlan() {
           </div>
         </div>
         <div className="modes">
-          {/* Reservations come with F8 (F6 D5). */}
-          <button type="button" className="btn sm primary" title={LATER} disabled>
-            Reserve a table
-          </button>
+          {can(user, 'reservations.book') ? (
+            <button type="button" className="btn sm primary" onClick={startReservation}>
+              Reserve a table
+            </button>
+          ) : null}
           <button
             type="button"
             className={`btn sm${mode === 'merge' ? ' on' : ''}`}
@@ -271,7 +329,7 @@ export function FloorPlan() {
                   table={t}
                   now={now}
                   picking={picking}
-                  selIndex={mergeSel.indexOf(t.code)}
+                  selIndex={mode === 'reserve' ? resSel.indexOf(t.id) : mergeSel.indexOf(t.code)}
                   onTap={() => tap(t, s.name)}
                 />
               ))}
