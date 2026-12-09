@@ -8,6 +8,7 @@ import { OnScreenKeyboard } from '@/components/pos/OnScreenKeyboard'
 import { Toaster } from '@/components/pos/Toaster'
 import { PaymentDialogs } from '@/features/billing/components/PaymentDialogs'
 import { SessionWatch } from '@/features/auth/components/SessionWatch'
+import { CashupDialogs } from '@/features/cashup/components/CashupDialogs'
 import { KitchenBadge } from '@/features/kitchen/components/KitchenScreens'
 import { ReservationDialogs } from '@/features/tables/components/ReservationDialogs'
 import { TablesBadge } from '@/features/tables/components/TablesBadge'
@@ -42,6 +43,8 @@ export function Shell() {
       <TablesBadge />
       {locked ? null : <PaymentDialogs />}
       {locked ? null : <ReservationDialogs />}
+      {/* "Shift closed" shows over the sign-in screen (spec §11). */}
+      <CashupDialogs />
       <OnScreenKeyboard />
       <Toaster />
     </>

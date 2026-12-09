@@ -73,6 +73,19 @@ export const CONFIG = {
       'privacy.phone_country_code': 94,
       'cashup.opening_float_default': '10000.00',
       'cashup.float_quick_amounts': ['5000.00', '10000.00', '15000.00', '20000.00'],
+      'cashup.denominations': [
+        '5000.00',
+        '2000.00',
+        '1000.00',
+        '500.00',
+        '100.00',
+        '50.00',
+        '20.00',
+        '10.00',
+        '5.00',
+        '2.00',
+        '1.00',
+      ],
       'reservations.hold_hours': '2.00',
       'reservations.slot_minutes': 30,
       'reservations.first_slot': '11:00',
@@ -154,6 +167,11 @@ export const REASONS = {
     { id: 'r-in-time', label: 'Cancelled in time' },
     { id: 'r-hotel', label: 'Hotel cancelled' },
     { id: 'r-goodwill', label: 'Goodwill' },
+  ],
+  close_shift: [
+    { id: 'r-eod', label: 'End of day' },
+    { id: 'r-change', label: 'Shift change' },
+    { id: 'r-swap', label: 'Drawer swap' },
   ],
 }
 

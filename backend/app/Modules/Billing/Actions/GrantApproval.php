@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * POST /api/approvals (spec §9, prototype approval()): a manager approves one discount or void,
- * or (spec §8) refunding a reservation's advance.
+ * or (spec §8) refunding a reservation's advance, or (spec §11) closing the till's shift.
  *
  * - With a PIN: the active staff member of this outlet behind it (pin_lookup, then the bcrypt
  *   PIN) who holds approvals.grant. Any other PIN is "not right", so it never tells whose PIN
@@ -88,7 +88,7 @@ final class GrantApproval
 
     /**
      * @param  array{action: string, order_id?: string|null, advance_id?: string|null, line_id?: string|null, amount?: string|int|float|null}  $data
-     * @return array{0: 'order'|'order_line'|'advance', 1: string, 2: string|null} type, id, amount
+     * @return array{0: 'order'|'order_line'|'advance'|'shift', 1: string, 2: string|null} type, id, amount
      *
      * @throws ValidationException
      */
@@ -96,6 +96,13 @@ final class GrantApproval
     {
         if ($action === ApprovalAction::RefundAdvance) {
             return $this->advance($terminal, (string) ($data['advance_id'] ?? ''));
+        }
+
+        if ($action === ApprovalAction::CloseShift) {
+            $shift = $this->shifts->openOn($terminal)
+                ?? throw ValidationException::withMessages(['shift' => TakePayment::NO_SHIFT]);
+
+            return ['shift', $shift->getKey(), null];
         }
 
         $order = Order::query()->find($data['order_id'] ?? '');

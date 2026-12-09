@@ -4,7 +4,9 @@ namespace App\Modules\Printing;
 
 use App\Modules\Billing\Events\AdvancePrintRequested;
 use App\Modules\Billing\Events\BillPrinted;
+use App\Modules\Billing\Events\CashDrawerOpened;
 use App\Modules\Billing\Events\ReceiptIssued;
+use App\Modules\Billing\Events\ShiftReportPrinted;
 use App\Modules\Kitchen\Events\TicketsReprinted;
 use App\Modules\Kitchen\Events\TicketsSent;
 use App\Modules\Printing\Listeners\QueueBillingPrints;
@@ -33,5 +35,7 @@ final class PrintingServiceProvider extends ServiceProvider
         Event::listen(BillPrinted::class, [QueueBillingPrints::class, 'bill']);
         Event::listen(ReceiptIssued::class, [QueueBillingPrints::class, 'receipt']);
         Event::listen(AdvancePrintRequested::class, [QueueBillingPrints::class, 'advance']);
+        Event::listen(ShiftReportPrinted::class, [QueueBillingPrints::class, 'shiftReport']);
+        Event::listen(CashDrawerOpened::class, [QueueBillingPrints::class, 'drawer']);
     }
 }

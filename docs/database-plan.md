@@ -117,6 +117,7 @@ Columns are in the DBML. This section gives the purpose and the rules that aren'
 - `staff_sessions` (F1): one row per PIN sign-in on a terminal. The POS sends `{id}|{secret}` in `X-Staff-Session` beside its device token; only the secret's SHA-256 is stored. One open session per terminal: the next sign-in ends the last (`replaced`). It also ends on Lock, when the person is switched off (`admin`), and after `pos.auth.session_max_hours` (16, `expired`). `resumed_offline_at` is for F13's Carry on.
 - `shifts`: one open shift per terminal. **Expected cash** = opening float + cash payments − change + cash advances taken − cash advances refunded (all for this shift).
 - `shift_cash_counts` (one row per denomination), `cash_drawer_events` (no-sale), `shift_reports` (frozen X/Z snapshot JSON, so a reprinted Z report never changes).
+  - **Built in F11:** `CloseShift` locks the shift, needs a `close_shift` approval whose subject is the shift (`approvals.approvable_type = shift`), writes the count rows, `expected_cash`, `counted_cash`, `difference`, the Z number (global sequence) and the Z snapshot, and ends the terminal's staff sessions (`end_reason = shift_closed`). An X report has no number of its own (`number` null); its paper shows the Z number the shift will get. All three tables are append-only (`CoreModel`). The drawer comes from the terminal's kind (`desk` = front desk).
 
 ### 5.3 Customers
 - `customers`: looked up by `phone_normalized` (unique). It is created only with `guest_privacy = saved`. Loyalty (phase 8) will add `loyalty_accounts` and `loyalty_transactions` on top, with no change here.
@@ -466,7 +467,7 @@ Foreign keys that point to a table created **later** (for example `orders.room_b
 1. ~~Privacy UI~~: done. Order types in F3 (one Save to guest list chip, spec §3.1); reservations get the same chip in F8, with no anonymous bookings for now (§4).
 2. **Room guests**: confirm with the client that room bookings must always record a name, phone and ID (no anonymous room bookings).
 3. **Retention**: how many days to keep "this order only" details (default 30)?
-4. **Outlets in reports**: should a Z report cover one terminal (as in the prototype) with an outlet-level daily summary added, or only the terminal?
+4. ~~Outlets in reports~~: decided (F11 D9, Dec 2026). One Z report per terminal (drawer); outlet day totals and Z reprints come with F23 (Admin reports).
 5. **Non-touch compact screen**: when is it designed? Until then `device.input_mode` only allows `touch`.
 6. **Minibar entry**: is the Room service order screen enough for posting minibar items, or does housekeeping need its own quick screen (pick a room, tap the used items)? Either way it is designed in the prototype first.
 7. ~~Barcode scanning~~: done. The prototype and spec §2.3 now show scanning and the unknown-barcode message (Dec 2026).

@@ -13,6 +13,7 @@ import { OrderScreen } from '@/features/orders/components/OrderScreen'
 import { KitchenDisplay } from '@/features/kitchen/components/KitchenDisplay'
 import { KdsScreen } from '@/features/kitchen/components/KitchenScreens'
 import { FloorPlan } from '@/features/tables/components/FloorPlan'
+import { CashupScreen } from '@/features/cashup/components/CashupScreen'
 import { Placeholder } from './screens'
 import { Shell } from './Shell'
 
@@ -66,6 +67,8 @@ export function posRouter(): PosRouter {
               <KitchenDisplay />
             ) : s.view === 'tables' ? (
               <FloorPlan />
+            ) : s.view === 'cashup' ? (
+              <CashupScreen />
             ) : (
               <Placeholder title={s.title} feature={s.feature} />
             ),

@@ -792,7 +792,8 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
 
 ## 11. Cash-up, X and Z reports (F11)
 
-- Rail → **Cash-up** (cashier, receptionist and manager). With no shift open: "No shift is open" + **Lock terminal**.
+- Rail → **Cash-up** (cashier, receptionist and manager). With no shift open: "No shift is open", "Lock the terminal and sign in as a cashier to open a new shift." + **Lock terminal**.
+- **Which drawer** (F11 D2): the terminal decides. A `desk` terminal (FD-01) shows the front desk drawer; any other till the restaurant drawer, whoever is signed in.
 - **Two drawers, each with its own shift, float, count and Z report:**
 
   | Drawer | Terminal | Who opens the shift | What goes in |
@@ -809,6 +810,7 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - "Room bills paid at check-out".
   - Hint: "Room advances are money held for guests. They come off the room bill at check-out."
   - X/Z paper: Terminal **FD-01**, "Receptionist", and **ROOM ADVANCES** (taken, by method) instead of TABLE ADVANCES.
+  - Until room advances are built (F12), the front desk figures read 0.
   - Close shift message: "Z report N printed. The next receptionist opens a new shift."
 - **Left pane, Count the drawer:** "Tap a note or coin, then key how many. Or use − and +."
   - One row per denomination: 5000, 2000, 1000, 500, 100, 50, 20 (notes), then 10, 5, 2, 1 (coins).
@@ -825,10 +827,11 @@ Domain rules are in `architecture-plan.md` §3.2. This section covers the screen
   - Discounts given, Voids (n), Orders still open (n).
   - "Open orders stay open and move to the next shift."
   - **Print X report**, and **Close shift** (needs a count; manager approval with the reasons End of day / Shift change / Drawer swap).
-- **Close shift** prints the **Z report**, closes the shift, signs everyone out, and the next cashier opens a new shift.
+- **Close shift** prints the **Z report**, closes the shift, signs everyone out **of this terminal** (F11 D7), and the next cashier opens a new shift. It needs the hotel server: "Closing a shift needs the hotel server. Count again when it's back."
+- **What the summary counts** (F11 D5): Orders still open = the outlet's open and bill-printed orders with items; Discounts given = discounts on the bills this shift finished paying; Voids = voids approved on this shift and carried out. Advances count as refunded when refunded, and for what a used advance returned over the bill (F8 D5).
 - **Report paper:**
   - Logo.
-  - "Z REPORT, END OF SHIFT" or "X REPORT, MID-SHIFT", `Z-0042`.
+  - "Z REPORT, END OF SHIFT" or "X REPORT, MID-SHIFT", `Z-0042`. The X report carries the number this shift's Z will get (`X-0042`, F11 D4; the prototype prints the last Z number).
   - Terminal, cashier, opened, closed/printed, receipts.
   - SALES BY PAYMENT, TOTAL.
   - Discounts, voids.

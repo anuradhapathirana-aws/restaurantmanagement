@@ -2,10 +2,14 @@
 
 use App\Modules\Billing\Http\Controllers\ApprovalController;
 use App\Modules\Billing\Http\Controllers\BillController;
+use App\Modules\Billing\Http\Controllers\CashupController;
+use App\Modules\Billing\Http\Controllers\CloseShiftController;
+use App\Modules\Billing\Http\Controllers\OpenDrawerController;
 use App\Modules\Billing\Http\Controllers\OpenShiftController;
 use App\Modules\Billing\Http\Controllers\PaymentController;
 use App\Modules\Billing\Http\Controllers\PaymentMethodsController;
 use App\Modules\Billing\Http\Controllers\ReasonsController;
+use App\Modules\Billing\Http\Controllers\XReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'terminal', 'staff', 'idempotent'])->group(function (): void {
@@ -25,3 +29,15 @@ Route::middleware(['auth:sanctum', 'terminal', 'staff', 'idempotent'])->group(fu
     Route::post('orders/{order}/bill', BillController::class)->name('orders.print-bill');
     Route::post('orders/{order}/payments', PaymentController::class)->name('orders.payments');
 });
+
+// F11: cash-up (count, X and Z reports, close the shift) and the Drawer key's no-sale.
+Route::middleware(['auth:sanctum', 'terminal', 'staff'])->get('cashup', CashupController::class)->name('cashup');
+Route::middleware(['auth:sanctum', 'terminal', 'staff', 'idempotent'])->group(function (): void {
+    Route::post('cashup/x-report', XReportController::class)->name('cashup.x-report');
+    Route::post('drawer/open', OpenDrawerController::class)->name('drawer.open');
+});
+// Closing signs everyone out of the terminal, so a retry after a lost answer has no staff session
+// any more: the stored Z report is replayed (same terminal, key and body) before the staff check.
+Route::middleware(['auth:sanctum', 'terminal', 'idempotent', 'staff'])
+    ->post('cashup/close', CloseShiftController::class)
+    ->name('cashup.close');

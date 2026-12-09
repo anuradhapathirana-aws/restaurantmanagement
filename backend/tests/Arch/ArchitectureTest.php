@@ -73,8 +73,12 @@ if ($models !== []) {
         'App\Modules\Billing\Models\BillSplit',
         'App\Modules\Billing\Models\BillSplitPart',
         'App\Modules\Billing\Models\BillSplitPartLine',
+        'App\Modules\Billing\Models\CashDrawerEvent',
         'App\Modules\Billing\Models\Payment',
         'App\Modules\Billing\Models\Receipt',
+        // F11: a closed shift's count and its frozen X / Z reports.
+        'App\Modules\Billing\Models\ShiftCashCount',
+        'App\Modules\Billing\Models\ShiftReport',
         'App\Modules\Kitchen\Models\KitchenTicket',
         'App\Modules\Kitchen\Models\KitchenTicketLine',
         'App\Modules\Menu\Models\BuffetSessionRate',

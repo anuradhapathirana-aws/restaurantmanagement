@@ -61,4 +61,19 @@ final class TakeNumber
             return $sequence->prefix.str_pad((string) $number, $sequence->padding, '0', STR_PAD_LEFT);
         });
     }
+
+    /**
+     * The number the next handle() of a global sequence will give, without taking it, e.g. the
+     * X report's "X-0042" for the shift that will close as Z-0042 (F11 D4).
+     */
+    public function peek(DocumentType $type): string
+    {
+        if ($type->scopeType() !== 'global') {
+            throw new InvalidArgumentException("Only global numbers can be read ahead, not {$type->value}.");
+        }
+
+        $sequence = DocumentSequence::query()->where('doc_type', $type->value)->where('scope_type', 'global')->where('scope_id', '')->first();
+
+        return ($sequence->prefix ?? $type->defaultPrefix()).str_pad((string) ($sequence->next_number ?? 1), $sequence->padding ?? $type->padding(), '0', STR_PAD_LEFT);
+    }
 }

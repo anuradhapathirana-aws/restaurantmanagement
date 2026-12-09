@@ -5,11 +5,16 @@ namespace App\Modules\Printing\Listeners;
 use App\Core\Models\Printer;
 use App\Core\Models\Terminal;
 use App\Core\Settings\SettingsRepository;
+use App\Modules\Billing\Enums\ShiftReportKind;
 use App\Modules\Billing\Events\AdvancePrintRequested;
 use App\Modules\Billing\Events\BillPrinted;
+use App\Modules\Billing\Events\CashDrawerOpened;
 use App\Modules\Billing\Events\ReceiptIssued;
+use App\Modules\Billing\Events\ShiftReportPrinted;
 use App\Modules\Billing\Models\Advance;
+use App\Modules\Billing\Models\CashDrawerEvent;
 use App\Modules\Billing\Models\Receipt;
+use App\Modules\Billing\Models\ShiftReport;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Printing\Enums\PrintDocument;
 use App\Modules\Printing\Enums\PrintJobStatus;
@@ -24,6 +29,8 @@ use Illuminate\Database\Eloquent\Model;
  * - Print bill: one bill.
  * - A payment: the receipt, when receipts.auto_print is on, receipts.copies slips (0 prints none);
  *   and the cash drawer opens when a tender asks for it (cash) and the terminal has a drawer.
+ *
+ * - An X or Z report (F11): one slip. The Drawer key's no-sale (F11): the drawer pulse.
  *
  * A terminal with no receipt printer, or a switched-off one, prints nothing: the POS still shows
  * the paper on screen.
@@ -80,6 +87,30 @@ final class QueueBillingPrints
         if ($event->receipt) {
             $this->queue($terminal, $advance, PrintDocument::AdvanceReceipt, 1, $event->userId);
         }
+    }
+
+    /** An X or Z report (spec §11): one slip on the terminal's receipt printer. */
+    public function shiftReport(ShiftReportPrinted $event): void
+    {
+        $terminal = Terminal::query()->with('receiptPrinter')->find($event->terminalId);
+        $report = ShiftReport::query()->find($event->reportId);
+        if ($terminal === null || $report === null) {
+            return;
+        }
+
+        $this->queue($terminal, $report, $report->kind === ShiftReportKind::Z ? PrintDocument::ZReport : PrintDocument::XReport, 1, $event->userId);
+    }
+
+    /** The Drawer key (spec §11): the drawer pulse, when the terminal has a drawer. */
+    public function drawer(CashDrawerOpened $event): void
+    {
+        $terminal = Terminal::query()->with('receiptPrinter')->find($event->terminalId);
+        $drawerEvent = CashDrawerEvent::query()->find($event->eventId);
+        if ($terminal === null || $drawerEvent === null || ! $terminal->has_cash_drawer) {
+            return;
+        }
+
+        $this->queue($terminal, $drawerEvent, PrintDocument::Drawer, 1, $event->userId);
     }
 
     private function queue(Terminal $terminal, Model $printable, PrintDocument $document, int $copies, ?string $userId): void
