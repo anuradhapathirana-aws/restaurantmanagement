@@ -6,6 +6,7 @@ use App\Core\Enums\OrderType;
 use App\Core\Models\Terminal;
 use App\Core\Settings\SettingsRepository;
 use App\Models\User;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Orders\Actions\RecalculateOrder;
 use App\Modules\Orders\Actions\StartOrder;
 use App\Modules\Orders\Enums\OrderStatus;
@@ -48,6 +49,7 @@ final class MergeTables
                 $order = Seating::orderAt($tables[$id]);
                 if ($order !== null) {
                     Seating::assertOpen($order);
+                    SplitLock::assertOpen($order->getKey(), SplitLock::ITEMS);
                     if ($order->order_type !== OrderType::DineIn) {
                         throw ValidationException::withMessages(['tables' => 'Only dine-in orders can be merged.']);
                     }

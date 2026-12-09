@@ -188,9 +188,10 @@ Never stored: PINs, card data, manager approvals.
   - An approval names its order or line by the **terminal-made id** (`approvable_type` `order` / `order_line`, no foreign key), because a discount on an order not sent yet is approved before the order reaches the server. It is one decision: that action, that subject, that value (`details` holds a discount's type and value), that terminal. Using it again for the same thing (a retried Send) is accepted; for anything else it is refused.
   - `approvals.shift_id` (new) is the terminal's open shift, so cash-up (F11) can add up voids and discounts. A voided order keeps its totals (`RecalculateOrder` skips voided orders), so its total is the voided amount.
   - Within the cashier limit a discount needs no approval; a signed-in manager's discount above it needs none either (activitylog records who gave it). Every void has an approval.
-- `bill_splits` → `bill_split_parts` → `bill_split_part_lines` (by item). An equal split has parts but no part-lines.
-- `payments`: one row per tender. A "charge to room" payment also writes a `room_folio_entries` row.
-- `receipts`: `B01-001087`, one per paid bill or split part (or per check-out).
+- `bill_splits` → `bill_split_parts` → `bill_split_part_lines` (by item). An equal split has parts but no part-lines. **F10:** a split is saved with the payment of its first part and is locked from then on; until then it lives on the terminal (F10 D3).
+- `payments`: one row per tender, with the `receipt_id` it is on (F10). A cash tender keeps `tendered` and `change_given`. A "charge to room" payment also writes a `room_folio_entries` row (with Rooms, F12; F10 seeds the method but the POS hides it until then).
+- `receipts`: `B01-001087`, one per paid bill or split part (or per check-out), from the terminal's own sequence; `change_given` (F10) for Payment complete and reprints.
+- `print_jobs.terminal_id` (F10): the terminal that asked for a bill or receipt. `document = drawer` is the cash drawer pulse after a cash payment.
 - `advances`: deposits for table reservations **and** room bookings (`advanceable` morph). Status held → used / refunded / kept. They are **never counted as sales**. They appear in cash-up through `shift_id` (taken) and `settled_shift_id` (used, refunded or kept).
 
 ### 5.9 Rooms (F12)

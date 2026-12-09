@@ -6,6 +6,7 @@ import { useEffect } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router'
 import { OnScreenKeyboard } from '@/components/pos/OnScreenKeyboard'
 import { Toaster } from '@/components/pos/Toaster'
+import { PaymentDialogs } from '@/features/billing/components/PaymentDialogs'
 import { SessionWatch } from '@/features/auth/components/SessionWatch'
 import { KitchenBadge } from '@/features/kitchen/components/KitchenScreens'
 import { TablesBadge } from '@/features/tables/components/TablesBadge'
@@ -38,6 +39,7 @@ export function Shell() {
       <SessionWatch />
       <KitchenBadge />
       <TablesBadge />
+      {locked ? null : <PaymentDialogs />}
       <OnScreenKeyboard />
       <Toaster />
     </>

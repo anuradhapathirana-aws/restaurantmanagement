@@ -4,10 +4,11 @@
  */
 import { create } from 'zustand'
 import { ApiError } from '@/lib/api'
-import { lineVoided } from '@/stores/cart'
+import { lineVoided, setSplit, useCart } from '@/stores/cart'
 import { toast } from '@/stores/toast'
 import type { CartLine, DraftOrder } from '@/features/orders/cartRules'
 import { serverMessage, voidLine } from './api'
+import { SPLIT_DISCOUNT, SPLIT_VOID_LINE, SPLIT_VOID_ORDER } from './split'
 import type { ApprovalRequest, Reason } from './types'
 
 /* ---------- which dialog is open ---------- */
@@ -35,10 +36,22 @@ export const close = (): void => show(null)
 
 /** ✎ on a cart line (prototype edit-line). */
 export const openLineEdit = (orderId: string, lineId: string): void => show({ kind: 'line', orderId, lineId })
+/** A split bill with a part paid (F10): its discounts and voids are closed. */
+export const splitLocked = (orderId: string): boolean => {
+  const split = useCart.getState().orders[orderId]?.split
+  return !!split && (split.locked || split.parts.some((p) => p.paid))
+}
+
 /** Discount on the function bar (prototype discount). */
-export const openOrderDiscount = (orderId: string): void => show({ kind: 'discount', orderId })
+export function openOrderDiscount(orderId: string): void {
+  if (splitLocked(orderId)) toast(SPLIT_DISCOUNT)
+  else show({ kind: 'discount', orderId })
+}
 /** Void on the function bar (prototype void). */
-export const openVoidOrder = (orderId: string): void => show({ kind: 'void', orderId })
+export function openVoidOrder(orderId: string): void {
+  if (splitLocked(orderId)) toast(SPLIT_VOID_ORDER)
+  else show({ kind: 'void', orderId })
+}
 
 export const failed = (error: unknown): void => {
   toast(
@@ -56,6 +69,12 @@ export function askLineVoid(
   voidReasons: Reason[],
   printVoid: boolean,
 ): void {
+  // A split with a part paid stops the void; one not paid yet goes (prototype remove-line).
+  if (splitLocked(order.id)) {
+    toast(SPLIT_VOID_LINE)
+    return
+  }
+  if (order.split) setSplit(order.id, null)
   show({
     kind: 'approval',
     step: {

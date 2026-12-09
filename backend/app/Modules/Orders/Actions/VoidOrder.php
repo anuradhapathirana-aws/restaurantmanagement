@@ -6,6 +6,7 @@ use App\Core\Models\Terminal;
 use App\Models\User;
 use App\Modules\Billing\Enums\ApprovalAction;
 use App\Modules\Billing\Support\Approvals;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Kitchen\Actions\CreateVoidTickets;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Orders\Enums\LineStatus;
@@ -40,6 +41,7 @@ final class VoidOrder
     {
         return DB::transaction(function () use ($order, $approvalId, $terminal, $by): array {
             $locked = OpenOrders::lock($order, $terminal);
+            SplitLock::assertOpen($locked->getKey(), SplitLock::VOID_ORDER);
             $approval = $this->approvals->check($approvalId, ApprovalAction::VoidOrder, 'order', $locked->getKey(), $terminal);
 
             $lines = $locked->lines()->where('status', '!=', LineStatus::Voided)->lockForUpdate()->get();

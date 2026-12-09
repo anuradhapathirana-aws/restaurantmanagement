@@ -5,6 +5,7 @@ namespace App\Modules\Tables\Actions;
 use App\Core\Enums\OrderType;
 use App\Core\Models\Terminal;
 use App\Models\User;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Orders\Actions\RecalculateOrder;
 use App\Modules\Orders\Actions\StartOrder;
 use App\Modules\Orders\Enums\LineStatus;
@@ -45,6 +46,7 @@ final class MoveItems
         return DB::transaction(function () use ($order, $moves, $to, $terminal, $by): array {
             $from = Order::query()->whereKey($order->getKey())->lockForUpdate()->sole();
             Seating::assertOpen($from);
+            SplitLock::assertOpen($from->getKey(), SplitLock::ITEMS);
             $current = Seating::tablesOf($from);
             if ($current->contains('id', $to->getKey())) {
                 throw ValidationException::withMessages(['table' => 'Choose another table to move the items to.']);
@@ -61,6 +63,7 @@ final class MoveItems
                 Seating::seat($target, $dest, primary: true);
             } else {
                 Seating::assertOpen($target);
+                SplitLock::assertOpen($target->getKey(), SplitLock::ITEMS);
             }
 
             $lines = OrderLine::query()->where('order_id', $from->getKey())->whereKey(array_keys($moves))

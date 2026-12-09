@@ -8,7 +8,6 @@ use App\Core\Models\Terminal;
 use App\Core\Settings\Actions\UpdateSetting;
 use App\Models\User;
 use App\Modules\Kitchen\Models\KitchenTicket;
-use App\Modules\Kitchen\Support\TicketPaper;
 use App\Modules\Menu\Models\BuffetSession;
 use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\MenuItemOutlet;
@@ -24,7 +23,6 @@ use App\Modules\Printing\Enums\PrintJobStatus;
 use App\Modules\Printing\Events\PrintFailed;
 use App\Modules\Printing\Jobs\PrintDocumentJob;
 use App\Modules\Printing\Models\PrintJob;
-use App\Modules\Printing\Renderers\KitchenTicketRenderer;
 use App\Modules\Printing\Transport\PrinterTransport;
 use Database\Seeders\BuffetSessionSeeder;
 use Database\Seeders\CoreSeeder;
@@ -293,7 +291,7 @@ describe('printing', function (): void {
         send(kottuOrder(), ($this->staff)())->assertOk();
         $job = PrintJob::query()->whereHas('printer', fn ($q) => $q->where('name', 'Kitchen printer'))->sole();
 
-        (new PrintDocumentJob($job->id))->handle($this->transport, app(TicketPaper::class), app(KitchenTicketRenderer::class));
+        app()->call([new PrintDocumentJob($job->id), 'handle'], ['transport' => $this->transport]);
 
         expect($job->fresh()->status)->toBe(PrintJobStatus::Done)
             ->and($this->sent[0]['printer'])->toBe('Kitchen printer')

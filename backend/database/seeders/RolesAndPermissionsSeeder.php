@@ -50,6 +50,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // F9: Admin → Reasons (the chips of the discount and void dialogs)
         'reasons.manage' => ['manager'],
+
+        // F10: Admin → Payment methods (the chips of the payment dialog)
+        'payment_methods.manage' => ['manager'],
     ];
 
     public function run(): void

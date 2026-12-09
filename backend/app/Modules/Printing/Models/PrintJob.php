@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * print history (failures, copies), never deleted.
  *
  * @property string $printer_id
+ * @property string|null $terminal_id the terminal that asked for a bill or receipt (F10)
  * @property string $printable_type
  * @property string $printable_id
  * @property PrintDocument $document

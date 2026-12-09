@@ -62,6 +62,8 @@ export const CONFIG = {
       'orders.undo_seconds': 6,
       'orders.buffet_grace_minutes': 90,
       'orders.after_send': 'stay',
+      'orders.after_bill': 'stay',
+      'orders.after_payment': 'clear',
       'kitchen.ticket_warn_minutes': 10,
       'kitchen.ticket_late_minutes': 15,
       'kitchen.print_void_ticket': true,

@@ -67,6 +67,18 @@ export function orderFromServer(detail: OrderDetail, tables: TableRef[], local?:
     buffet: null,
     tables: tables.length ? tables : (local?.tables ?? []),
     base: { guests: detail.guests, note },
+    billedAt:
+      detail.status === 'bill_printed' && detail.bill_printed_at ? Date.parse(detail.bill_printed_at) : null,
+    // A part paid: the server's split, locked. Otherwise a split made here stays (F10 D3).
+    split: detail.split
+      ? {
+          mode: detail.split.mode,
+          guests: detail.split.guests,
+          assign: {},
+          parts: detail.split.parts,
+          locked: true,
+        }
+      : (local?.split ?? null),
   }
 }
 

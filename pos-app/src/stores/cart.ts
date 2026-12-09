@@ -37,6 +37,7 @@ import {
 } from '@/features/orders/buffet'
 import type { GuestKind, MenuIndex } from '@/features/menu/selectors'
 import type { BuffetSession } from '@/features/menu/types'
+import { SPLIT_ITEMS, SPLIT_REMOVED, type BillSplit } from '@/features/billing/split'
 
 /** How long Undo works after a removal: orders.undo_seconds (prototype undo(): 6 s; 0 = no Undo). */
 export const undoMs = (): number => (useTerminal.getState().settings?.int('orders.undo_seconds') ?? 6) * 1000
@@ -264,22 +265,23 @@ function removeFrom(order: DraftOrder, line: CartLine): void {
 export function removeLine(lineId: string): void {
   const order = activeOrder()
   const line = order?.lines.find((l) => l.id === lineId)
-  if (!order || !line || isSent(line)) return
-  removeFrom(order, line)
+  if (!order || !line || isSent(line) || !splitGuard(order.id)) return
+  removeFrom(useCart.getState().orders[order.id] ?? order, line)
 }
 
 /** − and + on an unsent line; − on 1 removes it with Undo. */
 export function changeQty(lineId: string, delta: number): void {
   const order = activeOrder()
   const line = order?.lines.find((l) => l.id === lineId)
-  if (!order || !line || line.ticket !== null) return
+  if (!order || !line || line.ticket !== null || !splitGuard(order.id)) return
+  const current = useCart.getState().orders[order.id] ?? order
   if (line.qty + delta <= 0) {
-    removeFrom(order, line)
+    removeFrom(current, line)
     return
   }
   const changed = { ...line, qty: Math.min(999, line.qty + delta) }
   useCart.setState((s) =>
-    putOrder(s, { ...order, lines: order.lines.map((l) => (l === line ? changed : l)) }),
+    putOrder(s, { ...current, lines: current.lines.map((l) => (l.id === line.id ? changed : l)) }),
   )
 }
 
@@ -289,7 +291,12 @@ export function clearOrder(): void {
   if (!order) return
   if (order.lines.length) snapshot(order, 'Order cleared.')
   useCart.setState((s) =>
-    putOrder(s, { ...order, lines: order.lines.filter((l) => l.ticket !== null), discount: null }),
+    putOrder(s, {
+      ...order,
+      lines: order.lines.filter((l) => l.ticket !== null),
+      discount: null,
+      split: null,
+    }),
   )
 }
 
@@ -390,6 +397,8 @@ export function changeBuffetCount(
   kind: GuestKind,
   delta: number,
 ): void {
+  const cur = activeOrder()
+  if (cur && !splitGuard(cur.id)) return
   useCart.setState((s) => {
     const order = activeOrder(s)
     if (!order?.buffet) return {}
@@ -399,8 +408,9 @@ export function changeBuffetCount(
 
 /** A session chip (prototype bufsession): the covers move to its dishes and prices. */
 export function chooseBuffetSession(index: MenuIndex, session: BuffetSession): void {
-  const order = activeOrder()
-  if (!order?.buffet) return
+  const cur = activeOrder()
+  if (!cur?.buffet || !splitGuard(cur.id)) return
+  const order = activeOrder() ?? cur
   useCart.setState((s) => putOrder(s, chooseSession(order, index, session, ulid)))
   toast(`${session.name} buffet prices applied.`)
 }
@@ -440,7 +450,7 @@ export function setSending(orderId: string | null): void {
 export function applySentOrder(orderId: string, sent: SentOrder): void {
   useCart.setState((s) => {
     const order = s.orders[orderId]
-    return order ? putOrder(s, applySent(order, sent)) : {}
+    return order ? putOrder(s, { ...applySent(order, sent), billedAt: null }) : {}
   })
 }
 
@@ -484,14 +494,21 @@ export function editLine(orderId: string, lineId: string, edit: LineEdit): void 
     const line = order?.lines.find((l) => l.id === lineId)
     if (!order || !line) return {}
     const sent = line.ticket !== null
-    if (!sent && edit.qty <= 0) return putOrder(s, { ...order, lines: order.lines.filter((l) => l !== line) })
+    if (!sent && edit.qty <= 0)
+      return putOrder(s, { ...order, lines: order.lines.filter((l) => l !== line), split: null })
     const changed = {
       ...line,
       ...(sent ? {} : { qty: Math.min(999, edit.qty), note: edit.note.trim() }),
       discountPercent: edit.discountPercent,
       discountApprovalId: edit.discountApprovalId,
     }
-    return putOrder(s, { ...order, lines: order.lines.map((l) => (l === line ? changed : l)) })
+    const discountChanged = changed.discountPercent !== line.discountPercent
+    return putOrder(s, {
+      ...order,
+      lines: order.lines.map((l) => (l === line ? changed : l)),
+      // A new discount changes every share: the split goes (prototype disc-apply).
+      ...(discountChanged && !order.split?.locked ? { split: null } : {}),
+    })
   })
 }
 
@@ -499,7 +516,7 @@ export function editLine(orderId: string, lineId: string, edit: LineEdit): void 
 export function setOrderDiscount(orderId: string, discount: DraftOrder['discount']): void {
   useCart.setState((s) => {
     const order = s.orders[orderId]
-    return order ? putOrder(s, { ...order, discount }) : {}
+    return order ? putOrder(s, { ...order, discount, ...(order.split?.locked ? {} : { split: null }) }) : {}
   })
 }
 
@@ -525,5 +542,72 @@ export function orderVoided(orderId: string, tablesOn: boolean): void {
     if (s.activeId !== orderId) return { orders }
     if (order.type === 'dine_in' && tablesOn) return { orders, activeId: null }
     return { orders, ...newDraft(rest, order.type) }
+  })
+}
+
+/* ---------- payment, split bill, Print bill (spec §10, F10) ---------- */
+
+/**
+ * Before an item change (prototype splitGuard): a split with a part paid stops it; a split not
+ * paid yet is removed, with a toast, and the change goes ahead.
+ */
+export function splitGuard(orderId: string): boolean {
+  const order = useCart.getState().orders[orderId]
+  if (!order?.split) return true
+  if (order.split.locked || order.split.parts.some((p) => p.paid)) {
+    toast(SPLIT_ITEMS)
+    return false
+  }
+  useCart.setState((s) => putOrder(s, { ...order, split: null }))
+  toast(SPLIT_REMOVED)
+  return true
+}
+
+/** Split into n bills, or Undo split (null). */
+export function setSplit(orderId: string, split: BillSplit | null): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? putOrder(s, { ...order, split }) : {}
+  })
+}
+
+/** Print bill answered: the order shows "Bill printed at 20:14". */
+export function markBillPrinted(orderId: string, at: number, no: string): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? putOrder(s, { ...order, billedAt: at, no: order.no ?? no }) : {}
+  })
+}
+
+/**
+ * A payment the server took. A split part: the parts as the server has them now, locked. The whole
+ * bill: the order leaves this terminal (prototype pay-done): Dine-in with tables shows no order (or
+ * the floor plan with orders.after_payment = tables); any other type opens a new empty order of the
+ * same type.
+ */
+export function orderPaid(
+  orderId: string,
+  allPaid: boolean,
+  split: BillSplit | null,
+  after: 'clear' | 'tables',
+  tablesOn: boolean,
+): void {
+  if (!allPaid) {
+    setSplit(orderId, split)
+    return
+  }
+  const order = useCart.getState().orders[orderId]
+  orderVoided(orderId, tablesOn)
+  if (after === 'tables' && order?.type === 'dine_in' && tablesOn) {
+    clearPick()
+    goTo('/tables')
+  }
+}
+
+/** Take payment on a printed bill's order that is no longer on screen: bring it back first. */
+export function showOrder(orderId: string): void {
+  useCart.setState((s) => {
+    const order = s.orders[orderId]
+    return order ? { activeId: order.id, orderType: order.type } : {}
   })
 }

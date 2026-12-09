@@ -2,6 +2,8 @@
 
 namespace App\Modules\Orders\Http\Resources;
 
+use App\Modules\Billing\Http\Resources\SplitResource;
+use App\Modules\Billing\Support\SplitLock;
 use App\Modules\Orders\Enums\LineStatus;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderLine;
@@ -35,6 +37,9 @@ final class OrderDetailResource extends JsonResource
                 'reason_id' => $o->discount_reason_id,
             ],
             'customer_name' => $o->customer_name,
+            'bill_printed_at' => $o->bill_printed_at?->toIso8601String(),
+            // F10: a split bill with a part paid (locked); a split not paid yet lives on the terminal (D3).
+            'split' => ($split = SplitLock::of($o->getKey())) === null ? null : SplitResource::make($split)->toArray($request),
             'opened_at' => $o->created_at?->toIso8601String(),
             'buffet_session_id' => $o->buffet_session_id,
             'adults' => $o->adults,
