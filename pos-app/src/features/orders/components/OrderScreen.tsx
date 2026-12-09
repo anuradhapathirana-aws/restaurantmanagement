@@ -47,6 +47,7 @@ import { closeTickets, sendActiveOrder, useSentTickets } from '../sendFlow'
 import type { AfterStep } from '@/stores/cart'
 import { CategoryList, DishGrid, OrderTypeTabs, SearchRow } from './MenuParts'
 import { goTo } from '@/app/navigate'
+import { drawerKey } from '@/features/cashup/drawer'
 import {
   openSplit,
   payPart,
@@ -399,6 +400,9 @@ export function OrderScreen() {
       : null
 
   const onAct = (act: FAct) => {
+    // The Shift keys need no order (spec §11).
+    if (act === 'drawer') return void drawerKey(user?.short ?? '')
+    if (act === 'cashup') return goTo('/cashup')
     if (!order || !view) return
     if (act === 'reprint') updateModal({ kind: 'reprint', orderId: order.id, label: view.title })
     else if (act === 'discount') openOrderDiscount(order.id)

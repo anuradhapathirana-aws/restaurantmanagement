@@ -259,7 +259,7 @@ Not in the prototype; these defaults are proposed in [`inventory-plan.md`](inven
 | `opening_float_default` | money | 10,000 | G/O |
 | `float_quick_amounts` | list money | [5000, 10000, 15000, 20000] | G/O |
 | `denominations` | list money | [5000, 2000, 1000, 500, 100, 50, 20, 10, 5, 2, 1] | G |
-| `blind_count` | bool | false (expected cash is shown while counting, as in the prototype) | G/O |
+| `blind_count` | bool | false (expected cash is shown while counting, as in the prototype). Not used yet: a blind count has no design; it is drawn in the prototype first if the client wants it (F11 D8). | G/O |
 
 ### security
 | Key | Type | Default | Scope |

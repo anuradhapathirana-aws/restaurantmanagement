@@ -27,7 +27,7 @@ interface FKey {
   act?: FAct
 }
 
-export type FAct = 'reprint' | 'discount' | 'split' | 'void'
+export type FAct = 'reprint' | 'discount' | 'split' | 'void' | 'drawer' | 'cashup'
 
 const GROUPS: Array<{ name: string; keys: FKey[] }> = [
   {
@@ -83,14 +83,14 @@ const GROUPS: Array<{ name: string; keys: FKey[] }> = [
         label: 'Drawer',
         title: 'Open the cash drawer (logged as a no-sale)',
         perm: 'drawer.open',
-        builtIn: 'F11',
+        act: 'drawer',
       },
       {
         icon: 'cashup',
         label: 'Cash-up',
         title: 'Count the drawer and close the shift',
         perm: 'cashup.close',
-        builtIn: 'F11',
+        act: 'cashup',
       },
       { icon: 'customer', label: 'Customer', title: '', phase: 'Loyalty (phase 8)' },
     ],

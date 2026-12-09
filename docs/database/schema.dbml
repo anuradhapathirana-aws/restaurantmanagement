@@ -223,7 +223,7 @@ Table staff_sessions {
   started_at timestamp [not null]
   last_used_at timestamp [note: 'written at most once a minute']
   ended_at timestamp
-  end_reason varchar(20) [note: 'StaffSessionEnd: lock|replaced|expired|admin']
+  end_reason varchar(20) [note: 'StaffSessionEnd: lock|replaced|expired|admin|shift_closed']
   resumed_offline_at timestamp [note: 'F13: carried on without a PIN while the server was unreachable']
   Indexes {
     (terminal_id, ended_at)
@@ -269,10 +269,13 @@ Table cash_drawer_events {
   shift_id ulid [not null, ref: > shifts.id]
   terminal_id ulid [not null, ref: > terminals.id]
   user_id ulid [not null, ref: > users.id]
-  kind varchar(20) [not null, note: 'DrawerEvent: no_sale|paid_in|paid_out']
+  kind varchar(20) [not null, note: 'DrawerEvent: no_sale|paid_in|paid_out (F11 logs no_sale)']
   amount money
   note varchar(255)
   created_at timestamp
+  Indexes {
+    (shift_id, kind)
+  }
 }
 
 Table shift_reports {
@@ -285,7 +288,9 @@ Table shift_reports {
   printed_at timestamp [not null]
   Indexes {
     number [unique]
+    (shift_id, kind)
   }
+  Note: 'append-only (F11). The X report has no number; its paper shows the Z number the shift will get.'
 }
 
 // ===================================================================
@@ -783,7 +788,7 @@ Table reasons {
 Table approvals {
   id ulid [pk]
   action varchar(20) [not null, note: 'void_line|void_order|discount|refund|close_shift|stock_count|stock_adjust']
-  approvable_type varchar(60) [not null, note: 'ulidMorphs: order | order_line (morph map). The id is the terminal-made one, so there is no foreign key: a discount on an order not sent yet is approved before the order reaches the server (F9 D1)']
+  approvable_type varchar(60) [not null, note: 'ulidMorphs: order | order_line | advance (F8) | shift (F11, closing it) (morph map). The id is the terminal-made one, so there is no foreign key: a discount on an order not sent yet is approved before the order reaches the server (F9 D1)']
   approvable_id ulid [not null]
   reason_id ulid [ref: > reasons.id]
   reason_text varchar(255)

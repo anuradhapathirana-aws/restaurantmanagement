@@ -14,7 +14,11 @@ final class GrantApprovalRequest extends FormRequest
     {
         $user = CurrentStaff::user($this);
 
-        return $this->input('action') === ApprovalAction::RefundAdvance->value ? $user->can('reservations.book') : $user->can('orders.bill');
+        return match ($this->input('action')) {
+            ApprovalAction::RefundAdvance->value => $user->can('reservations.book'),
+            ApprovalAction::CloseShift->value => $user->can('cashup.close'),
+            default => $user->can('orders.bill'),
+        };
     }
 
     /** @return array<string, mixed> */
@@ -23,8 +27,8 @@ final class GrantApprovalRequest extends FormRequest
         $action = $this->input('action');
 
         return [
-            'action' => ['required', Rule::in([ApprovalAction::Discount->value, ApprovalAction::VoidLine->value, ApprovalAction::VoidOrder->value, ApprovalAction::RefundAdvance->value])],
-            'order_id' => [Rule::requiredIf($action !== ApprovalAction::RefundAdvance->value), 'nullable', 'ulid'],
+            'action' => ['required', Rule::in([ApprovalAction::Discount->value, ApprovalAction::VoidLine->value, ApprovalAction::VoidOrder->value, ApprovalAction::RefundAdvance->value, ApprovalAction::CloseShift->value])],
+            'order_id' => [Rule::requiredIf(! in_array($action, [ApprovalAction::RefundAdvance->value, ApprovalAction::CloseShift->value], true)), 'nullable', 'ulid'],
             'advance_id' => [Rule::requiredIf($action === ApprovalAction::RefundAdvance->value), 'nullable', 'ulid'],
             'line_id' => [Rule::requiredIf($action === ApprovalAction::VoidLine->value), 'nullable', 'ulid'],
             'reason_id' => ['required', 'ulid'],

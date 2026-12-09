@@ -13,8 +13,8 @@
 import Dexie, { type EntityTable } from 'dexie'
 import { ulid } from 'ulid'
 
-/** Key-value areas: the config and catalog caches, the unsent cart and the session. */
-export type CacheArea = 'config' | 'catalog' | 'cart' | 'session'
+/** Key-value areas: the config and catalog caches, the unsent cart, the session and the drawer count in progress (F11). */
+export type CacheArea = 'config' | 'catalog' | 'cart' | 'session' | 'cashup'
 
 export type OutboxStatus = 'pending' | 'done' | 'failed'
 

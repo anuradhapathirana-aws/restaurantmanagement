@@ -20,6 +20,7 @@ class ReasonSeeder extends Seeder
         'void_line' => ['Customer changed mind', 'Wrong item entered', 'Out of stock'],
         'void_order' => ['Customer left', 'Entered by mistake', 'Kitchen could not make it'],
         'reservation_cancel' => ['Cancelled in time', 'Hotel cancelled', 'Goodwill'],
+        'close_shift' => ['End of day', 'Shift change', 'Drawer swap'],
     ];
 
     public function run(): void

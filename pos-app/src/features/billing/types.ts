@@ -14,14 +14,16 @@ export interface Reasons {
   void_order: Reason[]
   /** F8: Cancelled in time, Hotel cancelled, Goodwill. */
   reservation_cancel?: Reason[]
+  /** F11: End of day, Shift change, Drawer swap. */
+  close_shift?: Reason[]
 }
 
-export type ApprovalAction = 'discount' | 'void_line' | 'void_order' | 'refund_advance'
+export type ApprovalAction = 'discount' | 'void_line' | 'void_order' | 'refund_advance' | 'close_shift'
 
 /** POST /api/approvals: what the manager approves. */
 export interface ApprovalRequest {
   action: ApprovalAction
-  /** Every action but refund_advance. */
+  /** Every action but refund_advance and close_shift. */
   order_id?: string
   /** refund_advance (F8): the advance to refund. */
   advance_id?: string
