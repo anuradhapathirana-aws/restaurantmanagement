@@ -17,4 +17,10 @@ final class Audit
             ->withProperties(['old' => Arr::except($old, $skip), 'new' => Arr::except($model->getChanges() ?: $model->getAttributes(), $skip)])
             ->log($what.' '.($isNew ? 'added' : 'changed'));
     }
+
+    /** One activitylog entry (log "inventory") for a step in a stock document's life: posted, sent, received, cancelled. */
+    public static function document(Model $document, User $by, string $event, string $what): void
+    {
+        activity('inventory')->performedOn($document)->causedBy($by)->event($event)->log($what);
+    }
 }

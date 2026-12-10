@@ -1350,7 +1350,7 @@ Table stock_adjustment_lines {
   stock_item_id ulid [not null, ref: > stock_items.id]
   stock_item_unit_id ulid [ref: > stock_item_units.id]
   qty decimal(14,3) [not null, note: 'signed, in packs; waste/issue are negative']
-  unit_cost decimal(14,4) [note: 'only for opening and positive corrections; else avg_cost']
+  unit_cost decimal(14,4) [note: 'per pack (in the unit of the line): entered for opening and positive corrections; for any other line, the average cost used, written when posted']
   reason_id ulid [ref: > reasons.id]
   Indexes {
     stock_adjustment_id

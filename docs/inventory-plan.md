@@ -85,7 +85,7 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 | **Opening stock** (an adjustment of type `opening`) | ADJ- | + at the location, at the entered cost | F14 |
 | **GRN** `goods_receipts` (with or without a PO) | GRN- | `purchase` + at the receiving location; updates average cost | F14 |
 | **Transfer** `stock_transfers` | TRF- | `transfer_out` − at the source when **sent**, `transfer_in` + at the target when **received**. A difference posts `transfer_variance`. | F14 |
-| **Adjustment** `stock_adjustments`, types: `waste`, `staff_meal`, `damage`, `correction`, `department_issue`, `opening` | ADJ- | ± at the location; reason chip from `reasons` | F14 |
+| **Adjustment** `stock_adjustments`, types: `waste`, `staff_meal`, `damage`, `correction`, `department_issue`, `opening` | ADJ- | ± at the location; the reason is the note in F14 (F14 D6), reason chips from `reasons` with the F17 touch screens | F14 |
 | **Stock count** `stock_counts` | CNT- | `count_variance` ± for each difference | F14 |
 | **Purchase order** `purchase_orders` | PO- | none (a PO never moves stock) | F16 |
 | **Production** `productions` | PRD- | `production_out` − ingredients, `production_in` + the prep item | F15 |

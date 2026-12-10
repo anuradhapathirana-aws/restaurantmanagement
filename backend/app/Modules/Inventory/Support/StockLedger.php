@@ -34,12 +34,13 @@ final class StockLedger
 
     /**
      * @param  list<StockEntry>  $entries
-     * @param  bool  $isSale  sales never check stock (the POS is never blocked); documents follow inventory.allow_negative_stock
+     * @param  bool  $neverBlock  skip the stock check: sales (the POS is never blocked) and a transfer's arrival;
+     *                            other documents follow inventory.allow_negative_stock
      * @return list<StockMovement> the movements written (skipped repeats left out)
      *
      * @throws ValidationException when a document would take an item below zero and that is not allowed
      */
-    public function post(array $entries, ?User $by, bool $isSale = false): array
+    public function post(array $entries, ?User $by, bool $neverBlock = false): array
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('StockLedger::post must run inside a database transaction.');
@@ -49,7 +50,7 @@ final class StockLedger
         }
 
         usort($entries, fn (StockEntry $a, StockEntry $b): int => [$a->stockItemId, $a->stockLocationId] <=> [$b->stockItemId, $b->stockLocationId]);
-        $mayGoNegative = $isSale || $this->settings->for()->bool('inventory.allow_negative_stock');
+        $mayGoNegative = $neverBlock || $this->settings->for()->bool('inventory.allow_negative_stock');
 
         $items = StockItem::query()->with('baseUnit')
             ->whereKey(array_unique(array_map(fn (StockEntry $e): string => $e->stockItemId, $entries)))
