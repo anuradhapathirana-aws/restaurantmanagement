@@ -42,10 +42,10 @@ it('keeps the storekeeper out of every admin screen outside Inventory', function
     }
 });
 
-it('sends the storekeeper from the dashboard to their first screen', function (): void {
+it('sends the storekeeper from the dashboard to the stock overview', function (): void {
     signInAs('storekeeper');
 
-    $this->get('/admin')->assertRedirectContains('/admin/stock-items');
+    $this->get('/admin')->assertRedirectContains('/admin/inventory');
 });
 
 it('keeps a manager on the dashboard and in the Inventory screens', function (): void {

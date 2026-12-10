@@ -147,6 +147,7 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 - Deduction runs on its own queue (`inventory`) so it never delays print jobs. Workers take `default` first: `queue:work --queue=default,inventory`.
 - No stock data goes to the POS terminals' local database. Only the sold-out flag reaches them, through the menu.
 - Stock is written only on the hotel server (`APP_MODE=edge`). The cloud node gets stock reports through `sync_outbox` when Sync is on.
+- **Nightly check:** `inventory:check-levels` (scheduled 03:30 by the Inventory module) compares every `stock_levels` row with the sum of its movements, and also finds movements with no level row. It logs each difference as an error and exits 1; it never repairs, so someone finds out what wrote outside `StockLedger`.
 
 ---
 
@@ -154,12 +155,12 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 
 ### 9.1 Back office (Filament, `/admin` → **Inventory** group): F14–F16
 Office work, built with Filament like the other admin screens.
-- **Dashboard:** stock value by location, low stock (below reorder level), not-deducted sales, waste this week, open transfers and POs, food cost % (F15), expiring soon (if batches).
-- **Stock items:** tabs General / Packs & barcodes / Locations & levels / Suppliers / **Stock card** (the item's ledger with running balance).
+- **Overview** (first screen of the group; a storekeeper lands here): cards for stock value, low stock (at or below the reorder level), sales not deducted (last 7 days), waste this week (waste and damage since Monday), open transfers; open POs (F16), food cost % (F15), expiring soon (if batches) join later. Below: stock value by location.
+- **Stock items:** tabs General / Packs & barcodes / Locations & levels (Suppliers with F16). Above each item: **Details** and **Stock card** (the item's ledger, newest first, with the running balance at each location; filters don't change the balance).
 - **Recipes** (F15): dish on the left, ingredient lines with live cost on the right, footer with cost · price · food cost % · margin.
 - **GRN, Transfers, Adjustments, Stock counts** (count review: variance table sorted by value; post with PIN), **Production** (F15), **Purchase orders** with "Suggest reorder" (F16).
 - **Masters:** units, categories, locations, departments, suppliers.
-- **Reports:** stock on hand, valuation, stock card, movement summary, waste and department issues, theoretical vs actual usage (F15), COGS and food cost by category (F15), supplier price history (F16), reorder list.
+- **Reports** (one sidebar entry, tabs along the top; each with **Download CSV** of the filtered rows): stock on hand (with value at average cost: the valuation), movement summary (opening, received, transfers, sold, waste and issues, counts and corrections, closing, over business days), waste and issues (waste, damage, staff meals, department issues), reorder list (the reorder quantity, else up to par); theoretical vs actual usage (F15), COGS and food cost by category (F15), supplier price history (F16). The stock card is on each item.
 
 ### 9.2 Touch screens (`pos-app`, `/stock`): F17
 For people standing at the shelf or the delivery door. **They are new design: they go into the prototype and `prototype-spec.md` first, with the user's OK, before any code.**

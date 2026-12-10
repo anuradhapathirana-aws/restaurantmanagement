@@ -218,7 +218,7 @@ class AdminPanelProvider extends PanelProvider
     }
 
     /**
-     * Screens in app/Modules/<Name>/Filament/{Resources,Pages}, for enabled modules only
+     * Screens in app/Modules/<Name>/Filament/{Resources,Pages,Clusters}, for enabled modules only
      * (Modules: .env flag AND licence). The panel is built after every provider has
      * registered, so the module gate is ready here.
      */
@@ -237,6 +237,10 @@ class AdminPanelProvider extends PanelProvider
             }
             if (is_dir("{$path}/Pages")) {
                 $panel->discoverPages(in: "{$path}/Pages", for: "App\\Modules\\{$module}\\Filament\\Pages");
+            }
+            // A cluster groups a module's pages under one sidebar entry (e.g. Inventory → Reports).
+            if (is_dir("{$path}/Clusters")) {
+                $panel->discoverClusters(in: "{$path}/Clusters", for: "App\\Modules\\{$module}\\Filament\\Clusters");
             }
         }
     }

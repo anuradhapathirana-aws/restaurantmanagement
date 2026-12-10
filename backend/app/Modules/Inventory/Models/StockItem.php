@@ -82,4 +82,10 @@ class StockItem extends BaseModel
     {
         return $this->hasMany(StockLevel::class);
     }
+
+    /** @return HasMany<StockMovement, $this> */
+    public function movements(): HasMany
+    {
+        return $this->hasMany(StockMovement::class);
+    }
 }

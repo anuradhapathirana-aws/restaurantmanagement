@@ -2,13 +2,14 @@
 
 namespace App\Modules\Inventory\Enums;
 
+use Filament\Support\Contracts\HasColor;
 use Filament\Support\Contracts\HasLabel;
 
 /**
  * Why stock moved (schema.dbml `stock_movements.type`). The quantity on the row is signed;
  * the type only names the cause, for the stock card and the reports.
  */
-enum StockMovementType: string implements HasLabel
+enum StockMovementType: string implements HasColor, HasLabel
 {
     case Opening = 'opening';
     case Purchase = 'purchase';
@@ -46,6 +47,19 @@ enum StockMovementType: string implements HasLabel
             self::CountVariance => 'Count difference',
             self::ProductionOut => 'Used in production',
             self::ProductionIn => 'Produced',
+        };
+    }
+
+    /** Stock in green, sales copper, waste red, other use amber, moves between places purple, the rest grey. */
+    public function getColor(): string
+    {
+        return match ($this) {
+            self::Opening, self::Purchase, self::TransferIn, self::ProductionIn, self::SaleReversal => 'success',
+            self::Sale => 'primary',
+            self::Waste, self::Damage, self::PurchaseReturn => 'danger',
+            self::StaffMeal, self::DepartmentIssue, self::ProductionOut => 'warning',
+            self::TransferOut => 'info',
+            self::TransferVariance, self::Correction, self::CountVariance => 'gray',
         };
     }
 }

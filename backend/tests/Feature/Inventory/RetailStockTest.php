@@ -20,6 +20,7 @@ use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\StockLevel;
 use App\Modules\Inventory\Models\StockLocation;
 use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Inventory\Support\StockReports;
 use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\Station;
 use App\Modules\Orders\Models\OrderLine;
@@ -163,6 +164,24 @@ describe('Send', function (): void {
 
         expect(StockMovement::query()->where('type', StockMovementType::Sale)->exists())->toBeFalse()
             ->and(OrderLine::query()->findOrFail($body['lines'][0]['id'])->cost_total)->toBeNull();
+    });
+
+    it('counts a skipped sale as not deducted until it is voided or a week old', function (): void {
+        rsSend(); // deducted: the bar station takes from BAR
+        Station::query()->where('code', 'bar')->update(['stock_location_id' => null]);
+        Outlet::query()->whereKey($this->terminal->outlet_id)->update(['default_stock_location_id' => null]);
+
+        $skipped = rsSend();
+        $voided = rsSend();
+        $lineId = $voided['lines'][0]['id'];
+        $approval = rsApprove(['action' => 'void_line', 'order_id' => $voided['order_id'], 'line_id' => $lineId]);
+        rsWrite("orders/{$voided['order_id']}/lines/{$lineId}/void", ['approval_id' => $approval])->assertOk();
+
+        // Only the water line of the skipped order: the hoppers don't track stock, the voided line needs nothing.
+        expect(StockReports::notDeducted()->pluck('id')->all())->toBe([$skipped['lines'][0]['id']]);
+
+        $this->travel(StockReports::NOT_DEDUCTED_DAYS + 1)->days();
+        expect(StockReports::notDeducted()->count())->toBe(0);
     });
 
     it('never blocks a sale, even with negative stock not allowed', function (): void {

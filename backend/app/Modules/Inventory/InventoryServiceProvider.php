@@ -3,6 +3,8 @@
 namespace App\Modules\Inventory;
 
 use App\Core\Settings\SettingsCatalogue;
+use App\Modules\Inventory\Console\CheckStockLevelsCommand;
+use App\Modules\Inventory\Filament\Widgets\StockOverviewStats;
 use App\Modules\Inventory\Listeners\QueueStockForOrderLines;
 use App\Modules\Inventory\Models\Department;
 use App\Modules\Inventory\Models\GoodsReceipt;
@@ -29,10 +31,12 @@ use App\Modules\Inventory\Policies\StockTransferPolicy;
 use App\Modules\Inventory\Settings\InventorySettings;
 use App\Modules\Orders\Events\OrderLinesSent;
 use App\Modules\Orders\Events\OrderLinesVoided;
+use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
+use Livewire\Livewire;
 
 /**
  * Inventory (optional, licensed add-on; inventory-plan.md): stock items, locations, the stock
@@ -59,6 +63,17 @@ final class InventoryServiceProvider extends ServiceProvider
         Gate::policy(StockAdjustment::class, StockAdjustmentPolicy::class);
         Gate::policy(StockTransfer::class, StockTransferPolicy::class);
         Gate::policy(StockCount::class, StockCountPolicy::class);
+
+        // Inventory → Overview's stat cards: a page widget, not a dashboard one, so it is registered here.
+        Livewire::component('inventory.stock-overview-stats', StockOverviewStats::class);
+
+        // Every night: each cached stock level must equal its ledger (inventory-plan §8).
+        if ($this->app->runningInConsole()) {
+            $this->commands([CheckStockLevelsCommand::class]);
+        }
+        $this->callAfterResolving(Schedule::class, function (Schedule $schedule): void {
+            $schedule->command('inventory:check-levels')->dailyAt('03:30')->onOneServer();
+        });
 
         // Retail stock is taken after Send and given back after a void, in queued jobs (inventory-plan §6).
         Event::listen(OrderLinesSent::class, [QueueStockForOrderLines::class, 'sent']);

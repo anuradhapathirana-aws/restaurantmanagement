@@ -7,13 +7,19 @@ use App\Modules\Inventory\Actions\SaveStockItem;
 use App\Modules\Inventory\Filament\Resources\StockItems\StockItemResource;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Menu\Filament\SaveThroughAction;
+use BackedEnum;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Icons\Heroicon;
 use Illuminate\Database\Eloquent\Model;
 
 /** The item, its packs and its settings per location on one form, saved together by "Save changes" (SaveStockItem). */
 class EditStockItem extends EditRecord
 {
     protected static string $resource = StockItemResource::class;
+
+    protected static ?string $navigationLabel = 'Details';
+
+    protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedPencilSquare;
 
     /**
      * @param  array<string, mixed>  $data

@@ -6,15 +6,18 @@ use App\Modules\Inventory\Enums\StockItemKind;
 use App\Modules\Inventory\Filament\Resources\StockItems\Pages\CreateStockItem;
 use App\Modules\Inventory\Filament\Resources\StockItems\Pages\EditStockItem;
 use App\Modules\Inventory\Filament\Resources\StockItems\Pages\ListStockItems;
+use App\Modules\Inventory\Filament\Resources\StockItems\Pages\StockItemCard;
 use App\Modules\Inventory\Filament\Resources\StockItems\Pages\StockItemForm;
 use App\Modules\Inventory\Models\StockCategory;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\StockLocation;
 use App\Modules\Inventory\Models\Unit;
 use App\Modules\Inventory\Support\StockLedger;
+use App\Modules\Inventory\Support\StockReports;
 use App\Modules\Menu\Filament\SaveThroughAction;
 use App\Modules\Menu\Models\TaxRate;
 use BackedEnum;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Repeater;
@@ -22,6 +25,7 @@ use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
+use Filament\Resources\Pages\Page;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Tabs;
 use Filament\Schemas\Components\Tabs\Tab;
@@ -37,14 +41,12 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Database\Query\Builder as QueryBuilder;
-use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /**
  * Admin → Inventory → Stock items (inventory-plan §3, §9.1): the item, its packs and barcodes,
  * and its settings per location, saved together by SaveStockItem. The stock card (the item's
- * ledger) comes with the reports (F14 session 5).
+ * ledger) is a second tab above the item (StockItemCard).
  */
 class StockItemResource extends Resource
 {
@@ -241,8 +243,8 @@ class StockItemResource extends Resource
                     ->trueLabel('At or below the reorder level')
                     ->falseLabel('Above the reorder level')
                     ->queries(
-                        true: fn (Builder $query): Builder => $query->whereExists(self::lowStock(...)),
-                        false: fn (Builder $query): Builder => $query->whereNotExists(self::lowStock(...)),
+                        true: fn (Builder $query): Builder => $query->whereExists(StockReports::belowReorderLevel(...)),
+                        false: fn (Builder $query): Builder => $query->whereNotExists(StockReports::belowReorderLevel(...)),
                     ),
                 TernaryFilter::make('barcode')
                     ->label('Barcode')
@@ -253,19 +255,17 @@ class StockItemResource extends Resource
             ])
             ->recordActions([
                 EditAction::make(),
+                Action::make('card')
+                    ->label('Stock card')
+                    ->icon(Heroicon::OutlinedQueueList)
+                    ->url(fn (StockItem $record): string => self::getUrl('card', ['record' => $record])),
             ]);
     }
 
-    /** A location where the item is at or below its reorder level (no stock row there counts as 0). */
-    public static function lowStock(QueryBuilder $query): void
+    /** Details (the form) and Stock card (the ledger) as tabs above an item. */
+    public static function getRecordSubNavigation(Page $page): array
     {
-        $query->select(DB::raw(1))
-            ->from('stock_item_locations as sil')
-            ->leftJoin('stock_levels as sl', fn ($join) => $join->on('sl.stock_item_id', '=', 'sil.stock_item_id')->on('sl.stock_location_id', '=', 'sil.stock_location_id'))
-            ->whereColumn('sil.stock_item_id', 'stock_items.id')
-            ->where('sil.is_stocked', true)
-            ->whereNotNull('sil.reorder_level')
-            ->whereRaw('COALESCE(sl.on_hand, 0) <= sil.reorder_level');
+        return $page->generateNavigationItems([EditStockItem::class, StockItemCard::class]);
     }
 
     public static function getPages(): array
@@ -274,6 +274,7 @@ class StockItemResource extends Resource
             'index' => ListStockItems::route('/'),
             'create' => CreateStockItem::route('/create'),
             'edit' => EditStockItem::route('/{record}/edit'),
+            'card' => StockItemCard::route('/{record}/card'),
         ];
     }
 }
