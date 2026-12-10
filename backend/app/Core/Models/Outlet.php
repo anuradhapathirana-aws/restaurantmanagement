@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A selling point inside one hotel (main restaurant, pool bar, room service).
  * Not a tenant: all outlets share one database and one menu.
+ *
+ * @property string|null $default_stock_location_id Inventory (F14): where sales take stock when their station has no stock location
  */
 class Outlet extends BaseModel
 {

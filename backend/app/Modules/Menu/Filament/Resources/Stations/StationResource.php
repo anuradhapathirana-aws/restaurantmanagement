@@ -2,9 +2,11 @@
 
 namespace App\Modules\Menu\Filament\Resources\Stations;
 
+use App\Core\Licensing\Modules;
 use App\Core\Models\Outlet;
 use App\Core\Models\Printer;
 use App\Models\User;
+use App\Modules\Inventory\Models\StockLocation;
 use App\Modules\Menu\Actions\SaveStation;
 use App\Modules\Menu\Filament\Resources\Stations\Pages\ManageStations;
 use App\Modules\Menu\Filament\SaveThroughAction;
@@ -90,6 +92,15 @@ class StationResource extends Resource
                     ->placeholder('No printer: the display only')
                     ->hintIcon(Heroicon::OutlinedInformationCircle, 'With no printer, tickets show only on the kitchen or bar display.')
                     ->columnSpan(2),
+                Select::make('stock_location_id')
+                    ->label('Stock location')
+                    ->options(fn (?Station $record): array => StockLocation::query()
+                        ->where(fn (Builder $q): Builder => $q->where('is_active', true)->orWhereKey($record?->stock_location_id))
+                        ->orderBy('name')->pluck('name', 'id')->all())
+                    ->placeholder('The outlet\'s default')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Where the stock of what this station sends is taken from. Empty: the outlet\'s default stock location.')
+                    ->visible(fn (): bool => Modules::enabled('Inventory'))
+                    ->columnSpan(2),
                 TextInput::make('sort')
                     ->label('Order')
                     ->integer()
@@ -139,7 +150,7 @@ class StationResource extends Resource
     /** @param array<string, mixed> $data */
     public static function save(?Station $station, array $data): Station
     {
-        /** @var array{outlet_id: string, code: string, name: string, ticket_prefix: string, ticket_title: string, printer_id?: string|null, has_display?: bool, sort?: int|string|null, is_active?: bool} $data */
+        /** @var array{outlet_id: string, code: string, name: string, ticket_prefix: string, ticket_title: string, printer_id?: string|null, stock_location_id?: string|null, has_display?: bool, sort?: int|string|null, is_active?: bool} $data */
         return SaveThroughAction::inModal(fn (User $by): Station => app(SaveStation::class)->handle($station, $data, $by), 'The station can\'t be saved.');
     }
 

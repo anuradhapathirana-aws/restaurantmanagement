@@ -8,12 +8,15 @@ use App\Modules\Inventory\Enums\StockItemKind;
 use App\Modules\Inventory\Enums\StockLocationKind;
 use App\Modules\Inventory\Enums\UnitDimension;
 use App\Modules\Inventory\Models\Department;
+use App\Modules\Inventory\Models\Recipe;
 use App\Modules\Inventory\Models\StockCategory;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\StockItemLocation;
 use App\Modules\Inventory\Models\StockLocation;
 use App\Modules\Inventory\Models\Supplier;
 use App\Modules\Inventory\Models\Unit;
+use App\Modules\Menu\Enums\MenuItemKind;
+use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\Station;
 use Illuminate\Database\Seeder;
 
@@ -21,7 +24,8 @@ use Illuminate\Database\Seeder;
  * Inventory's starting data (inventory-plan §3), on every installation like the menu, so switching
  * the module on needs no setup: the units, categories, stock locations (linked to the kitchen and
  * bar stations), departments, a sample supplier and the retail stock items behind the seeded
- * bought-in menu items (water, cola, milk). No stock: the hotel enters its opening stock.
+ * bought-in menu items (water, cola, milk), with Track stock on for those menu items. No stock:
+ * the hotel enters its opening stock.
  * Runs once per row: anything already there is left alone.
  */
 class InventorySeeder extends Seeder
@@ -83,7 +87,20 @@ class InventorySeeder extends Seeder
                     'par_level' => $par,
                 ]);
             }
+            $this->trackStock($item, $barcode);
         }
+    }
+
+    /** Track stock on for the seeded bought-in menu item with the same barcode (as LinkRetailStock makes it). */
+    private function trackStock(StockItem $stockItem, string $barcode): void
+    {
+        $menuItem = MenuItem::query()->where('barcode', $barcode)->where('kind', MenuItemKind::Retail)->first();
+        if ($menuItem === null) {
+            return;
+        }
+        $recipe = Recipe::query()->create(['recipeable_type' => $menuItem->getMorphClass(), 'recipeable_id' => $menuItem->getKey()]);
+        $recipe->lines()->create(['stock_item_id' => $stockItem->getKey(), 'quantity' => '1', 'unit_id' => $stockItem->base_unit_id]);
+        $menuItem->forceFill(['track_stock' => true])->save();
     }
 
     /**

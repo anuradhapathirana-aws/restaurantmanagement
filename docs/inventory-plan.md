@@ -144,7 +144,7 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 | Deduct a sale | the `stock_levels` rows for the line's stock items, sorted | insert movements (idempotent), update levels, set `order_lines.cost_total` |
 | Take a document number | `document_sequences` row | increment |
 
-- Deduction runs on its own queue (`inventory`) so it never delays print jobs.
+- Deduction runs on its own queue (`inventory`) so it never delays print jobs. Workers take `default` first: `queue:work --queue=default,inventory`.
 - No stock data goes to the POS terminals' local database. Only the sold-out flag reaches them, through the menu.
 - Stock is written only on the hotel server (`APP_MODE=edge`). The cloud node gets stock reports through `sync_outbox` when Sync is on.
 

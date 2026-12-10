@@ -6,6 +6,7 @@ use App\Core\Enums\OutletKind;
 use App\Core\Filament\Resources\Outlets\Pages\CreateOutlet;
 use App\Core\Filament\Resources\Outlets\Pages\EditOutlet;
 use App\Core\Filament\Resources\Outlets\Pages\ListOutlets;
+use App\Core\Licensing\Modules;
 use App\Core\Models\Outlet;
 use BackedEnum;
 use Filament\Actions\EditAction;
@@ -29,6 +30,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Facades\DB;
 use UnitEnum;
 
 /**
@@ -81,6 +84,17 @@ class OutletResource extends Resource
                             ->label('Active')
                             ->default(true)
                             ->inline(false),
+                        Select::make('default_stock_location_id')
+                            ->label('Default stock location')
+                            // Read from Inventory's table: core never uses a module's classes.
+                            ->options(fn (?Outlet $record): array => DB::table('stock_locations')
+                                ->where(fn (QueryBuilder $q): QueryBuilder => $q->where(fn (QueryBuilder $active): QueryBuilder => $active->where('is_active', true)->whereNull('deleted_at'))
+                                    ->orWhere('id', $record?->default_stock_location_id))
+                                ->orderBy('name')->pluck('name', 'id')->all())
+                            ->placeholder('None')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'Stock for sales is taken from the station\'s stock location, or from this one when the station has none.')
+                            ->visible(fn (): bool => Modules::enabled('Inventory'))
+                            ->columnSpan(2),
                     ]),
                 Section::make('Order types')
                     ->description('The tabs this outlet\'s POS shows, and the service charge on each. Saved with Save changes; terminals reload them straight away.')

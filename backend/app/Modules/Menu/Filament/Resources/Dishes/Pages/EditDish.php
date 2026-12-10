@@ -29,6 +29,7 @@ class EditDish extends EditRecord
             'modifier_group_ids' => $item->modifierGroups()->pluck('modifier_groups.id')->all(),
             'outlets' => DishForm::outletRows($item),
             'prices' => DishForm::priceRows($item),
+            ...DishForm::stockRows($item),
         ];
     }
 
@@ -36,7 +37,7 @@ class EditDish extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var MenuItem $record */
-        return SaveThroughAction::onPage(fn (User $by): MenuItem => app(SaveMenuItem::class)->handle($record, DishForm::toAction($data), $by));
+        return SaveThroughAction::onPage(fn (User $by): MenuItem => DishForm::save($record, $data, $by));
     }
 
     protected function getRedirectUrl(): string

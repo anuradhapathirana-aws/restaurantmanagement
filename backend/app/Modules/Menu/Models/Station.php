@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $ticket_prefix
  * @property string $ticket_title
  * @property string|null $printer_id null = no printer: tickets show only on the display
+ * @property string|null $stock_location_id Inventory (F14): where what it sends takes stock from; null = the outlet's default
  * @property bool $has_display
  * @property int $sort
  * @property bool $is_active

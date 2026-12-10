@@ -4,6 +4,7 @@ namespace App\Modules\Menu\Actions;
 
 use App\Core\Models\Printer;
 use App\Models\User;
+use App\Modules\Inventory\Models\StockLocation;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Menu\Models\Station;
 use Illuminate\Support\Arr;
@@ -18,13 +19,14 @@ use Illuminate\Validation\ValidationException;
  * - The code and the ticket prefix are unique within the outlet.
  * - The ticket prefix is fixed once the station has tickets: its numbers (KOT-0038) keep it.
  * - The printer is an active printer of the same outlet, or none (tickets show only on the display).
+ * - With Inventory on, its stock location (an active one, or none: the outlet's default).
  */
 final class SaveStation
 {
     public function __construct(private readonly PublishMenuChange $publish) {}
 
     /**
-     * @param  array{outlet_id: string, code: string, name: string, ticket_prefix: string, ticket_title: string, printer_id?: string|null, has_display?: bool, sort?: int|string|null, is_active?: bool}  $data
+     * @param  array{outlet_id: string, code: string, name: string, ticket_prefix: string, ticket_title: string, printer_id?: string|null, stock_location_id?: string|null, has_display?: bool, sort?: int|string|null, is_active?: bool}  $data
      *
      * @throws ValidationException
      */
@@ -45,8 +47,15 @@ final class SaveStation
         if ($printerId !== null && ! Printer::query()->whereKey($printerId)->where('outlet_id', $data['outlet_id'])->where('is_active', true)->exists()) {
             throw ValidationException::withMessages(['printer_id' => 'Pick an active printer of this outlet.']);
         }
+        // Inventory (F14): only on the form while the module is on; left out, it stays as it is.
+        $setsLocation = array_key_exists('stock_location_id', $data);
+        $locationId = ($data['stock_location_id'] ?? null) ?: null;
+        if ($locationId !== null && $locationId !== $station->stock_location_id
+            && ! StockLocation::query()->whereKey($locationId)->where('is_active', true)->exists()) {
+            throw ValidationException::withMessages(['stock_location_id' => 'Choose an active stock location.']);
+        }
 
-        return DB::transaction(function () use ($station, $data, $printerId, $by): Station {
+        return DB::transaction(function () use ($station, $data, $printerId, $setsLocation, $locationId, $by): Station {
             $others = Station::withTrashed()->where('outlet_id', $data['outlet_id'])->whereKeyNot($station->getKey())->lockForUpdate()->get();
             if ($others->contains('code', $data['code'])) {
                 throw ValidationException::withMessages(['code' => 'Another station of this outlet has this code.']);
@@ -69,6 +78,9 @@ final class SaveStation
                 'sort' => (int) ($data['sort'] ?? 0),
                 'is_active' => (bool) ($data['is_active'] ?? true),
             ]);
+            if ($setsLocation) {
+                $station->stock_location_id = $locationId;
+            }
             $old = array_intersect_key($station->getOriginal(), $station->getDirty());
             $station->save();
 

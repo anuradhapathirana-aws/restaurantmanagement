@@ -3,10 +3,15 @@
 namespace App\Modules\Menu\Filament\Resources\Dishes\Pages;
 
 use App\Core\Enums\OrderType;
+use App\Core\Licensing\Modules;
 use App\Core\Models\Outlet;
+use App\Models\User;
+use App\Modules\Inventory\Actions\LinkRetailStock;
+use App\Modules\Menu\Actions\SaveMenuItem;
 use App\Modules\Menu\Models\MenuItem;
 use App\Modules\Menu\Models\MenuItemOutlet;
 use App\Modules\Menu\Models\MenuItemPrice;
+use Illuminate\Support\Facades\DB;
 
 /** Turns a dish into the form's rows and back, for CreateDish and EditDish. */
 final class DishForm
@@ -43,6 +48,37 @@ final class DishForm
             'order_type' => $p->order_type,
             'price' => $p->price,
         ])->values()->all();
+    }
+
+    /**
+     * Saves the dish (SaveMenuItem) and, while Inventory is on, its Track stock (LinkRetailStock),
+     * in one transaction: a refused stock item undoes the dish's save too.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    public static function save(?MenuItem $item, array $data, User $by): MenuItem
+    {
+        return DB::transaction(function () use ($item, $data, $by): MenuItem {
+            $item = app(SaveMenuItem::class)->handle($item, self::toAction($data), $by);
+            if (Modules::enabled('Inventory')) {
+                $stockItemId = $data['stock_item_id'] ?? null;
+                app(LinkRetailStock::class)->handle($item, (bool) ($data['track_stock'] ?? false), is_string($stockItemId) ? $stockItemId : null, $by);
+            }
+
+            return $item;
+        });
+    }
+
+    /**
+     * The Track stock fields of the Edit form (Inventory on).
+     *
+     * @return array{track_stock?: bool, stock_item_id?: ?string}
+     */
+    public static function stockRows(MenuItem $item): array
+    {
+        return Modules::enabled('Inventory')
+            ? ['track_stock' => $item->track_stock, 'stock_item_id' => LinkRetailStock::stockItemOf($item)]
+            : [];
     }
 
     /**

@@ -201,7 +201,7 @@ Full detail and budgets: `docs/architecture-plan.md` §3.6.
 ```powershell
 php artisan serve                 # API + admin at http://localhost:8000 (/admin)
 php artisan reverb:start          # WebSockets on :8080
-php artisan queue:work            # print jobs etc.
+php artisan queue:work --queue=default,inventory  # print jobs first, then stock taken on Send (Inventory)
 php artisan migrate:fresh --seed  # rebuild DB; local admin: admin@pos.local / password (PIN 1234)
 #   local POS staff PINs: Nimali 1111, Dilani 2222, Kasun 3333, Sachini 4444, Ruwan 5555 (ruwan@pos.local / password)
 #   local storekeeper (admin panel, Inventory only; needs POS_MODULE_INVENTORY=true): store@pos.local / password

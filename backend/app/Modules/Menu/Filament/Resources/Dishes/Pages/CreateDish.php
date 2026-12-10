@@ -3,7 +3,6 @@
 namespace App\Modules\Menu\Filament\Resources\Dishes\Pages;
 
 use App\Models\User;
-use App\Modules\Menu\Actions\SaveMenuItem;
 use App\Modules\Menu\Filament\Resources\Dishes\DishResource;
 use App\Modules\Menu\Filament\SaveThroughAction;
 use App\Modules\Menu\Models\MenuItem;
@@ -17,7 +16,7 @@ class CreateDish extends CreateRecord
     /** @param array<string, mixed> $data */
     protected function handleRecordCreation(array $data): Model
     {
-        return SaveThroughAction::onPage(fn (User $by): MenuItem => app(SaveMenuItem::class)->handle(null, DishForm::toAction($data), $by));
+        return SaveThroughAction::onPage(fn (User $by): MenuItem => DishForm::save(null, $data, $by));
     }
 
     protected function getRedirectUrl(): string
