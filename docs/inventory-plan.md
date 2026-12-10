@@ -75,6 +75,9 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 - One **active** recipe per owner. Editing makes a new version (the old one stays for audit). activitylog records who changed it.
 - **Retail items** have a one-line recipe (1 pcs of the stock item). The admin never sees it as a recipe; it is made by the "Track stock" toggle.
 - The recipe screen shows **cost per portion, selling price, food cost % and margin**, red when above `inventory.target_food_cost_percent`.
+- **A dish takes stock exactly while it has an active recipe** (F15 D1): saving its first recipe switches `menu_items.track_stock` on, **Stop taking stock** switches the recipe and `track_stock` off. An option's recipe takes stock even when its dish has none (F15 D3). Recipes can't be made for bought-in items (their Track stock switch) or buffet covers.
+- **Costing** (`RecipeCosting`): a line costs quantity × unit factor × (1 + waste %) × the item's average cost; a prep item nobody has produced yet is costed from its own recipe. Food cost % is on the price **before tax** (a tax-inclusive price is taken back with the dish's tax rate).
+- Checks on save (`SaveRecipe`): each line's unit measures what the item is kept in (g/kg, ml/l, pcs), waste 0–99.99 %, a prep item can't go into its own recipe directly or through another prep item, a prep recipe says how much one batch makes. Saving the same recipe again makes no new version.
 
 ---
 
@@ -176,7 +179,7 @@ None in F14–F16. The sold-out flag uses `menu_item_outlet.is_available`; how a
 
 ## 10. Feature split and build order
 
-Built after F0–F13 (or after F2 + F5 + F9 at the earliest, since deduction needs Send and void reasons). **Decided 9 Dec 2026 (client request): F14 is built after F11, before F12 and F13; F15 and F16 come after F13.**
+Built after F0–F13 (or after F2 + F5 + F9 at the earliest, since deduction needs Send and void reasons). **Decided 9 Dec 2026 (client request): F14 is built after F11, before F12 and F13. Decided 10 Dec 2026 (owner): F15 follows straight after F14; F16 comes after F13.**
 
 | # | Feature | Contents | Depends on |
 |---|---|---|---|

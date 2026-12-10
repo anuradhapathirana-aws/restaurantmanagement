@@ -256,7 +256,7 @@ npm run build; npm audit
 | At the end of the project, and before every client release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
 
 ## Workflow
-- Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13), with one exception the owner decided on 9 Dec 2026 at the client's request: **F14 (stock basics) is built after F11 and before F12**, then F12, F13, and F15–F16 after F13. Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
+- Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13), with one exception the owner decided on 9 Dec 2026 at the client's request: **F14 (stock basics) is built after F11 and before F12**; on 10 Dec 2026 the owner also brought **F15 (recipes and food cost)** forward, straight after F14. Then F12, F13, and F16 after F13. Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
 - Write a plan for each feature before building it, in `docs/features/fNN.md`. The same file holds the session log, so the next chat session can continue.
 - **Keep the planning documents up to date.** Whenever a chat session makes or changes a plan, or the code changes a design decision, update the affected documents in the same branch, so future sessions start from current information:
   - architecture: `docs/architecture-plan.md`

@@ -1395,7 +1395,7 @@ Table stock_count_lines {
 Table recipes {
   id ulid [pk]
   updated_by ulid [ref: > users.id]
-  recipeable_type varchar(60) [not null, note: 'ulidMorphs: menu_item|modifier|stock_item (prep)']
+  recipeable_type varchar(60) [not null, note: 'ulidMorphs: menu_item|modifier|stock_item (prep) (morph names)']
   recipeable_id ulid [not null]
   version smallint [not null, default: 1]
   yield_qty decimal(14,3) [not null, default: 1]
@@ -1431,12 +1431,12 @@ Table productions {
   batches decimal(10,3) [not null]
   output_qty decimal(14,3) [not null, note: 'base unit of the prep item; may differ from yield x batches']
   status varchar(10) [not null, note: 'draft|posted|cancelled']
+  note varchar(255)
   created_by ulid [not null, ref: > users.id]
   posted_by ulid [ref: > users.id]
   posted_at timestamp
   Indexes {
-    stock_location_id
-    recipe_id
+    (stock_location_id, status)
   }
   Note: 'timestamps. F15.'
 }

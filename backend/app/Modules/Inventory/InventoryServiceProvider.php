@@ -25,6 +25,7 @@ use App\Modules\Inventory\Models\Supplier;
 use App\Modules\Inventory\Models\Unit;
 use App\Modules\Inventory\Policies\GoodsReceiptPolicy;
 use App\Modules\Inventory\Policies\InventoryMasterPolicy;
+use App\Modules\Inventory\Policies\RecipePolicy;
 use App\Modules\Inventory\Policies\StockAdjustmentPolicy;
 use App\Modules\Inventory\Policies\StockCountPolicy;
 use App\Modules\Inventory\Policies\StockTransferPolicy;
@@ -63,6 +64,7 @@ final class InventoryServiceProvider extends ServiceProvider
         Gate::policy(StockAdjustment::class, StockAdjustmentPolicy::class);
         Gate::policy(StockTransfer::class, StockTransferPolicy::class);
         Gate::policy(StockCount::class, StockCountPolicy::class);
+        Gate::policy(Recipe::class, RecipePolicy::class);
 
         // Inventory → Overview's stat cards: a page widget, not a dashboard one, so it is registered here.
         Livewire::component('inventory.stock-overview-stats', StockOverviewStats::class);
@@ -89,6 +91,7 @@ final class InventoryServiceProvider extends ServiceProvider
             'stock_adjustment_line' => StockAdjustmentLine::class,
             'stock_transfer' => StockTransfer::class,
             'stock_transfer_line' => StockTransferLine::class,
+            'stock_item' => StockItem::class,
             'recipe' => Recipe::class,
             'recipe_line' => RecipeLine::class,
         ]);

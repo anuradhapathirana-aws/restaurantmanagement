@@ -240,7 +240,7 @@ Not in the prototype; these defaults are proposed in [`inventory-plan.md`](inven
 | `auto_sold_out` | bool | false | G/O | Mark a retail item sold out when its stock location reaches 0 (§6 of the inventory plan). **Added to Settings with F20**, which shows sold-out dishes on the POS; until then it doesn't exist (F14 D4). |
 | `costing_method` | enum | `wac` | G | `wac` only (decided Dec 2026); `fifo` would need batches. |
 | `purchase_tax_in_cost` | bool | false | G | Whether purchase VAT is part of stock cost. |
-| `target_food_cost_percent` | rate | 35.00 | G/O | The recipe screen shows food cost above this in red. Added to Settings with F15. |
+| `target_food_cost_percent` | rate | 35.00 | G/O | The recipe screen shows food cost above this in red. Added to Settings with F15 (Settings → Inventory, "Target food cost (%)"). |
 | `adjustment_approval_threshold` | money | 10,000 | G | An adjustment (waste, correction…) worth more needs a manager PIN. |
 | `count_approval_threshold` | money | 10,000 | G | A stock count whose total variance is worth more needs a manager PIN. |
 

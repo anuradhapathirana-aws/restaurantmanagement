@@ -38,7 +38,7 @@ The real POS (`pos-app/` + `backend/`) must look and behave **exactly like the p
   - Admin → **About this installation**, with the signed licence checked offline (`installation-profile.md` §3).
   - **Pairing a terminal:** Admin → Terminals → **Pair a device** shows a one-time 6-digit code (10 minutes). The device sends it to `POST /api/terminal/pair` and gets its device token. The device's first-run **"Connect this terminal"** screen (server address + code) is **prototype first**: it is designed before F1. Until then, development uses `php artisan pos:terminal:token POS-01`.
 
-**Inventory features (planned, not in the prototype yet).** F14–F16 are back-office screens in the admin panel and need no prototype screens. **Build order (owner, 9 Dec 2026, at the client's request):** F14 is built after F11 and before F12; then F12, F13, and F15–F16 after F13. F17's touch screens must be added to the prototype and to this file, with the client's OK, before they are built. Plan: [`inventory-plan.md`](inventory-plan.md).
+**Inventory features (planned, not in the prototype yet).** F14–F16 are back-office screens in the admin panel and need no prototype screens. **Build order (owner, 9 Dec 2026, at the client's request):** F14 is built after F11 and before F12; F15 follows straight after F14 (owner, 10 Dec 2026); then F12, F13, and F16 after F13. F17's touch screens must be added to the prototype and to this file, with the client's OK, before they are built. Plan: [`inventory-plan.md`](inventory-plan.md).
 
 | # | Feature | Backend module | `pos-app/src/features/` | Depends on |
 |---|---|---|---|---|
