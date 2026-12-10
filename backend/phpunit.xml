@@ -30,6 +30,8 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="PULSE_ENABLED" value="false"/>
+        <!-- F14: Inventory is an add-on (off by default); tests load it and switch it off where they need to. -->
+        <env name="POS_MODULE_INVENTORY" value="true"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="TELESCOPE_ENABLED" value="false"/>

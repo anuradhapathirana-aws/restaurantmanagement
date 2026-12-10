@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Core\Filament\LiveValidation;
+use App\Core\Filament\Pages\Dashboard;
 use App\Core\Filament\Widgets\InstallationOverview;
 use App\Core\Filament\Widgets\RecentChanges;
 use App\Core\Licensing\Modules;
@@ -18,7 +19,6 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Schemas\Components\Form;
@@ -103,6 +103,8 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => self::stylesheet())
             ->navigationGroups([
                 NavigationGroup::make('Menu'),
+                // Inventory module (F14); empty, and so hidden, while the module is off.
+                NavigationGroup::make('Inventory'),
                 NavigationGroup::make('Settings'),
                 NavigationGroup::make('System'),
                 // The user manual (resources/manual) sits last, for every panel user.

@@ -79,6 +79,12 @@ if ($models !== []) {
         // F11: a closed shift's count and its frozen X / Z reports.
         'App\Modules\Billing\Models\ShiftCashCount',
         'App\Modules\Billing\Models\ShiftReport',
+        // F14: the stock ledger and levels, units, packs and per-location settings (no soft deletes).
+        'App\Modules\Inventory\Models\StockItemLocation',
+        'App\Modules\Inventory\Models\StockItemUnit',
+        'App\Modules\Inventory\Models\StockLevel',
+        'App\Modules\Inventory\Models\StockMovement',
+        'App\Modules\Inventory\Models\Unit',
         'App\Modules\Kitchen\Models\KitchenTicket',
         'App\Modules\Kitchen\Models\KitchenTicketLine',
         'App\Modules\Menu\Models\BuffetSessionRate',

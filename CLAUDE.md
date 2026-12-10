@@ -204,6 +204,7 @@ php artisan reverb:start          # WebSockets on :8080
 php artisan queue:work            # print jobs etc.
 php artisan migrate:fresh --seed  # rebuild DB; local admin: admin@pos.local / password (PIN 1234)
 #   local POS staff PINs: Nimali 1111, Dilani 2222, Kasun 3333, Sachini 4444, Ruwan 5555 (ruwan@pos.local / password)
+#   local storekeeper (admin panel, Inventory only; needs POS_MODULE_INVENTORY=true): store@pos.local / password
 php artisan pos:terminal:token POS-01  # device token for a terminal (until the pairing screen exists)
 php artisan test                  # run tests (Pest, incl. tests/Arch) on the separate restaurant_pos_testing DB
 vendor/bin/pint                   # code style
@@ -255,7 +256,7 @@ npm run build; npm audit
 | At the end of the project, and before every client release | `qa-security-reviewer` agent, `/code-review`; `/security-review` for auth, payment, sync, webhooks |
 
 ## Workflow
-- Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13). Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
+- Build in the order of the feature map in `docs/prototype-spec.md` (F0 → F13), with one exception the owner decided on 9 Dec 2026 at the client's request: **F14 (stock basics) is built after F11 and before F12**, then F12, F13, and F15–F16 after F13. Use one branch per feature, and one or more chat sessions per feature, each started with `/pos-feature FNN`.
 - Write a plan for each feature before building it, in `docs/features/fNN.md`. The same file holds the session log, so the next chat session can continue.
 - **Keep the planning documents up to date.** Whenever a chat session makes or changes a plan, or the code changes a design decision, update the affected documents in the same branch, so future sessions start from current information:
   - architecture: `docs/architecture-plan.md`

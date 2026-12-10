@@ -13,6 +13,7 @@ use App\Core\Models\Outlet;
 use App\Core\Models\Printer;
 use App\Core\Models\ScheduledChange;
 use App\Core\Models\Terminal;
+use App\Models\User;
 use Filament\Support\Icons\Heroicon;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
@@ -26,6 +27,14 @@ class InstallationOverview extends StatsOverviewWidget
     protected static ?int $sort = 1;
 
     protected ?string $pollingInterval = null;
+
+    /** Not for a storekeeper, who sees the Inventory group only. */
+    public static function canView(): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && ! $user->isStorekeeperOnly();
+    }
 
     protected function getColumns(): int
     {

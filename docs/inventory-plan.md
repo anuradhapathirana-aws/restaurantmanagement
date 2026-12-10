@@ -175,7 +175,7 @@ None in F14–F16. The sold-out flag uses `menu_item_outlet.is_available`; how a
 
 ## 10. Feature split and build order
 
-Built after F0–F13 (or after F2 + F5 + F9 at the earliest, since deduction needs Send and void reasons).
+Built after F0–F13 (or after F2 + F5 + F9 at the earliest, since deduction needs Send and void reasons). **Decided 9 Dec 2026 (client request): F14 is built after F11, before F12 and F13; F15 and F16 come after F13.**
 
 | # | Feature | Contents | Depends on |
 |---|---|---|---|
