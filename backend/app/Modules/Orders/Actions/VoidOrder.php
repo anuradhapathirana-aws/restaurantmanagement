@@ -12,6 +12,7 @@ use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Orders\Enums\LineStatus;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Events\OrderChanged;
+use App\Modules\Orders\Events\OrderLinesVoided;
 use App\Modules\Orders\Events\OrderVoided;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Support\OpenOrders;
@@ -53,6 +54,9 @@ final class VoidOrder
                 ->update(['status' => LineStatus::Voided, 'voided_at' => $now, 'void_approval_id' => $approval->getKey(), 'updated_at' => $now]);
             $locked->forceFill(['status' => OrderStatus::Voided, 'voided_at' => $now, 'void_approval_id' => $approval->getKey()])->save();
             OrderVoided::dispatch($locked);
+            if ($sent->isNotEmpty()) {
+                OrderLinesVoided::dispatch($locked->getKey(), $sent->map(fn ($l): string => (string) $l->getKey())->all());
+            }
 
             activity('orders')->performedOn($locked)->causedBy($by)->event('order_voided')
                 ->withProperties([

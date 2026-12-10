@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $base_price
  * @property string|null $cost_price
  * @property string $tax_rate_id
+ * @property bool $track_stock Inventory: each sale takes stock through the item's recipe (F14: bought-in items)
  * @property bool $is_active
  */
 class MenuItem extends BaseModel

@@ -11,6 +11,7 @@ use App\Modules\Kitchen\Actions\CreateVoidTickets;
 use App\Modules\Kitchen\Models\KitchenTicket;
 use App\Modules\Orders\Enums\LineStatus;
 use App\Modules\Orders\Events\OrderChanged;
+use App\Modules\Orders\Events\OrderLinesVoided;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderLine;
 use App\Modules\Orders\Support\OpenOrders;
@@ -72,6 +73,7 @@ final class VoidOrderLine
                     'terminal' => $terminal->code,
                 ])
                 ->log("{$line->item_name} voided on order {$locked->number}");
+            OrderLinesVoided::dispatch($locked->getKey(), [(string) $line->getKey()]);
             OrderChanged::dispatch($locked->outlet_id, $locked->getKey());
 
             return ['order' => $locked, 'tickets' => $tickets, 'approved_by' => $approval->approvedBy->shortName()];

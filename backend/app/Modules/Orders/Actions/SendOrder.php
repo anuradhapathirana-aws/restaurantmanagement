@@ -15,6 +15,7 @@ use App\Modules\Orders\Enums\LineStatus;
 use App\Modules\Orders\Enums\OrderLineKind;
 use App\Modules\Orders\Enums\OrderStatus;
 use App\Modules\Orders\Events\OrderChanged;
+use App\Modules\Orders\Events\OrderLinesSent;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderLine;
 use Brick\Math\BigDecimal;
@@ -37,7 +38,8 @@ use Illuminate\Validation\ValidationException;
  * 6. The order discount (F9), when the terminal sends one (null removes it), checked against the
  *    limit on the new totals; then the totals again.
  *
- * Printing and the displays hear of the tickets after the commit (TicketsSent).
+ * Printing and the displays hear of the tickets after the commit (TicketsSent); Inventory, when
+ * on, hears of the sent lines (OrderLinesSent).
  */
 final class SendOrder
 {
@@ -93,6 +95,9 @@ final class SendOrder
             }
 
             $tickets = $this->tickets->handle($order, $terminal, $by);
+            if ($tickets->isNotEmpty()) {
+                OrderLinesSent::dispatch($order->getKey(), $tickets->load('lines')->flatMap(fn (KitchenTicket $t) => $t->lines->pluck('order_line_id'))->map(fn ($id): string => (string) $id)->values()->all());
+            }
             $this->recalculate->handle($order->refresh());
 
             if (array_key_exists('discount', $data)

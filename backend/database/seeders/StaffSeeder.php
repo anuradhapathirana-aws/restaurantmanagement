@@ -17,13 +17,15 @@ use Illuminate\Support\Facades\Storage;
  */
 class StaffSeeder extends Seeder
 {
-    /** @var list<array{name: string, short: string, role: string, pin: string, photo: ?string, email: ?string}> */
+    /** @var list<array{name: string, short: string, role: string, pin: ?string, photo: ?string, email: ?string}> */
     public const STAFF = [
         ['name' => 'Nimali Perera', 'short' => 'Nimali', 'role' => 'cashier', 'pin' => '1111', 'photo' => 'staff-nimali.jpg', 'email' => null],
         ['name' => 'Dilani Fernando', 'short' => 'Dilani', 'role' => 'cashier', 'pin' => '2222', 'photo' => 'staff-dilani.jpg', 'email' => null],
         ['name' => 'Kasun Jayawardena', 'short' => 'Kasun', 'role' => 'waiter', 'pin' => '3333', 'photo' => 'staff-kasun.jpg', 'email' => null],
         ['name' => 'Sachini Gunawardena', 'short' => 'Sachini', 'role' => 'reception', 'pin' => '4444', 'photo' => null, 'email' => null],
         ['name' => 'Ruwan Silva', 'short' => 'Ruwan', 'role' => 'manager', 'pin' => '5555', 'photo' => 'staff-ruwan.jpg', 'email' => 'ruwan@pos.local'],
+        // Inventory (F14): signs in to the admin panel only, so no PIN (owner D3).
+        ['name' => 'Pradeep Kumara', 'short' => 'Pradeep', 'role' => 'storekeeper', 'pin' => null, 'photo' => null, 'email' => 'store@pos.local'],
     ];
 
     public function run(): void

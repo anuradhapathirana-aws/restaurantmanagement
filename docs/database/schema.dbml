@@ -788,7 +788,7 @@ Table reasons {
 Table approvals {
   id ulid [pk]
   action varchar(20) [not null, note: 'void_line|void_order|discount|refund|close_shift|stock_count|stock_adjust']
-  approvable_type varchar(60) [not null, note: 'ulidMorphs: order | order_line | advance (F8) | shift (F11, closing it) (morph map). The id is the terminal-made one, so there is no foreign key: a discount on an order not sent yet is approved before the order reaches the server (F9 D1)']
+  approvable_type varchar(60) [not null, note: 'ulidMorphs: order | order_line | advance (F8) | shift (F11, closing it) | stock_adjustment | stock_count (F14) (morph map). The id is the terminal-made one, so there is no foreign key: a discount on an order not sent yet is approved before the order reaches the server (F9 D1)']
   approvable_id ulid [not null]
   reason_id ulid [ref: > reasons.id]
   reason_text varchar(255)
@@ -796,7 +796,7 @@ Table approvals {
   details json [note: 'NEW (F9): a discount's {type: percent|amount, value}. The discount must match it to use the approval']
   requested_by ulid [not null, ref: > users.id]
   approved_by ulid [not null, ref: > users.id, note: 'must hold the approve permission; checked by server']
-  terminal_id ulid [not null, ref: > terminals.id]
+  terminal_id ulid [ref: > terminals.id, note: 'NULL only for a stock approval given in the admin panel (F14 D1); POS approvals always carry it']
   shift_id ulid [ref: > shifts.id, note: 'NEW (F9): the terminal's open shift, for cash-up (F11)']
   created_at timestamp
   Indexes {
@@ -1350,7 +1350,7 @@ Table stock_adjustment_lines {
   stock_item_id ulid [not null, ref: > stock_items.id]
   stock_item_unit_id ulid [ref: > stock_item_units.id]
   qty decimal(14,3) [not null, note: 'signed, in packs; waste/issue are negative']
-  unit_cost decimal(14,4) [note: 'only for opening and positive corrections; else avg_cost']
+  unit_cost decimal(14,4) [note: 'per pack (in the unit of the line): entered for opening and positive corrections; for any other line, the average cost used, written when posted']
   reason_id ulid [ref: > reasons.id]
   Indexes {
     stock_adjustment_id
@@ -1383,8 +1383,8 @@ Table stock_count_lines {
   stock_item_id ulid [not null, ref: > stock_items.id]
   expected_qty decimal(14,3) [not null, note: 'base, at snapshot_at']
   counted_qty decimal(14,3) [note: 'base; NULL = not counted yet']
-  variance_qty decimal(14,3)
-  variance_cost money
+  variance_qty decimal(14,3) [note: 'counted - expected, set by Finish counting']
+  variance_cost money [note: 'variance_qty x avg_cost then; the review sorts by its absolute value']
   counted_by ulid [ref: > users.id]
   Indexes {
     (stock_count_id, stock_item_id) [unique]

@@ -51,9 +51,6 @@ class EditOutlet extends EditRecord
     protected function handleRecordUpdate(Model $record, array $data): Model
     {
         /** @var Outlet $record */
-        /** @var User $user */
-        $user = auth()->user();
-
         /** @var array<array-key, array{id: string, is_enabled: bool, service_charge_rate: string|int|float, sort: int|string}> $rows */
         $rows = $data['order_types'] ?? [];
         unset($data['order_types']);
@@ -65,6 +62,9 @@ class EditOutlet extends EditRecord
             'sort' => (int) $row['sort'],
         ], $rows));
 
-        return app(SaveOutlet::class)->handle($record, $data, $user, $orderTypes);
+        /** @var User $user */
+        $user = auth()->user();
+
+        return SaveOutlet::onPage(fn (): Outlet => app(SaveOutlet::class)->handle($record, $data, $user, $orderTypes));
     }
 }

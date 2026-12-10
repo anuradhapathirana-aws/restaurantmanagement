@@ -3,6 +3,7 @@
 namespace App\Providers\Filament;
 
 use App\Core\Filament\LiveValidation;
+use App\Core\Filament\Pages\Dashboard;
 use App\Core\Filament\Widgets\InstallationOverview;
 use App\Core\Filament\Widgets\RecentChanges;
 use App\Core\Licensing\Modules;
@@ -18,7 +19,6 @@ use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Navigation\NavigationGroup;
-use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Schemas\Components\Form;
@@ -103,6 +103,8 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook(PanelsRenderHook::HEAD_END, fn (): HtmlString => self::stylesheet())
             ->navigationGroups([
                 NavigationGroup::make('Menu'),
+                // Inventory module (F14); empty, and so hidden, while the module is off.
+                NavigationGroup::make('Inventory'),
                 NavigationGroup::make('Settings'),
                 NavigationGroup::make('System'),
                 // The user manual (resources/manual) sits last, for every panel user.
@@ -216,7 +218,7 @@ class AdminPanelProvider extends PanelProvider
     }
 
     /**
-     * Screens in app/Modules/<Name>/Filament/{Resources,Pages}, for enabled modules only
+     * Screens in app/Modules/<Name>/Filament/{Resources,Pages,Clusters}, for enabled modules only
      * (Modules: .env flag AND licence). The panel is built after every provider has
      * registered, so the module gate is ready here.
      */
@@ -235,6 +237,10 @@ class AdminPanelProvider extends PanelProvider
             }
             if (is_dir("{$path}/Pages")) {
                 $panel->discoverPages(in: "{$path}/Pages", for: "App\\Modules\\{$module}\\Filament\\Pages");
+            }
+            // A cluster groups a module's pages under one sidebar entry (e.g. Inventory → Reports).
+            if (is_dir("{$path}/Clusters")) {
+                $panel->discoverClusters(in: "{$path}/Clusters", for: "App\\Modules\\{$module}\\Filament\\Clusters");
             }
         }
     }

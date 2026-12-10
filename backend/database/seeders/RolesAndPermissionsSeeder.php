@@ -10,9 +10,10 @@ use Spatie\Permission\PermissionRegistrar;
 class RolesAndPermissionsSeeder extends Seeder
 {
     /**
-     * Staff roles (prototype-spec §0.7). The storekeeper role is added with Inventory (F14).
+     * Staff roles (prototype-spec §0.7), plus the storekeeper (Inventory, F14). The roles exist on
+     * every installation; with Inventory off a storekeeper simply can't sign in anywhere.
      */
-    public const ROLES = ['admin', 'manager', 'cashier', 'waiter', 'reception', 'kitchen', 'bar'];
+    public const ROLES = ['admin', 'manager', 'cashier', 'waiter', 'reception', 'kitchen', 'bar', 'storekeeper'];
 
     /**
      * Permissions ("module.action") with the roles that get them. Admin gets every permission.
@@ -58,6 +59,23 @@ class RolesAndPermissionsSeeder extends Seeder
         // drawer, so waiters don't book; they seat arrived guests and give a table to a walk-in.
         'reservations.book' => ['manager', 'cashier'],          // book, cancel, no-show, change tables
         'reservations.seat' => ['manager', 'cashier', 'waiter'], // seat the guests, give a table to a walk-in
+
+        // F14: Inventory (inventory-plan §11). The storekeeper gets everything except posting a
+        // count or adjustment above the threshold without a manager PIN (inventory.approve) and
+        // recipes (F15). Kitchen and bar get theirs with the touch screens (F17).
+        'inventory.view' => ['manager', 'storekeeper'],
+        'inventory.items' => ['manager', 'storekeeper'],         // master data: items, units, locations, suppliers…
+        'inventory.receive' => ['manager', 'storekeeper'],       // goods received (GRN)
+        'inventory.transfer' => ['manager', 'storekeeper'],
+        'inventory.transfer_receive' => ['manager', 'storekeeper'],
+        'inventory.adjust' => ['manager', 'storekeeper'],        // opening stock, waste, department issue…
+        'inventory.count' => ['manager', 'storekeeper'],
+        'inventory.count_post' => ['manager', 'storekeeper'],    // above the threshold also needs inventory.approve
+        'inventory.recipes' => ['manager'],                      // F15
+        'inventory.production' => ['manager', 'storekeeper'],    // F15
+        'inventory.purchase' => ['manager', 'storekeeper'],      // F16
+        'inventory.reports' => ['manager', 'storekeeper'],
+        'inventory.approve' => ['manager'],                      // manager PIN for large counts and adjustments
     ];
 
     public function run(): void

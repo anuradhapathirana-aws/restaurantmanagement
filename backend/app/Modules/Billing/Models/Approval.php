@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
  * @property array<string, mixed>|null $details a discount's {type, value}
  * @property string $requested_by
  * @property string $approved_by
- * @property string $terminal_id
+ * @property string|null $terminal_id null for an approval given in the admin panel (stock, F14 D1)
  * @property string|null $shift_id
  * @property CarbonInterface $created_at
  */

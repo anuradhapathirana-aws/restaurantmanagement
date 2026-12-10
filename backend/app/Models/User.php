@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Core\Licensing\Modules;
 use App\Core\Models\Outlet;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
@@ -38,6 +39,12 @@ class User extends Authenticatable implements FilamentUser
     public const ADMIN_PANEL_ROLES = ['admin', 'manager'];
 
     /**
+     * The storekeeper (Inventory, F14) also signs in to the admin panel, while Inventory is on,
+     * and sees only the Inventory group (inventory-plan §11).
+     */
+    public const STOREKEEPER = 'storekeeper';
+
+    /**
      * Roles that sign in on a POS terminal, in the order a person with several roles is
      * shown by (spec §0.7). Reception needs the Rooms module. Kitchen and bar use /kds (F5).
      */
@@ -52,6 +59,7 @@ class User extends Authenticatable implements FilamentUser
         'reception' => 'Receptionist',
         'kitchen' => 'Kitchen',
         'bar' => 'Bar',
+        'storekeeper' => 'Storekeeper',
     ];
 
     /** Same default as the migration, so a new model is right before it is reloaded. */
@@ -127,7 +135,27 @@ class User extends Authenticatable implements FilamentUser
 
     public function canAccessPanel(Panel $panel): bool
     {
-        return $this->is_active && $this->hasAnyRole(self::ADMIN_PANEL_ROLES);
+        return $this->is_active && $this->hasAnyRole(self::panelRoles());
+    }
+
+    /**
+     * Roles that sign in to the admin panel (email + password): admin and manager, and the
+     * storekeeper while Inventory is on.
+     *
+     * @return list<string>
+     */
+    public static function panelRoles(): array
+    {
+        return Modules::enabled('Inventory') ? [...self::ADMIN_PANEL_ROLES, self::STOREKEEPER] : self::ADMIN_PANEL_ROLES;
+    }
+
+    /**
+     * A storekeeper with no admin or manager role: in the admin panel they see the Inventory
+     * group only. Core screens check this; module screens check their own permissions.
+     */
+    public function isStorekeeperOnly(): bool
+    {
+        return $this->hasRole(self::STOREKEEPER) && ! $this->hasAnyRole(self::ADMIN_PANEL_ROLES);
     }
 
     /** The role the POS shows and works with: the first of POS_ROLES the person has. */

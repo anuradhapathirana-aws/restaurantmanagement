@@ -39,7 +39,7 @@ class AboutInstallation extends Page
     {
         $user = auth()->user();
 
-        return $user instanceof User && $user->canAccessPanel(filament()->getCurrentOrDefaultPanel());
+        return $user instanceof User && $user->canAccessPanel(filament()->getCurrentOrDefaultPanel()) && ! $user->isStorekeeperOnly();
     }
 
     public function content(Schema $schema): Schema

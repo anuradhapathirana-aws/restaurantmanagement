@@ -3,6 +3,7 @@
 namespace App\Core\Filament\Resources\Outlets\Pages;
 
 use App\Core\Filament\Resources\Outlets\OutletResource;
+use App\Core\Models\Outlet;
 use App\Core\Outlets\Actions\SaveOutlet;
 use App\Models\User;
 use Filament\Resources\Pages\CreateRecord;
@@ -18,7 +19,7 @@ class CreateOutlet extends CreateRecord
         /** @var User $user */
         $user = auth()->user();
 
-        return app(SaveOutlet::class)->handle(null, $data, $user);
+        return SaveOutlet::onPage(fn (): Outlet => app(SaveOutlet::class)->handle(null, $data, $user));
     }
 
     protected function getRedirectUrl(): string

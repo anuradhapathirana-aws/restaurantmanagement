@@ -57,7 +57,7 @@ class StaffResource extends Resource
     public static function form(Schema $schema): Schema
     {
         $info = Heroicon::OutlinedInformationCircle;
-        $panelRole = fn (Get $get): bool => in_array($get('role'), User::ADMIN_PANEL_ROLES, true);
+        $panelRole = fn (Get $get): bool => in_array($get('role'), User::panelRoles(), true);
 
         return $schema
             ->columns(6)
@@ -90,7 +90,7 @@ class StaffResource extends Resource
                     ->tel()
                     ->maxLength(30),
                 TextInput::make('email')
-                    ->hintIcon($info, 'Admins and managers sign in to the admin panel with it.')
+                    ->hintIcon($info, 'Admins, managers and storekeepers sign in to the admin panel with it.')
                     ->email()
                     ->maxLength(255)
                     ->unique(ignoreRecord: true)
@@ -267,6 +267,7 @@ class StaffResource extends Resource
             'admin' => $by instanceof User && $by->hasRole('admin'),
             'reception' => $modules->isEnabled('Rooms'),
             'kitchen', 'bar' => $modules->isEnabled('Kds'),
+            User::STOREKEEPER => $modules->isEnabled('Inventory'),
             default => true,
         }, ARRAY_FILTER_USE_KEY);
     }
@@ -287,6 +288,7 @@ class StaffResource extends Resource
             'reception' => Heroicon::OutlinedKey,
             'kitchen' => Heroicon::OutlinedFire,
             'bar' => Heroicon::OutlinedBeaker,
+            User::STOREKEEPER => Heroicon::OutlinedArchiveBox,
             default => Heroicon::OutlinedUser,
         };
     }

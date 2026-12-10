@@ -3,7 +3,9 @@
 namespace App\Modules\Menu\Filament\Resources\Dishes;
 
 use App\Core\Enums\OrderType;
+use App\Core\Licensing\Modules;
 use App\Core\Models\Outlet;
+use App\Modules\Inventory\Filament\TrackStockSection;
 use App\Modules\Menu\Enums\MenuItemKind;
 use App\Modules\Menu\Filament\Resources\Dishes\Pages\CreateDish;
 use App\Modules\Menu\Filament\Resources\Dishes\Pages\DishForm;
@@ -97,6 +99,7 @@ class DishResource extends Resource
                             ->default(MenuItemKind::Dish)
                             ->hintIcon($info, 'Bought-in items are sold as they are: bottled water, a milk packet.')
                             ->required()
+                            ->live()
                             ->columnSpan(2),
                         Select::make('tax_rate_id')
                             ->label('Tax rate')
@@ -135,6 +138,8 @@ class DishResource extends Resource
                             ->hintIcon($info, 'In the order they show in the options dialog.')
                             ->columnSpanFull(),
                     ]),
+                // Inventory (F14): Track stock for bought-in items, only while the module is on.
+                ...(Modules::enabled('Inventory') ? [TrackStockSection::make()] : []),
                 Section::make('Outlets')
                     ->description('Where it is sold, the station that makes it, and its place in Popular.')
                     ->icon(Heroicon::OutlinedBuildingStorefront)
