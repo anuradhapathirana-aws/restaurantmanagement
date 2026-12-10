@@ -41,7 +41,8 @@ class EditStockAdjustment extends EditRecord
     {
         return [
             StockDocumentActions::post($this, 'Post this adjustment?', 'The stock changes now. A posted adjustment can\'t be changed: a mistake is fixed with a correction.',
-                fn (User $by) => app(PostStockAdjustment::class)->handle($this->record(), $by)),
+                fn (User $by, ?string $pin, ?string $reason) => app(PostStockAdjustment::class)->handle($this->record(), $by, $pin, $reason),
+                fn (User $by): bool => app(PostStockAdjustment::class)->needsApproval($this->record(), $by)),
             StockDocumentActions::cancel($this, 'Cancel this adjustment?', 'The stock doesn\'t change. It keeps its number and stays in the list as cancelled.',
                 fn (User $by) => app(CancelStockAdjustment::class)->handle($this->record(), $by)),
         ];

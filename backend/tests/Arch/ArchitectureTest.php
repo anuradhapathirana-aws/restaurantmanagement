@@ -85,6 +85,8 @@ if ($models !== []) {
         'App\Modules\Inventory\Models\GoodsReceiptLine',
         'App\Modules\Inventory\Models\StockAdjustment',
         'App\Modules\Inventory\Models\StockAdjustmentLine',
+        'App\Modules\Inventory\Models\StockCount',
+        'App\Modules\Inventory\Models\StockCountLine',
         'App\Modules\Inventory\Models\StockItemLocation',
         'App\Modules\Inventory\Models\StockItemUnit',
         'App\Modules\Inventory\Models\StockLevel',

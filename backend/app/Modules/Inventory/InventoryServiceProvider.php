@@ -9,6 +9,8 @@ use App\Modules\Inventory\Models\GoodsReceiptLine;
 use App\Modules\Inventory\Models\StockAdjustment;
 use App\Modules\Inventory\Models\StockAdjustmentLine;
 use App\Modules\Inventory\Models\StockCategory;
+use App\Modules\Inventory\Models\StockCount;
+use App\Modules\Inventory\Models\StockCountLine;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\StockLocation;
 use App\Modules\Inventory\Models\StockMovement;
@@ -19,6 +21,7 @@ use App\Modules\Inventory\Models\Unit;
 use App\Modules\Inventory\Policies\GoodsReceiptPolicy;
 use App\Modules\Inventory\Policies\InventoryMasterPolicy;
 use App\Modules\Inventory\Policies\StockAdjustmentPolicy;
+use App\Modules\Inventory\Policies\StockCountPolicy;
 use App\Modules\Inventory\Policies\StockTransferPolicy;
 use App\Modules\Inventory\Settings\InventorySettings;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -49,9 +52,12 @@ final class InventoryServiceProvider extends ServiceProvider
         Gate::policy(GoodsReceipt::class, GoodsReceiptPolicy::class);
         Gate::policy(StockAdjustment::class, StockAdjustmentPolicy::class);
         Gate::policy(StockTransfer::class, StockTransferPolicy::class);
+        Gate::policy(StockCount::class, StockCountPolicy::class);
 
-        // Stock movements name the document line they come from; the audit log names the document.
+        // Stock movements name the document line they come from; the audit log and approvals name the document.
         Relation::morphMap([
+            'stock_count' => StockCount::class,
+            'stock_count_line' => StockCountLine::class,
             'goods_receipt' => GoodsReceipt::class,
             'goods_receipt_line' => GoodsReceiptLine::class,
             'stock_adjustment' => StockAdjustment::class,

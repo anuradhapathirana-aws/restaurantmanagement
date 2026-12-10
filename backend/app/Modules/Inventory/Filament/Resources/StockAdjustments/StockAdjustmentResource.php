@@ -143,6 +143,8 @@ class StockAdjustmentResource extends Resource
                         TextEntry::make('creator.name')->label('Entered by'),
                         TextEntry::make('poster.name')->label('Posted by')->placeholder('–'),
                         TextEntry::make('posted_at')->label('Posted')->dateTime('j M Y, H:i')->placeholder('–'),
+                        TextEntry::make('approval.approvedBy.name')->label('Approved by')->placeholder('–'),
+                        TextEntry::make('approval.reason_text')->label('Why')->placeholder('–')->columnSpan(5),
                         TextEntry::make('note')->label('Reason')->placeholder('–')->columnSpanFull(),
                     ]),
                 Section::make('Items')

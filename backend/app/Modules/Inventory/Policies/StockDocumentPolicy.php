@@ -3,8 +3,10 @@
 namespace App\Modules\Inventory\Policies;
 
 use App\Models\User;
+use App\Modules\Inventory\Enums\CountStatus;
 use App\Modules\Inventory\Enums\StockDocStatus;
 use App\Modules\Inventory\Enums\TransferStatus;
+use App\Modules\Inventory\Models\StockCount;
 use App\Modules\Inventory\Models\StockTransfer;
 use Illuminate\Database\Eloquent\Model;
 
@@ -50,8 +52,10 @@ abstract class StockDocumentPolicy
 
     public static function isOpen(Model $document): bool
     {
-        return $document instanceof StockTransfer
-            ? $document->status === TransferStatus::Requested
-            : $document->getAttribute('status') === StockDocStatus::Draft;
+        return match (true) {
+            $document instanceof StockTransfer => $document->status === TransferStatus::Requested,
+            $document instanceof StockCount => $document->status === CountStatus::Counting,
+            default => $document->getAttribute('status') === StockDocStatus::Draft,
+        };
     }
 }
