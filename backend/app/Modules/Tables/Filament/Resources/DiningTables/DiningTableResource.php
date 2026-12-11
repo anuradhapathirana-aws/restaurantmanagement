@@ -69,13 +69,14 @@ class DiningTableResource extends Resource
                     ->required()
                     ->columnSpan(2),
                 TextInput::make('seats')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'How many guests the table seats.')
                     ->integer()
                     ->minValue(1)
                     ->maxValue(SaveDiningTable::MAX_SEATS)
                     ->default(4)
                     ->required(),
                 Select::make('shape')
-                    ->label('Style')
+                    ->label('Shape')
                     ->options(TableShape::class)
                     ->hintIcon(Heroicon::OutlinedInformationCircle, 'What the guests sit at. Shown on the floor plan and wherever a table is picked.')
                     ->default(TableShape::Rect->value)
@@ -105,14 +106,14 @@ class DiningTableResource extends Resource
                     ->weight(FontWeight::Medium)
                     ->description(fn (DiningTable $record): string => $record->section->name ?? ''),
                 TextColumn::make('seats')->numeric(),
-                TextColumn::make('shape')->label('Style')->badge()->color('gray'),
+                TextColumn::make('shape')->label('Shape')->badge()->color('gray'),
                 TextColumn::make('status')->badge(),
                 TextColumn::make('outlet.name')->label('Outlet'),
                 IconColumn::make('is_active')->label('Active')->boolean(),
             ])
             ->filters([
                 SelectFilter::make('floor_section_id')->label('Section')->relationship('section', 'name'),
-                SelectFilter::make('shape')->label('Style')->options(TableShape::class),
+                SelectFilter::make('shape')->label('Shape')->options(TableShape::class),
                 SelectFilter::make('status')->options(TableStatus::class),
                 TernaryFilter::make('is_active')->label('Active'),
             ])

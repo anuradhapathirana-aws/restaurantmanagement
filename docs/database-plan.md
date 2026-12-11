@@ -16,7 +16,7 @@ This file explains **why** the tables look the way they do, and gives the ERD. T
 | Customers | **Shared `customers` table** (Option B). Orders, reservations and room bookings point to it with an optional `customer_id`, and still keep their own copy of the name and phone. |
 | Guests who won't share details | **Three privacy levels on every guest-facing record** (§4). A bill can always be made without saving personal data. |
 | Room booking | **One booking can hold several rooms, with a folio.** The room bill (nights, room service, payments) is settled at check-out in the POS (F18, prototype first). |
-| Stations | **Configurable** (`stations` table): kitchen and bar are seeded, and more can be added (pastry, grill…), each with its own ticket prefix and printer. |
+| Stations | **Configurable** (`stations` table; the admin panel calls them **Kitchen & bar**, one entry a "preparation area"): kitchen and bar are seeded, and more can be added (pastry, grill…), each with its own ticket prefix and printer. |
 | Prices | **Price per order type and per outlet** (`menu_item_prices`, optional overrides). |
 | Tax | **Tax rate per item** (`tax_rates`). VAT 18% is the seeded default. |
 | Inventory | **Planned in [`inventory-plan.md`](inventory-plan.md)** (F14–F17, Dec 2026): main store → kitchen / bar / pool bar with transfers, an append-only stock ledger, recipes, stock taken **on Send**, PO optional, department issues for hotel consumables. Hooks on core tables: `menu_items.track_stock`, `stations.stock_location_id`, `outlets.default_stock_location_id`, `order_lines.cost_total`, `reasons.stock_action`. |
@@ -186,7 +186,7 @@ Never stored: PINs, card data, manager approvals.
 
 ### 5.8 Billing (F9, F10)
 - `payment_methods`, `reasons` (chip lists for each dialog), `approvals` (manager PIN decisions).
-- **Built in F9:** `reasons` (Admin → Reasons; seeded with the prototype's chips for discount, line void and order void) and `approvals`, plus the foreign keys of `orders` / `order_lines` `*_approval_id` and `shifts.close_approval_id`, and `orders.discount_reason_id`.
+- **Built in F9:** `reasons` (Admin → Settings → Void & discount reasons; seeded with the prototype's chips for discount, line void and order void) and `approvals`, plus the foreign keys of `orders` / `order_lines` `*_approval_id` and `shifts.close_approval_id`, and `orders.discount_reason_id`.
   - An approval names its order or line by the **terminal-made id** (`approvable_type` `order` / `order_line`, no foreign key), because a discount on an order not sent yet is approved before the order reaches the server. It is one decision: that action, that subject, that value (`details` holds a discount's type and value), that terminal. Using it again for the same thing (a retried Send) is accepted; for anything else it is refused.
   - **F14 D1:** `approvals.terminal_id` is nullable for the stock approvals (`stock_adjust`, `stock_count`) a manager gives with their PIN in the admin panel; they have no terminal and no shift.
   - `approvals.shift_id` (new) is the terminal's open shift, so cash-up (F11) can add up voids and discounts. A voided order keeps its totals (`RecalculateOrder` skips voided orders), so its total is the voided amount.

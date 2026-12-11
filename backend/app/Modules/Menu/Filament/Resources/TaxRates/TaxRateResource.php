@@ -44,6 +44,7 @@ class TaxRateResource extends Resource
                     ->maxLength(50)
                     ->columnSpan(2),
                 TextInput::make('rate')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The percentage, e.g. 18 for 18%.')
                     ->numeric()
                     ->minValue(0)
                     ->maxValue(100)
@@ -53,6 +54,7 @@ class TaxRateResource extends Resource
                     ->required(),
                 Toggle::make('is_default')
                     ->label('Default for new dishes')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'New dishes start with this tax rate. Only one rate can be the default.')
                     ->inline(false),
                 Toggle::make('is_active')
                     ->label('Active')

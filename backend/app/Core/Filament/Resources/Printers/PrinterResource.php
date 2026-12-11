@@ -56,10 +56,13 @@ class PrinterResource extends Resource
                     ->required()
                     ->columnSpan(2),
                 Select::make('purpose')
+                    ->label('Used for')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'What this printer prints: kitchen and bar tickets, bills and receipts, or reports.')
                     ->options(PrinterPurpose::class)
                     ->required()
                     ->columnSpan(2),
                 Select::make('connection')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Network: the printer is plugged into the hotel network. Windows: it is plugged into this server by USB.')
                     ->options(PrinterConnection::class)
                     ->default(PrinterConnection::Network)
                     ->required()
@@ -75,6 +78,7 @@ class PrinterResource extends Resource
                     ->rules(fn (Get $get): array => self::isWindows($get) ? [] : ['ip'])
                     ->columnSpan(fn (Get $get): int => self::isWindows($get) ? 4 : 3),
                 TextInput::make('port')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Almost always 9100. Change it only if the printer\'s manual says so.')
                     ->integer()
                     ->minValue(1)
                     ->maxValue(65535)
@@ -85,6 +89,7 @@ class PrinterResource extends Resource
                     ->columnSpan(1),
                 Select::make('paper_mm')
                     ->label('Paper width')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The width of the paper roll. Most receipt printers take 80 mm.')
                     ->options([80 => '80 mm', 58 => '58 mm'])
                     ->default(80)
                     ->required()
@@ -107,6 +112,7 @@ class PrinterResource extends Resource
                     ->weight(FontWeight::Medium)
                     ->sortable(),
                 TextColumn::make('purpose')
+                    ->label('Used for')
                     ->badge()
                     ->icon(fn (PrinterPurpose $state): Heroicon => match ($state) {
                         PrinterPurpose::Ticket => Heroicon::OutlinedFire,
@@ -140,7 +146,7 @@ class PrinterResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('outlet_id')->label('Outlet')->relationship('outlet', 'name'),
-                SelectFilter::make('purpose')->options(PrinterPurpose::class),
+                SelectFilter::make('purpose')->label('Used for')->options(PrinterPurpose::class),
                 SelectFilter::make('connection')->options(PrinterConnection::class),
                 SelectFilter::make('paper_mm')->label('Paper width')->options([80 => '80 mm', 58 => '58 mm']),
                 TernaryFilter::make('last_error_at')
