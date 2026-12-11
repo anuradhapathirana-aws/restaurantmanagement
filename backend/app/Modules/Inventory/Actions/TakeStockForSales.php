@@ -9,18 +9,23 @@ use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Support\StockEntry;
 use App\Modules\Inventory\Support\StockLedger;
 use App\Modules\Menu\Models\MenuItem;
+use App\Modules\Menu\Models\Modifier;
 use App\Modules\Menu\Models\Station;
 use App\Modules\Orders\Models\OrderLine;
+use App\Modules\Orders\Models\OrderLineModifier;
 use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 /**
  * The stock sent lines take (inventory-plan §6), run by DeductStockForOrderLines after Send:
  *
- * 1. Each sent line not yet deducted (cost_total empty) whose menu item tracks stock.
- * 2. Its item's active recipe × the line's quantity, in each stock item's base unit, plus waste.
+ * 1. Each sent line not yet deducted (cost_total empty) whose menu item tracks stock, or with an
+ *    option that has a recipe (F15 D3: "Extra cheese" takes cheese even on a dish without one).
+ * 2. Its item's active recipe plus each chosen option's (inventory-plan §4) × the line's
+ *    quantity, added up per stock item, in its base unit, plus waste.
  * 3. From the station's stock location, else the outlet's default stock location. With neither,
  *    the line is skipped with a warning; the dashboard counts it ("not deducted").
  * 4. One `sale` movement per stock item, at the average cost, dated when the line was sent; the
@@ -41,19 +46,28 @@ final class TakeStockForSales
         }
 
         DB::transaction(function () use ($lineIds): void {
-            $lines = OrderLine::query()->with('order:id,outlet_id')
+            $lines = OrderLine::query()->with(['order:id,outlet_id', 'modifiers:id,order_line_id,modifier_id'])
                 ->whereKey($lineIds)->whereNotNull('sent_at')->whereNull('cost_total')
                 ->get();
-            $tracked = MenuItem::withTrashed()->whereKey($lines->pluck('menu_item_id')->unique()->all())
-                ->where('track_stock', true)->pluck('id')->all();
-            $lines = $lines->filter(fn (OrderLine $line): bool => in_array($line->menu_item_id, $tracked, true));
             if ($lines->isEmpty()) {
                 return;
             }
 
-            $recipes = Recipe::query()->with('lines.unit')
-                ->where('recipeable_type', (new MenuItem)->getMorphClass())->whereIn('recipeable_id', $tracked)->where('is_active', true)
-                ->get()->keyBy('recipeable_id');
+            $tracked = MenuItem::withTrashed()->whereKey($lines->pluck('menu_item_id')->unique()->all())
+                ->where('track_stock', true)->pluck('id')->all();
+            $dishRecipes = self::activeRecipes((new MenuItem)->getMorphClass(), $tracked);
+            $optionRecipes = self::activeRecipes((new Modifier)->getMorphClass(), $lines->flatMap->modifiers->pluck('modifier_id')->unique()->values()->all());
+
+            // A line takes stock when its dish tracks stock or any chosen option has a recipe (F15 D3).
+            $recipesOf = fn (OrderLine $line): array => array_values(array_filter([
+                in_array($line->menu_item_id, $tracked, true) ? $dishRecipes->get($line->menu_item_id) : null,
+                ...$line->modifiers->map(fn (OrderLineModifier $m): ?Recipe => $optionRecipes->get($m->modifier_id))->all(),
+            ]));
+            $lines = $lines->filter(fn (OrderLine $line): bool => $recipesOf($line) !== []);
+            if ($lines->isEmpty()) {
+                return;
+            }
+
             $stationLocations = Station::withTrashed()->whereKey($lines->pluck('station_id')->filter()->unique()->all())->pluck('stock_location_id', 'id');
             $outletLocations = Outlet::query()->whereKey($lines->pluck('order.outlet_id')->unique()->all())->pluck('default_stock_location_id', 'id');
 
@@ -61,13 +75,18 @@ final class TakeStockForSales
             $deducted = [];
             foreach ($lines as $line) {
                 $location = $stationLocations->get($line->station_id) ?? $outletLocations->get($line->order->outlet_id);
-                $recipe = $recipes->get($line->menu_item_id);
-                if ($location === null || $recipe === null) {
+                if ($location === null) {
                     Log::warning('Stock not taken for a sale: no stock location for its station or outlet.', ['order_line' => $line->getKey(), 'item' => $line->item_name]);
 
                     continue;
                 }
-                foreach ($this->uses($recipe, $line->quantity) as $stockItemId => $quantity) {
+                $uses = [];
+                foreach ($recipesOf($line) as $recipe) {
+                    foreach ($this->uses($recipe, $line->quantity) as $stockItemId => $quantity) {
+                        $uses[$stockItemId] = ($uses[$stockItemId] ?? BigDecimal::zero())->plus($quantity);
+                    }
+                }
+                foreach ($uses as $stockItemId => $quantity) {
                     $entries[] = new StockEntry($stockItemId, (string) $location, StockMovementType::Sale, (string) $quantity->negated(), $line, occurredAt: $line->sent_at);
                 }
                 $deducted[] = $line;
@@ -76,6 +95,23 @@ final class TakeStockForSales
             $this->ledger->post($entries, null, neverBlock: true);
             $this->setCostTotals($deducted);
         });
+    }
+
+    /**
+     * The active recipes of these owners, keyed by owner id.
+     *
+     * @param  list<string>  $ownerIds
+     * @return Collection<string, Recipe>
+     */
+    private static function activeRecipes(string $morph, array $ownerIds): Collection
+    {
+        if ($ownerIds === []) {
+            return new Collection;
+        }
+
+        return Recipe::query()->with('lines.unit')
+            ->where('recipeable_type', $morph)->whereIn('recipeable_id', $ownerIds)->where('is_active', true)
+            ->get()->keyBy('recipeable_id');
     }
 
     /**

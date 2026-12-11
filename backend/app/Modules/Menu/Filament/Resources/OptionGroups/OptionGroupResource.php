@@ -2,7 +2,9 @@
 
 namespace App\Modules\Menu\Filament\Resources\OptionGroups;
 
+use App\Core\Licensing\Modules;
 use App\Models\User;
+use App\Modules\Inventory\Filament\RecipeLinks;
 use App\Modules\Menu\Actions\SaveModifierGroup;
 use App\Modules\Menu\Enums\ModifierSelection;
 use App\Modules\Menu\Filament\Resources\OptionGroups\Pages\ManageOptionGroups;
@@ -139,6 +141,8 @@ class OptionGroupResource extends Resource
                 TernaryFilter::make('is_active')->label('Active'),
             ])
             ->recordActions([
+                // Inventory (F15): the options' recipes, only while the module is on.
+                ...(Modules::enabled('Inventory') ? [RecipeLinks::options()] : []),
                 EditAction::make()
                     ->modalWidth('3xl')
                     ->mutateRecordDataUsing(fn (array $data, ModifierGroup $record): array => [

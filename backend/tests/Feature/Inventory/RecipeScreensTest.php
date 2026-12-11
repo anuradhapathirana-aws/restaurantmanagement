@@ -1,5 +1,8 @@
 <?php
 
+use App\Modules\Billing\Actions\SaveReason;
+use App\Modules\Billing\Filament\Resources\Reasons\Pages\ManageReasons;
+use App\Modules\Billing\Models\Reason;
 use App\Modules\Inventory\Actions\SaveRecipe;
 use App\Modules\Inventory\Filament\Resources\Recipes\Pages\CreateRecipe;
 use App\Modules\Inventory\Filament\Resources\Recipes\Pages\EditRecipe;
@@ -9,11 +12,14 @@ use App\Modules\Inventory\Filament\Resources\Recipes\RecipeResource;
 use App\Modules\Inventory\Models\Recipe;
 use App\Modules\Inventory\Models\StockItem;
 use App\Modules\Inventory\Models\Unit;
+use App\Modules\Menu\Filament\Resources\Dishes\Pages\EditDish;
 use App\Modules\Menu\Models\MenuItem;
 use Database\Seeders\CoreSeeder;
 use Database\Seeders\InventorySeeder;
 use Database\Seeders\MenuSeeder;
+use Database\Seeders\ReasonSeeder;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Filament\Actions\Testing\TestAction;
 use Livewire\Livewire;
 
 /* F15 Admin → Inventory → Recipes, with the seeded sample recipes (InventorySeeder). */
@@ -101,4 +107,40 @@ it('stops a dish taking stock', function (): void {
 
     expect(SaveRecipe::activeRecipe($this->kottu))->toBeNull()
         ->and($this->kottu->refresh()->track_stock)->toBeFalse();
+});
+
+it('saves what a void reason does to stock, and keeps it when the field is left out', function (): void {
+    $admin = signInAs('admin');
+    $this->seed(ReasonSeeder::class);
+    $reason = Reason::query()->where('context', 'void_line')->where('label', 'Customer changed mind')->sole();
+
+    Livewire::test(ManageReasons::class)
+        ->callAction(TestAction::make('edit')->table($reason), data: ['stock_action' => 'return'])
+        ->assertHasNoFormErrors();
+    expect($reason->refresh()->stock_action)->toBe('return');
+
+    app(SaveReason::class)->handle($reason, ['context' => 'void_line', 'label' => 'Changed mind'], $admin);
+    expect($reason->refresh()->stock_action)->toBe('return');
+
+    $discount = app(SaveReason::class)->handle(null, ['context' => 'discount', 'label' => 'Birthday', 'stock_action' => 'return'], $admin);
+    expect($discount->stock_action)->toBeNull();
+});
+
+it('opens a dish\'s recipe, or a new one for it, from the Dish page', function (): void {
+    signInAs('manager');
+
+    Livewire::test(EditDish::class, ['record' => $this->kottu->getKey()])
+        ->assertActionHasUrl('recipe', RecipeResource::getUrl('edit', ['record' => SaveRecipe::activeRecipe($this->kottu)]));
+    Livewire::test(EditDish::class, ['record' => $this->hoppers->getKey()])
+        ->assertActionHasUrl('recipe', RecipeResource::getUrl('create', ['owner_type' => RecipeOwners::DISH, 'owner_id' => $this->hoppers->id]));
+    Livewire::test(EditDish::class, ['record' => MenuItem::query()->where('name', 'Bottled water (500 ml)')->value('id')])
+        ->assertActionHidden('recipe');
+});
+
+it('fills in what a new recipe is for from the link', function (): void {
+    signInAs('manager');
+
+    Livewire::withQueryParams(['owner_type' => RecipeOwners::DISH, 'owner_id' => $this->hoppers->id])
+        ->test(CreateRecipe::class)
+        ->assertSchemaStateSet(['owner_type' => RecipeOwners::DISH, 'owner_id' => $this->hoppers->id]);
 });

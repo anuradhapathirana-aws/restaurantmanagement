@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Core\Models\Outlet;
 use App\Core\Models\Terminal;
+use App\Modules\Billing\Models\Reason;
 use App\Modules\Inventory\Enums\StockItemKind;
 use App\Modules\Inventory\Enums\StockLocationKind;
 use App\Modules\Inventory\Enums\UnitDimension;
@@ -122,6 +123,25 @@ class InventorySeeder extends Seeder
         }
 
         $this->sampleRecipes($locations);
+        $this->voidStockActions();
+    }
+
+    /**
+     * What the seeded void reasons do to the stock of a sent dish (inventory-plan §6, agreed
+     * 6 Dec 2026 for the line reasons; F15 D7 for the order reasons). Only reasons still without
+     * one: the hotel may have changed them.
+     */
+    private function voidStockActions(): void
+    {
+        $actions = [
+            'void_line' => ['Customer changed mind' => 'waste', 'Wrong item entered' => 'return', 'Out of stock' => 'return'],
+            'void_order' => ['Customer left' => 'waste', 'Entered by mistake' => 'return', 'Kitchen could not make it' => 'return'],
+        ];
+        foreach ($actions as $context => $labels) {
+            foreach ($labels as $label => $action) {
+                Reason::query()->where('context', $context)->where('label', $label)->whereNull('stock_action')->update(['stock_action' => $action]);
+            }
+        }
     }
 
     /** @param  array<string, StockLocation>  $locations */
