@@ -75,6 +75,9 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 - One **active** recipe per owner. Editing makes a new version (the old one stays for audit). activitylog records who changed it.
 - **Retail items** have a one-line recipe (1 pcs of the stock item). The admin never sees it as a recipe; it is made by the "Track stock" toggle.
 - The recipe screen shows **cost per portion, selling price, food cost % and margin**, red when above `inventory.target_food_cost_percent`.
+- **A dish takes stock exactly while it has an active recipe** (F15 D1): saving its first recipe switches `menu_items.track_stock` on, **Stop taking stock** switches the recipe and `track_stock` off. An option's recipe takes stock even when its dish has none (F15 D3). Recipes can't be made for bought-in items (their Track stock switch) or buffet covers.
+- **Costing** (`RecipeCosting`): a line costs quantity × unit factor × (1 + waste %) × the item's average cost; a prep item nobody has produced yet is costed from its own recipe. Food cost % is on the price **before tax** (a tax-inclusive price is taken back with the dish's tax rate).
+- Checks on save (`SaveRecipe`): each line's unit measures what the item is kept in (g/kg, ml/l, pcs), waste 0–99.99 %, a prep item can't go into its own recipe directly or through another prep item, a prep recipe says how much one batch makes. Saving the same recipe again makes no new version.
 
 ---
 
@@ -105,8 +108,8 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 ## 6. Sales and voids
 
 **Deduction on Send** (`DeductStockForOrderLines`, queued, `afterCommit` of Send):
-1. For each line that just became `sent` and whose menu item has `track_stock`:
-2. Take the item's active recipe **plus** the recipes of the line's modifiers, × line quantity. Add up per stock item.
+1. For each line that just became `sent` and whose menu item has `track_stock`, **or** that has an option with an active recipe (F15 D3):
+2. Take the item's active recipe (when it tracks stock) **plus** the recipes of the line's options (`order_line_modifiers.modifier_id`), × line quantity. Add up per stock item.
 3. Location: `stations.stock_location_id` of the line's station, else `outlets.default_stock_location_id` of the order's outlet. If neither is set, log a warning, skip the line, and show it on the Inventory dashboard ("12 sales not deducted: no stock location").
 4. Write one `sale` movement per stock item (`source` = the order line), at the current average cost. Set `order_lines.cost_total`.
 - **Idempotent:** unique index `(source_type, source_id, stock_item_id, type)`. A retried job does nothing new.
@@ -116,7 +119,7 @@ A **recipe** says what one sale of something uses. It belongs to (ulidMorphs `re
 
 **Void of a sent line:**
 - `retail` items: always **returned** (`sale_reversal` +), since the bottle comes back unopened.
-- Other items: the void reason's `stock_action` decides. Seeded (agreed 6 Dec 2026): "Wrong item entered" → `return`, "Out of stock" → `return`, "Customer changed mind" → `waste` (it was already made). The admin can change it per reason.
+- Other items: the void reason's `stock_action` decides (the reason of the void's approval). Seeded (agreed 6 Dec 2026): "Wrong item entered" → `return`, "Out of stock" → `return`, "Customer changed mind" → `waste`; order voids (F15 D7): "Entered by mistake" and "Kitchen could not make it" → `return`, "Customer left" → `waste`. The admin changes it per reason in Admin → Reasons (**Stock of a sent item**: Back to stock / Written off, shown only with Inventory on). A reason without one writes it off (F15 D2).
 - A `waste` void writes no reversal; the sale movement stays and the waste report lists it from the void.
 
 **Auto sold-out** (`inventory.auto_sold_out`, off by default): when a `retail` item's stock at a location reaches 0, the menu item is set sold out (`menu_item_outlet.is_available = false`) for outlets using that location, and the POS gets the normal `catalog_versions` update. It turns back on when stock comes in. For dishes, only stock items marked `is_critical` on the recipe line can trigger it (later).
@@ -176,7 +179,7 @@ None in F14–F16. The sold-out flag uses `menu_item_outlet.is_available`; how a
 
 ## 10. Feature split and build order
 
-Built after F0–F13 (or after F2 + F5 + F9 at the earliest, since deduction needs Send and void reasons). **Decided 9 Dec 2026 (client request): F14 is built after F11, before F12 and F13; F15 and F16 come after F13.**
+Built after F0–F13 (or after F2 + F5 + F9 at the earliest, since deduction needs Send and void reasons). **Decided 9 Dec 2026 (client request): F14 is built after F11, before F12 and F13. Decided 10 Dec 2026 (owner): F15 follows straight after F14; F16 comes after F13.**
 
 | # | Feature | Contents | Depends on |
 |---|---|---|---|

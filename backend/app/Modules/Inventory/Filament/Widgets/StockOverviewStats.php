@@ -59,7 +59,7 @@ class StockOverviewStats extends StatsOverviewWidget
                 ->url(StockItemResource::canAccess() ? StockItemResource::getUrl('index', ['filters' => ['low_stock' => ['value' => 1]]]) : null),
             Stat::make('Sales not deducted', (string) $notDeducted)
                 ->icon(Heroicon::OutlinedReceiptRefund)
-                ->description($notDeducted === 0 ? "None in the last {$days} days" : 'No stock location on the station or outlet')
+                ->description($notDeducted === 0 ? "None in the last {$days} days" : 'No stock location on the kitchen, bar or outlet')
                 ->descriptionIcon($notDeducted === 0 ? Heroicon::CheckCircle : Heroicon::ExclamationTriangle)
                 ->color($notDeducted === 0 ? 'success' : 'danger')
                 ->url(match (true) {

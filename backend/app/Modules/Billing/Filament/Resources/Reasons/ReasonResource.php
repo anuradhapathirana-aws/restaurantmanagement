@@ -2,6 +2,7 @@
 
 namespace App\Modules\Billing\Filament\Resources\Reasons;
 
+use App\Core\Licensing\Modules;
 use App\Models\User;
 use App\Modules\Billing\Actions\SaveReason;
 use App\Modules\Billing\Enums\ReasonContext;
@@ -14,6 +15,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Support\Enums\FontWeight;
 use Filament\Support\Icons\Heroicon;
@@ -44,6 +46,9 @@ class ReasonResource extends Resource
     protected static ?int $navigationSort = 40;
 
     protected static ?string $recordTitleAttribute = 'label';
+
+    /** Inventory (F15): what a void with the reason does to the stock of a sent line. */
+    private const STOCK_ACTIONS = ['return' => 'Back to stock', 'waste' => 'Written off'];
 
     /** Each dialog's chips together, in the order the POS shows them. */
     public static function getEloquentQuery(): Builder
@@ -83,6 +88,13 @@ class ReasonResource extends Resource
                     ->label('Active')
                     ->default(true)
                     ->inline(false),
+                Select::make('stock_action')
+                    ->label('Stock of a sent item')
+                    ->options(self::STOCK_ACTIONS)
+                    ->placeholder('Written off')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Back to stock: nothing was made (wrong item, out of stock). Written off: it was already made. Bought-in items always go back to stock.')
+                    ->visible(fn (Get $get): bool => Modules::enabled('Inventory') && in_array(self::contextValue($get('context')), [ReasonContext::VoidLine->value, ReasonContext::VoidOrder->value], true))
+                    ->columnSpan(2),
             ]);
     }
 
@@ -101,6 +113,13 @@ class ReasonResource extends Resource
                         default => Heroicon::OutlinedNoSymbol,
                     })
                     ->color(fn (ReasonContext $state): string => $state === ReasonContext::Discount ? 'primary' : 'danger'),
+                TextColumn::make('stock_action')
+                    ->label('Stock')
+                    ->badge()
+                    ->formatStateUsing(fn (?string $state): string => self::STOCK_ACTIONS[$state] ?? '')
+                    ->color(fn (?string $state): string => $state === 'return' ? 'success' : 'danger')
+                    ->icon(fn (?string $state): Heroicon => $state === 'return' ? Heroicon::OutlinedArrowUturnLeft : Heroicon::OutlinedTrash)
+                    ->visible(fn (): bool => Modules::enabled('Inventory')),
                 TextColumn::make('sort')->label('Order'),
                 IconColumn::make('is_active')->label('Active')->boolean(),
             ])
@@ -115,10 +134,15 @@ class ReasonResource extends Resource
             ]);
     }
 
+    private static function contextValue(mixed $context): ?string
+    {
+        return $context instanceof ReasonContext ? $context->value : (is_string($context) ? $context : null);
+    }
+
     /** @param array<string, mixed> $data */
     public static function save(?Reason $reason, array $data): Reason
     {
-        /** @var array{context: string, label: string, sort?: int|string|null, is_active?: bool} $data */
+        /** @var array{context: string, label: string, sort?: int|string|null, is_active?: bool, stock_action?: string|null} $data */
         return SaveThroughAction::inModal(fn (User $by): Reason => app(SaveReason::class)->handle($reason, $data, $by), 'The reason can\'t be saved.');
     }
 

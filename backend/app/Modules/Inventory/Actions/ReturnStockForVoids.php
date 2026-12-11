@@ -2,6 +2,8 @@
 
 namespace App\Modules\Inventory\Actions;
 
+use App\Modules\Billing\Models\Approval;
+use App\Modules\Inventory\Enums\StockAction;
 use App\Modules\Inventory\Enums\StockMovementType;
 use App\Modules\Inventory\Models\StockMovement;
 use App\Modules\Inventory\Support\StockEntry;
@@ -17,8 +19,9 @@ use Illuminate\Support\Facades\DB;
  * Voided sent lines give their stock back (inventory-plan §6), run by ReturnStockForVoidedLines
  * after the void. A bought-in item always comes back (the bottle is unopened): one
  * `sale_reversal` per sale movement of the line, at the same location, at the average cost.
- * Dishes follow the void reason's stock action from F15; until then only bought-in items track
- * stock.
+ * Any other line follows its void reason's stock action (F15): `return` gives it back the same
+ * way; `waste`, or a reason without one (F15 D2), keeps it out: it was made, and the sale
+ * movement stays (the waste report finds it through the void).
  *
  * The sale is taken first, so a void whose deduction has not run yet still balances. Safe to run
  * again: the ledger never writes the same (line, item, sale_reversal) twice.
@@ -43,7 +46,11 @@ final class ReturnStockForVoids
             $lines = OrderLine::query()->whereKey($lineIds)->where('status', LineStatus::Voided)->get()->keyBy('id');
             $retail = MenuItem::withTrashed()->whereKey($lines->pluck('menu_item_id')->unique()->all())
                 ->where('kind', MenuItemKind::Retail)->pluck('id')->all();
-            $lines = $lines->filter(fn (OrderLine $line): bool => in_array($line->menu_item_id, $retail, true));
+            $actions = Approval::query()->whereKey($lines->pluck('void_approval_id')->filter()->unique()->all())
+                ->join('reasons', 'reasons.id', '=', 'approvals.reason_id')
+                ->pluck('reasons.stock_action', 'approvals.id');
+            $lines = $lines->filter(fn (OrderLine $line): bool => in_array($line->menu_item_id, $retail, true)
+                || $actions->get((string) $line->void_approval_id) === StockAction::Return->value);
             if ($lines->isEmpty()) {
                 return;
             }

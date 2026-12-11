@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
  * @property string $label
  * @property int $sort
  * @property bool $is_active
+ * @property string|null $stock_action Inventory, void reasons: 'return' or 'waste', what a void does to the stock of a sent line (F15)
  * @property string|null $updated_by
  */
 class Reason extends BaseModel
