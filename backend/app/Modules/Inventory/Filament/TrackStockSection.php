@@ -22,7 +22,7 @@ final class TrackStockSection
     public static function make(): Section
     {
         return Section::make('Stock')
-            ->description('Each sale takes one piece of the stock item, from the station\'s or the outlet\'s stock location.')
+            ->description('Each sale takes one piece of the stock item, from the kitchen or bar\'s or the outlet\'s stock location.')
             ->icon(Heroicon::OutlinedArchiveBox)
             ->columns(6)
             ->columnSpanFull()
