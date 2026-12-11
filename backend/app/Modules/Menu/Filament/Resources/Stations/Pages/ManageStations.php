@@ -15,7 +15,7 @@ class ManageStations extends ManageRecords
     {
         return [
             CreateAction::make()
-                ->label('Add a station')
+                ->label('Add a preparation area')
                 ->modalWidth('2xl')
                 ->using(fn (array $data): Station => StationResource::save(null, $data)),
         ];

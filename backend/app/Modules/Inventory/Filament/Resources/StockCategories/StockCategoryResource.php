@@ -54,7 +54,7 @@ class StockCategoryResource extends Resource
                     ->maxLength(60)
                     ->columnSpan(2),
                 Select::make('parent_id')
-                    ->label('Inside')
+                    ->label('Parent category')
                     ->placeholder('Top level')
                     ->hintIcon(Heroicon::OutlinedInformationCircle, 'Optional: put it inside a top-level category, e.g. Spirits inside Beverages.')
                     ->options(fn (?StockCategory $record): array => StockCategory::query()->whereNull('parent_id')
@@ -87,7 +87,7 @@ class StockCategoryResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('parent_id')
-                    ->label('Inside')
+                    ->label('Parent category')
                     ->options(fn (): array => StockCategory::query()->whereNull('parent_id')->orderBy('name')->pluck('name', 'id')->all()),
                 TernaryFilter::make('is_active')->label('Active'),
             ])

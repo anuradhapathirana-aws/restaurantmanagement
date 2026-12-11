@@ -30,6 +30,7 @@ final class TrackStockSection
             ->schema([
                 Toggle::make('track_stock')
                     ->label('Track stock')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Each sale takes this item out of stock, for bought-in items such as a bottle of beer.')
                     ->live()
                     ->inline(false),
                 Select::make('stock_item_id')

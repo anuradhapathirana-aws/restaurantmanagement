@@ -81,6 +81,7 @@ class GoodsReceiptResource extends Resource
                             ->columnSpan(2),
                         Select::make('stock_location_id')
                             ->label('Received at')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'The store the goods go into, usually the main store.')
                             ->options(fn (?GoodsReceipt $record): array => StockDocumentForm::locations($record?->stock_location_id))
                             ->default(fn (): ?string => StockLocation::query()->where('code', 'MAIN-STORE')->value('id'))
                             ->required()

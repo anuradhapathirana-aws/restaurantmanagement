@@ -778,11 +778,11 @@ Table reasons {
   stock_action varchar(10) [note: 'Inventory, void contexts only: return|waste. What happens to the stock of a sent, non-retail line (inventory-plan.md §6). Added by F15.']
   sort smallint [default: 0]
   is_active boolean [default: true]
-  updated_by ulid [ref: > users.id, note: 'NEW (F9): who last edited it in Admin → Reasons']
+  updated_by ulid [ref: > users.id, note: 'NEW (F9): who last edited it in Admin → Void & discount reasons']
   Indexes {
     context
   }
-  Note: 'timestamps, soft. Admin-editable chip lists (Admin → Reasons, F9). Seeded by ReasonSeeder with the prototype chips.'
+  Note: 'timestamps, soft. Admin-editable chip lists (Admin → Void & discount reasons, F9). Seeded by ReasonSeeder with the prototype chips.'
 }
 
 Table approvals {

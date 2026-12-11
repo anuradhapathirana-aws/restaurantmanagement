@@ -62,6 +62,8 @@ class StockLocationResource extends Resource
                     ->maxLength(60)
                     ->columnSpan(2),
                 Select::make('kind')
+                    ->label('Location type')
+                    ->hintIcon($info, 'A store room, a kitchen, a bar, an outlet\'s own store or a minibar.')
                     ->options(StockLocationKind::class)
                     ->required(),
                 Select::make('outlet_id')

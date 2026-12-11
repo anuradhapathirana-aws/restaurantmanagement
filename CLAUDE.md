@@ -141,6 +141,7 @@ The POS screens copy the prototype. The admin panel has no prototype, so these r
     - Cancel: x-circle.
   - Any other action sets an icon that says what it does: for example bolt for Apply now, link for Pair, link-slash for Unpair, arrow-uturn-left for Undo.
 - Wording: short, plain labels, with the action as a verb ("Add a terminal", "Pair a device"). Nothing is deleted; rows are switched off.
+- **Plain names, not code names** (the owner's decision, 11 Dec 2026): menus, page titles and field labels use words hotel staff already know, never the database or code name. For example, the `stations` screen is **Kitchen & bar** (one entry is a "preparation area"), `modifier_groups` are **Add-ons & choices**, a `kind` field is "Outlet type" or "Device type". Every field whose meaning is not obvious from its label gets a one-sentence tooltip (`hintIcon`) saying what it does, with an example; plain fields (Name, Active) get none. Names the approved prototype uses (such as "Terminals") stay as the prototype says.
 
 ## User manual (updated at the end, when the user asks)
 - The product ships with a step-by-step user manual, in the admin portal's sidebar under **Help → User manual** (`App\Core\Filament\Pages\UserManual`). How it works, the writing style and the screenshot tool: `docs/user-manual.md`.

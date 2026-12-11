@@ -48,7 +48,11 @@ class OptionGroupResource extends Resource
 
     protected static ?int $navigationSort = 3;
 
-    protected static ?string $modelLabel = 'option group';
+    protected static ?string $modelLabel = 'choice group';
+
+    protected static ?string $pluralModelLabel = 'add-ons & choices';
+
+    protected static ?string $navigationLabel = 'Add-ons & choices';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -73,7 +77,7 @@ class OptionGroupResource extends Resource
                     ->required()
                     ->columnSpan(2),
                 TextInput::make('max_select')
-                    ->label('Most choices')
+                    ->label('Maximum choices')
                     ->integer()
                     ->minValue(1)
                     ->maxValue(20)

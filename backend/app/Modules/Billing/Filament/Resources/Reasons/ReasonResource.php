@@ -39,7 +39,9 @@ class ReasonResource extends Resource
 
     protected static string|UnitEnum|null $navigationGroup = 'Settings';
 
-    protected static ?string $navigationLabel = 'Reasons';
+    protected static ?string $navigationLabel = 'Void & discount reasons';
+
+    protected static ?string $pluralModelLabel = 'void & discount reasons';
 
     protected static ?int $navigationSort = 40;
 
@@ -60,13 +62,13 @@ class ReasonResource extends Resource
             ->columns(4)
             ->components([
                 Select::make('context')
-                    ->label('Dialog')
+                    ->label('Used for')
                     ->options([
                         ReasonContext::Discount->value => ReasonContext::Discount->getLabel(),
                         ReasonContext::VoidLine->value => ReasonContext::VoidLine->getLabel(),
                         ReasonContext::VoidOrder->value => ReasonContext::VoidOrder->getLabel(),
                     ])
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The POS dialog that offers this reason.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'When the POS offers this reason: giving a discount, voiding an item or voiding an order.')
                     ->required()
                     ->columnSpan(2),
                 TextInput::make('label')
@@ -104,7 +106,7 @@ class ReasonResource extends Resource
                     ->label('Reason')
                     ->weight(FontWeight::Medium),
                 TextColumn::make('context')
-                    ->label('Dialog')
+                    ->label('Used for')
                     ->badge()
                     ->icon(fn (ReasonContext $state): Heroicon => match ($state) {
                         ReasonContext::Discount => Heroicon::OutlinedReceiptPercent,
@@ -122,7 +124,7 @@ class ReasonResource extends Resource
                 IconColumn::make('is_active')->label('Active')->boolean(),
             ])
             ->filters([
-                SelectFilter::make('context')->label('Dialog')->options(ReasonContext::class),
+                SelectFilter::make('context')->label('Used for')->options(ReasonContext::class),
                 TernaryFilter::make('is_active')->label('Active'),
             ])
             ->recordActions([

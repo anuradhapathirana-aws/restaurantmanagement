@@ -57,6 +57,7 @@ class SupplierResource extends Resource
                     ->columnSpan(3),
                 TextInput::make('tax_reg_no')
                     ->label('VAT reg. no.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The supplier\'s VAT registration number, from their tax invoice.')
                     ->maxLength(30)
                     ->columnSpan(2),
                 TextInput::make('contact_name')

@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Builder;
 use UnitEnum;
 
 /**
- * Admin → Menu → Stations (F2 D8, F5): kitchen, bar, pastry… each with its ticket (KOT, BOT),
+ * Admin → Menu → Kitchen & bar (stations in the code; F2 D8, F5): kitchen, bar, pastry… each with its ticket (KOT, BOT),
  * printer and display. Which station makes a dish is set per outlet in Dishes. A short list,
  * so no filters.
  */
@@ -41,6 +41,12 @@ class StationResource extends Resource
     protected static string|UnitEnum|null $navigationGroup = 'Menu';
 
     protected static ?int $navigationSort = 5;
+
+    protected static ?string $navigationLabel = 'Kitchen & bar';
+
+    protected static ?string $modelLabel = 'preparation area';
+
+    protected static ?string $pluralModelLabel = 'kitchen & bar';
 
     protected static ?string $recordTitleAttribute = 'name';
 
@@ -55,7 +61,7 @@ class StationResource extends Resource
             ->columns(4)
             ->components([
                 TextInput::make('name')
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'As the POS and the display show it: Kitchen, Bar.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Where the food or drinks are made, as the POS and the kitchen screen show it: Kitchen, Bar, Pastry.')
                     ->required()
                     ->maxLength(60)
                     ->columnSpan(2),
@@ -69,17 +75,18 @@ class StationResource extends Resource
                     ->live()
                     ->columnSpan(2),
                 TextInput::make('code')
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Short name for the display address: /kds?station=kitchen.')
+                    ->label('Screen code')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'A short name used in the kitchen screen\'s address: /kds?station=kitchen.')
                     ->required()
                     ->maxLength(20),
                 TextInput::make('ticket_prefix')
-                    ->label('Ticket prefix')
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Tickets are numbered KOT-0038. It stays once tickets are sent.')
+                    ->label('Ticket number prefix')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The letters before each ticket number: KOT makes KOT-0038 (kitchen order ticket), BOT is for the bar. It can\'t change once tickets are sent.')
                     ->required()
                     ->maxLength(6),
                 TextInput::make('ticket_title')
                     ->label('Ticket title')
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Printed at the top of the ticket.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Printed at the top of the ticket, e.g. KITCHEN ORDER.')
                     ->required()
                     ->maxLength(60)
                     ->columnSpan(2),
@@ -89,8 +96,8 @@ class StationResource extends Resource
                         ->where('outlet_id', $get('outlet_id'))->where('is_active', true)
                         ->orderBy('name')->get()
                         ->mapWithKeys(fn (Printer $p): array => [$p->getKey() => "{$p->name} ({$p->address()})"])->all())
-                    ->placeholder('No printer: the display only')
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'With no printer, tickets show only on the kitchen or bar display.')
+                    ->placeholder('No printer: the screen only')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The printer its tickets come out of. With no printer, tickets show only on the kitchen or bar screen.')
                     ->columnSpan(2),
                 Select::make('stock_location_id')
                     ->label('Stock location')
@@ -98,17 +105,19 @@ class StationResource extends Resource
                         ->where(fn (Builder $q): Builder => $q->where('is_active', true)->orWhereKey($record?->stock_location_id))
                         ->orderBy('name')->pluck('name', 'id')->all())
                     ->placeholder('The outlet\'s default')
-                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Where the stock of what this station sends is taken from. Empty: the outlet\'s default stock location.')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Where stock is taken from for what this kitchen or bar makes. Empty: the outlet\'s default stock location.')
                     ->visible(fn (): bool => Modules::enabled('Inventory'))
                     ->columnSpan(2),
                 TextInput::make('sort')
                     ->label('Order')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Lower numbers come first in lists.')
                     ->integer()
                     ->minValue(0)
                     ->maxValue(999)
                     ->default(0),
                 Toggle::make('has_display')
-                    ->label('Has a display')
+                    ->label('Has a kitchen screen')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'Tickets also show on a kitchen or bar screen, where staff mark them ready.')
                     ->default(true)
                     ->inline(false),
                 Toggle::make('is_active')
@@ -135,9 +144,9 @@ class StationResource extends Resource
                 TextColumn::make('printer.name')
                     ->label('Printer')
                     ->description(fn (Station $record): string => $record->printer?->address() ?? '')
-                    ->placeholder('Display only'),
+                    ->placeholder('Screen only'),
                 TextColumn::make('outlet.name')->label('Outlet'),
-                IconColumn::make('has_display')->label('Display')->boolean(),
+                IconColumn::make('has_display')->label('Kitchen screen')->boolean(),
                 IconColumn::make('is_active')->label('Active')->boolean(),
             ])
             ->recordActions([

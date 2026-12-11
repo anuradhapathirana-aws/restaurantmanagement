@@ -65,12 +65,14 @@ class StockTransferResource extends Resource
                     ->schema([
                         Select::make('from_location_id')
                             ->label('From')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'The location that sends the stock.')
                             ->options(fn (?StockTransfer $record): array => StockDocumentForm::locations($record?->from_location_id))
                             ->default(fn (): ?string => StockLocation::query()->where('code', 'MAIN-STORE')->value('id'))
                             ->required()
                             ->columnSpan(2),
                         Select::make('to_location_id')
                             ->label('To')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'The location that receives it, e.g. the kitchen.')
                             ->options(fn (?StockTransfer $record): array => StockDocumentForm::locations($record?->to_location_id))
                             ->required()
                             ->different('from_location_id')
