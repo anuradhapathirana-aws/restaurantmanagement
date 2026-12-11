@@ -100,7 +100,7 @@ class StockItemResource extends Resource
                                     ->required()
                                     ->columnSpan(2),
                                 Select::make('base_unit_id')
-                                    ->label('Kept in')
+                                    ->label('Stock unit')
                                     ->options(fn (): array => Unit::query()->where('is_base', true)->orderBy('dimension')->get()
                                         ->mapWithKeys(fn (Unit $u): array => [$u->getKey() => "{$u->code} ({$u->name})"])->all())
                                     ->hintIcon($info, 'The unit stock is counted in: g, ml or pcs. Packs convert to it.')
@@ -113,11 +113,13 @@ class StockItemResource extends Resource
                                     ->columnSpan(2),
                                 Select::make('purchase_tax_rate_id')
                                     ->label('Purchase tax')
+                                    ->hintIcon($info, 'The tax suppliers charge on this item. Goods received fill it in.')
                                     ->placeholder('None')
                                     ->options(fn (): array => TaxRate::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
                                     ->columnSpan(2),
                                 TextInput::make('shelf_life_days')
                                     ->label('Keeps for (days)')
+                                    ->hintIcon($info, 'How many days it stays good after it is received. Optional.')
                                     ->integer()
                                     ->minValue(1)
                                     ->maxValue(3650),

@@ -103,6 +103,7 @@ class DishResource extends Resource
                             ->columnSpan(2),
                         Select::make('tax_rate_id')
                             ->label('Tax rate')
+                            ->hintIcon($info, 'The tax added to this dish. New dishes get the default tax rate.')
                             ->options(fn (): array => TaxRate::query()->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
                             ->default(fn (): ?string => TaxRate::query()->where('is_default', true)->value('id'))
                             ->required()
@@ -132,16 +133,16 @@ class DishResource extends Resource
                             ->default(true)
                             ->inline(false),
                         Select::make('modifier_group_ids')
-                            ->label('Options')
+                            ->label('Add-ons & choices')
                             ->multiple()
                             ->options(fn (): array => self::optionGroupOptions())
-                            ->hintIcon($info, 'In the order they show in the options dialog.')
+                            ->hintIcon($info, 'Extras and choices the waiter is asked for, such as spice level or extra cheese, in the order the POS shows them.')
                             ->columnSpanFull(),
                     ]),
                 // Inventory (F14): Track stock for bought-in items, only while the module is on.
                 ...(Modules::enabled('Inventory') ? [TrackStockSection::make()] : []),
                 Section::make('Outlets')
-                    ->description('Where it is sold, the station that makes it, and its place in Popular.')
+                    ->description('Where it is sold, the kitchen or bar that makes it (its ticket goes there), and its place in Popular.')
                     ->icon(Heroicon::OutlinedBuildingStorefront)
                     ->columnSpanFull()
                     ->schema([
@@ -250,7 +251,7 @@ class DishResource extends Resource
                     ->state(fn (MenuItem $record): string => $record->outlets->map(fn ($link): string => $link->station->name ?? 'No ticket')->unique()->implode(', ') ?: 'Not sold')
                     ->color('gray'),
                 TextColumn::make('modifier_groups_count')
-                    ->label('Options')
+                    ->label('Add-ons & choices')
                     ->badge()
                     ->color(fn (int $state): string => $state > 0 ? 'primary' : 'gray'),
                 TextColumn::make('barcode')
@@ -275,7 +276,7 @@ class DishResource extends Resource
                         ? $query->whereHas('outlets', fn (Builder $q): Builder => $q->where('station_id', $data['value']))
                         : $query),
                 TernaryFilter::make('options')
-                    ->label('Options')
+                    ->label('Add-ons & choices')
                     ->trueLabel('Has options')
                     ->falseLabel('No options')
                     ->queries(

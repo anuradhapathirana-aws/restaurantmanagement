@@ -86,6 +86,7 @@ class StockCountResource extends Resource
                             ->columnSpan(2),
                         Select::make('scope')
                             ->label('Count')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'Count everything at the location, one category, or only the items you choose.')
                             ->options(CountScope::class)
                             ->default(CountScope::Full->value)
                             ->required()

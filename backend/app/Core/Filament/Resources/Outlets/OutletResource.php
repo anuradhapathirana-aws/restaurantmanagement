@@ -72,11 +72,14 @@ class OutletResource extends Resource
                             ->unique(ignoreRecord: true)
                             ->dehydrateStateUsing(fn (?string $state): ?string => $state === null ? null : strtoupper(trim($state))),
                         Select::make('kind')
+                            ->label('Outlet type')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'What the outlet is: a restaurant, a bar or room service.')
                             ->options(OutletKind::class)
                             ->default(OutletKind::Restaurant)
                             ->required(),
                         TextInput::make('sort')
                             ->label('Order in lists')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'Lower numbers come first wherever outlets are listed.')
                             ->integer()
                             ->default(0)
                             ->required(),
@@ -92,7 +95,7 @@ class OutletResource extends Resource
                                     ->orWhere('id', $record?->default_stock_location_id))
                                 ->orderBy('name')->pluck('name', 'id')->all())
                             ->placeholder('None')
-                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'Stock for sales is taken from the station\'s stock location, or from this one when the station has none.')
+                            ->hintIcon(Heroicon::OutlinedInformationCircle, 'Stock for sales is taken from the kitchen or bar\'s own stock location, or from this one when it has none.')
                             ->visible(fn (): bool => Modules::enabled('Inventory'))
                             ->columnSpan(2),
                     ]),
@@ -149,6 +152,7 @@ class OutletResource extends Resource
                     ->weight(FontWeight::Medium)
                     ->description(fn (Outlet $record): string => $record->code),
                 TextColumn::make('kind')
+                    ->label('Outlet type')
                     ->badge()
                     ->color('gray'),
                 TextColumn::make('order_types_count')
@@ -166,7 +170,7 @@ class OutletResource extends Resource
                     ->boolean(),
             ])
             ->filters([
-                SelectFilter::make('kind')->options(OutletKind::class),
+                SelectFilter::make('kind')->label('Outlet type')->options(OutletKind::class),
                 TernaryFilter::make('terminals')
                     ->label('Terminals')
                     ->trueLabel('Has terminals')

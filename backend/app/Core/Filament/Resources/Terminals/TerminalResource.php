@@ -73,6 +73,8 @@ class TerminalResource extends Resource
                     ->maxLength(100)
                     ->columnSpan(2),
                 Select::make('kind')
+                    ->label('Device type')
+                    ->hintIcon($info, 'A POS till, the front desk, a waiter tablet, or a kitchen or bar screen.')
                     ->options(fn (): array => self::kindOptions())
                     ->default(TerminalKind::Pos)
                     ->required(),
@@ -84,6 +86,7 @@ class TerminalResource extends Resource
                     ->columnSpan(2),
                 Select::make('receipt_printer_id')
                     ->label('Receipt printer')
+                    ->hintIcon($info, 'Where this terminal prints bills and receipts.')
                     ->relationship(
                         'receiptPrinter',
                         'name',
@@ -118,6 +121,7 @@ class TerminalResource extends Resource
                     ->dehydrateStateUsing(fn (?string $state): ?string => $state === null ? null : strtoupper(trim($state))),
                 Toggle::make('has_cash_drawer')
                     ->label('Cash drawer')
+                    ->hintIcon($info, 'A cash drawer is attached: it takes cash and is counted at cash-up.')
                     ->default(true)
                     ->inline(false),
                 Toggle::make('is_active')
@@ -140,6 +144,7 @@ class TerminalResource extends Resource
                     ->description(fn (Terminal $record): string => $record->name)
                     ->sortable(),
                 TextColumn::make('kind')
+                    ->label('Device type')
                     ->badge()
                     ->icon(fn (TerminalKind $state): Heroicon => match ($state) {
                         TerminalKind::Pos => Heroicon::OutlinedComputerDesktop,
@@ -183,7 +188,7 @@ class TerminalResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('outlet_id')->label('Outlet')->relationship('outlet', 'name'),
-                SelectFilter::make('kind')->options(fn (): array => self::kindOptions()),
+                SelectFilter::make('kind')->label('Device type')->options(fn (): array => self::kindOptions()),
                 TernaryFilter::make('paired_at')
                     ->label('Device')
                     ->nullable()

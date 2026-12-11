@@ -43,6 +43,10 @@ class PrintJobResource extends Resource
 
     protected static ?int $navigationSort = 6;
 
+    protected static ?string $navigationLabel = 'Print history';
+
+    protected static ?string $pluralModelLabel = 'print history';
+
     protected static ?string $recordTitleAttribute = 'id';
 
     public static function getEloquentQuery(): Builder

@@ -72,6 +72,7 @@ class StaffResource extends Resource
                     ->hintIcon($info, 'Shown on the rail and on tickets, e.g. Nimali. Empty = the first name.')
                     ->maxLength(30),
                 Select::make('role')
+                    ->hintIcon($info, 'Decides which screens the person can open and what they may do.')
                     ->options(fn (?User $record): array => self::roleOptions($record))
                     ->required(),
                 TextInput::make('pin')
@@ -116,6 +117,7 @@ class StaffResource extends Resource
                     ->columnSpan(2),
                 Select::make('default_outlet_id')
                     ->label('Main outlet')
+                    ->hintIcon($info, 'The outlet the POS opens in when they sign in.')
                     ->options(fn (Get $get): array => array_intersect_key(self::outletOptions(), array_flip((array) $get('outlet_ids'))))
                     ->placeholder('The first one'),
                 Toggle::make('is_active')

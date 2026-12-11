@@ -59,8 +59,9 @@ class UnitResource extends Resource
                     ->maxLength(30)
                     ->columnSpan(2),
                 Select::make('dimension')
-                    ->label('Measures')
+                    ->label('Unit type')
                     ->options(UnitDimension::class)
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'What the unit measures: weight (kg, g), volume (l, ml) or count (pcs, dozen).')
                     ->required()
                     ->live()
                     ->disabled($isBase),
@@ -89,7 +90,7 @@ class UnitResource extends Resource
                     ->weight(FontWeight::Medium)
                     ->description(fn (Unit $record): string => $record->name),
                 TextColumn::make('dimension')
-                    ->label('Measures')
+                    ->label('Unit type')
                     ->badge()
                     ->icon(fn (UnitDimension $state): Heroicon => match ($state) {
                         UnitDimension::Mass => Heroicon::OutlinedScale,

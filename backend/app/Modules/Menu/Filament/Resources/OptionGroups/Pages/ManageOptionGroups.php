@@ -15,7 +15,7 @@ class ManageOptionGroups extends ManageRecords
     {
         return [
             CreateAction::make()
-                ->label('Add an option group')
+                ->label('Add a choice group')
                 ->modalWidth('3xl')
                 ->using(fn (array $data): ModifierGroup => OptionGroupResource::save(null, $data)),
         ];

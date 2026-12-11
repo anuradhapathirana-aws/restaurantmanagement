@@ -70,6 +70,7 @@ class BuffetSessionResource extends Resource
                     ->columnSpan(2),
                 TimePicker::make('starts_at')
                     ->label('Starts at')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The time the buffet opens. The POS offers this session between the start and end times.')
                     ->seconds(false)
                     ->required(),
                 TimePicker::make('ends_at')
@@ -95,6 +96,7 @@ class BuffetSessionResource extends Resource
                     ->columnSpan(2),
                 Select::make('child_item_id')
                     ->label('Child cover dish')
+                    ->hintIcon(Heroicon::OutlinedInformationCircle, 'The dish charged once for each child. Its price is set in Dishes.')
                     ->options(fn (): array => self::coverOptions())
                     ->required()
                     ->columnSpan(2),
